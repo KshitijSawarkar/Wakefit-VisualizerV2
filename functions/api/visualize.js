@@ -144,11 +144,20 @@ export async function onRequestPost(context) {
       );
     }
 
-    if (data.data && data.data[0] && data.data[0].url) {
+    const imageItem = data.data?.[0];
+    let resultImageUrl = null;
+    if (imageItem?.url) {
+      resultImageUrl = imageItem.url;
+    } else if (imageItem?.b64_json) {
+      resultImageUrl = `data:image/png;base64,${imageItem.b64_json}`;
+    }
+
+    if (resultImageUrl) {
       return new Response(
         JSON.stringify({
           success: true,
-          resultImageUrl: data.data[0].url,
+          resultImageUrl,
+          modelUsed: successfulModel,
           promptUsed,
           executionTimeMs: Date.now() - startTime,
           isMock: false
@@ -158,7 +167,10 @@ export async function onRequestPost(context) {
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'OpenAI did not return an image URL.' }),
+      JSON.stringify({
+        success: false,
+        error: 'OpenAI returned an unexpected format: ' + JSON.stringify(imageItem || data)
+      }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err) {
