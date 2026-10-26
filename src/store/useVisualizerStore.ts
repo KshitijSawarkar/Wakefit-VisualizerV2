@@ -59,7 +59,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   statusMessage: '',
   result: null,
 
-  isMockMode: true, // Default to true for risk-free instant exploration
+  isMockMode: false, // Live OpenAI mode enabled by default
   userApiKey: '',
   isSettingsOpen: false,
 
