@@ -19,10 +19,6 @@ export async function onRequestPost(context) {
       );
     }
 
-    // Simple and direct prompt requested by user
-    const promptUsed = `Keep the room unchanged and add the sofa image that is provided by the customer ("${body.sofaItem.name}", ${body.sofaItem.style}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}), where color and design of the sofa must be unchanged.`;
-
-
     // Live OpenAI Mode: Ensure API key exists
     if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openai_api_key_here') {
       return new Response(
@@ -35,6 +31,90 @@ export async function onRequestPost(context) {
     }
 
     const startTime = Date.now();
+
+    // Option 1: GPT-4o Vision Architecture Analysis
+    // Analyze the customer's actual room photo to extract exact wall colors, flooring, perspective, and lighting
+    let roomAnalysis = '';
+    try {
+      const visionRes = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey.trim()}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: 'You are an architectural visualizer. In 2 concise sentences, describe the exact room in this photo: 1. Exact wall color, finish, and wall features. 2. Flooring material (e.g. wood plank, tile, carpet), floor color, and area rug. 3. Window location, natural daylight direction, and ceiling. Keep it strictly descriptive with no introductory words.'
+                },
+                {
+                  type: 'image_url',
+                  image_url: { url: body.roomImage }
+                }
+              ]
+            }
+          ],
+          max_tokens: 120
+        })
+      });
+      const visionData = await visionRes.json();
+      if (visionData.choices?.[0]?.message?.content) {
+        roomAnalysis = visionData.choices[0].message.content.trim();
+      }
+    } catch (visionErr) {
+      console.error('Vision analysis error (non-fatal):', visionErr);
+    }
+
+    // If custom sofa photo was provided, analyze its exact style, color, and fabric
+    let customSofaAnalysis = '';
+    if (body.customSofaImage) {
+      try {
+        const sofaVisionRes = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey.trim()}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  {
+                    type: 'text',
+                    text: 'In 1 concise sentence, describe this sofa: exact color shade, fabric material texture, silhouette shape, cushion styling, and legs.'
+                  },
+                  {
+                    type: 'image_url',
+                    image_url: { url: body.customSofaImage }
+                  }
+                ]
+              }
+            ],
+            max_tokens: 80
+          })
+        });
+        const sofaData = await sofaVisionRes.json();
+        if (sofaData.choices?.[0]?.message?.content) {
+          customSofaAnalysis = sofaData.choices[0].message.content.trim();
+        }
+      } catch (sofaErr) {
+        console.error('Sofa vision analysis error (non-fatal):', sofaErr);
+      }
+    }
+
+    // Build the high-fidelity composite prompt
+    const sofaDetails = customSofaAnalysis || `"${body.sofaItem.name}", ${body.sofaItem.style} style, in ${body.sofaItem.fabric || 'premium fabric'}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}`;
+
+    const promptUsed = roomAnalysis
+      ? `A photorealistic interior photo of this exact room: ${roomAnalysis}. Centered naturally on the floor is the sofa: ${sofaDetails}. The room wall color, flooring material, and room architecture remain identical to the room description, with the sofa resting naturally on the floor with soft ambient contact shadows.`
+      : `Keep the room unchanged and add the sofa image that is provided by the customer (${sofaDetails}), where color and design of the sofa must be unchanged.`;
 
     // Candidate image generation models to try in order of priority:
     // Modern OpenAI platforms provide 'gpt-image-1' / 'gpt-image-1.5' or legacy 'dall-e-3'
