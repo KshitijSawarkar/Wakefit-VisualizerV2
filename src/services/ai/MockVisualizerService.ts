@@ -47,15 +47,8 @@ export class MockVisualizerService implements IVisualizerService {
 
     const placementText = placementDescriptions[request.placementHint] || placementDescriptions.center;
 
-    // Structured prompt engineering with strict camera lock and layout preservation
-    const promptUsed = [
-      `Photorealistic interior architectural compositing rendering.`,
-      `CRITICAL CAMERA LOCK: The camera viewpoint, field of view, focal length, and framing must remain 100% identical to the customer room photo. Do NOT zoom in, do NOT zoom out, and do NOT alter the room perspective.`,
-      `ROOM LAYOUT UNCHANGED: Preserve the entire room layout, architecture, walls, windows, and flooring completely unaltered in their original positions.`,
-      `SOFA FIDELITY: Within this unchanged room, composite the "${request.sofaItem.name}" (${request.sofaItem.style}). Preserve its exact design silhouette, fabric texture (${request.sofaItem.fabric}), dimensions (${request.sofaItem.dimensions}), and color (${request.sofaItem.colors?.join(', ') || 'authentic colorway'}).`,
-      `SPATIAL ADJUSTMENT: The sofa is ${placementText}. Render only the sofa with soft contact ambient occlusion shadows on the floor plane matching existing room lighting.`,
-      request.customPrompt ? `Additional instructions: ${request.customPrompt}` : ''
-    ].filter(Boolean).join(' ');
+    // Simple and direct prompt requested by user
+    const promptUsed = `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Keep the room image, room layout, and camera angle completely unchanged, and place the sofa naturally on the floor preserving its exact color and design.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
 
     return {
       success: true,

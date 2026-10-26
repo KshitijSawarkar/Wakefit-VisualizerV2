@@ -23,8 +23,8 @@ export class OpenAIVisualizerService implements IVisualizerService {
     const openai = new OpenAI({ apiKey: effectiveKey });
 
     const placementDescriptions: Record<string, string> = {
-      center: 'centered prominently in the living room space as the focal point',
-      left_wall: 'placed elegantly along the left wall with proportionate floor spacing',
+      center: 'positioned as the central anchor of the room facing the primary focal plane',
+      left_wall: 'aligned neatly along the left wall with proportionate floor spacing',
       right_wall: 'anchored against the right wall, keeping walkways clear',
       near_window: 'positioned next to the natural daylight window with realistic morning sunlight illumination',
       under_light: 'aligned underneath the ceiling lighting with warm illumination'
@@ -32,16 +32,8 @@ export class OpenAIVisualizerService implements IVisualizerService {
 
     const placement = placementDescriptions[request.placementHint] || placementDescriptions.center;
 
-    // Strict Invariance Interior Design Prompt
-    const enhancedPrompt = [
-      `Photorealistic architectural interior compositing photograph.`,
-      `CRITICAL CAMERA ANGLE LOCK: The camera viewpoint, framing, focal length, perspective lines, and field of view must remain 100% IDENTICAL to the customer room image. Do NOT zoom in, do NOT zoom out, and do NOT alter the room angle.`,
-      `ROOM LAYOUT UNCHANGED: Keep the layout of the customer's room completely unchanged. Every wall, floorboard, door, window, ceiling, and surrounding architectural detail must remain untouched in its original position.`,
-      `SOFA FIDELITY & PRESERVATION: Within this unchanged room, accurately adjust and composite the "${request.sofaItem.name}" (${request.sofaItem.style}).`,
-      `Strictly preserve its original design silhouette, fabric texture (${request.sofaItem.fabric}), dimensions (${request.sofaItem.dimensions}), and authentic colorway (${request.sofaItem.colors?.join(', ') || 'exact reference color'}). Do NOT alter the sofa design or color.`,
-      `SPATIAL ADJUSTMENT: The sofa is ${placement}. Render only the sofa with subtle, realistic contact ambient occlusion shadows beneath the sofa legs matching the room's existing light source direction.`,
-      request.customPrompt ? `Client requirement: ${request.customPrompt}` : ''
-    ].filter(Boolean).join(' ');
+    // Simple and direct prompt requested by user
+    const enhancedPrompt = `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placement}. Keep the room image, room layout, and camera angle completely unchanged, and place the sofa naturally on the floor preserving its exact color and design.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
 
     try {
       const response = await openai.images.generate({
