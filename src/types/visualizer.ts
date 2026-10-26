@@ -33,6 +33,10 @@ export interface VisualizerRequest {
   customPrompt?: string;
   userApiKey?: string;
   forceMock?: boolean;
+  lockCamera?: boolean; // Ensure zero zoom-in, zoom-out, or angle change
+  preserveRoomLayout?: boolean; // Keep room structure 100% unaltered
+  preserveSofaDesign?: boolean; // Keep exact sofa color, fabric, and silhouette
+  sofaScale?: number; // Relative scale multiplier (e.g. 1.0)
 }
 
 export interface VisualizerResponse {

@@ -47,14 +47,13 @@ export class MockVisualizerService implements IVisualizerService {
 
     const placementText = placementDescriptions[request.placementHint] || placementDescriptions.center;
 
-    // Structured prompt engineering from our interior-design-visualization skill
+    // Structured prompt engineering with strict camera lock and layout preservation
     const promptUsed = [
-      `Photorealistic interior architectural rendering: composite the "${request.sofaItem.name}"`,
-      `(${request.sofaItem.style}, upholstered in ${request.sofaItem.fabric}, dimensions ${request.sofaItem.dimensions})`,
-      `into the customer room photo, ${placementText}.`,
-      `Maintain exact room lighting angles, floor reflections, and ceiling height.`,
-      `Render soft contact ambient occlusion shadows where the sofa legs touch the floor.`,
-      `Preserve existing walls, windows, wood flooring grain, and background geometry unaltered.`,
+      `Photorealistic interior architectural compositing rendering.`,
+      `CRITICAL CAMERA LOCK: The camera viewpoint, field of view, focal length, and framing must remain 100% identical to the customer room photo. Do NOT zoom in, do NOT zoom out, and do NOT alter the room perspective.`,
+      `ROOM LAYOUT UNCHANGED: Preserve the entire room layout, architecture, walls, windows, and flooring completely unaltered in their original positions.`,
+      `SOFA FIDELITY: Within this unchanged room, composite the "${request.sofaItem.name}" (${request.sofaItem.style}). Preserve its exact design silhouette, fabric texture (${request.sofaItem.fabric}), dimensions (${request.sofaItem.dimensions}), and color (${request.sofaItem.colors?.join(', ') || 'authentic colorway'}).`,
+      `SPATIAL ADJUSTMENT: The sofa is ${placementText}. Render only the sofa with soft contact ambient occlusion shadows on the floor plane matching existing room lighting.`,
       request.customPrompt ? `Additional instructions: ${request.customPrompt}` : ''
     ].filter(Boolean).join(' ');
 

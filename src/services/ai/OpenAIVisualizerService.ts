@@ -32,15 +32,15 @@ export class OpenAIVisualizerService implements IVisualizerService {
 
     const placement = placementDescriptions[request.placementHint] || placementDescriptions.center;
 
-    // Interior design visualization prompt
+    // Strict Invariance Interior Design Prompt
     const enhancedPrompt = [
-      `Photorealistic architectural interior photograph: a high-end living room containing a "${request.sofaItem.name}".`,
-      `The sofa is a ${request.sofaItem.style} sofa, upholstered in premium ${request.sofaItem.fabric}, with dimensions ${request.sofaItem.dimensions}.`,
-      `The sofa is ${placement}.`,
-      `Extremely realistic, 8k resolution, architectural digest style, natural ambient illumination,`,
-      `accurate perspective, subtle ambient occlusion shadows under sofa feet on the flooring,`,
-      `cohesive room color harmony, perfectly staged interior design.`,
-      request.customPrompt ? `Client custom requirement: ${request.customPrompt}` : ''
+      `Photorealistic architectural interior compositing photograph.`,
+      `CRITICAL CAMERA ANGLE LOCK: The camera viewpoint, framing, focal length, perspective lines, and field of view must remain 100% IDENTICAL to the customer room image. Do NOT zoom in, do NOT zoom out, and do NOT alter the room angle.`,
+      `ROOM LAYOUT UNCHANGED: Keep the layout of the customer's room completely unchanged. Every wall, floorboard, door, window, ceiling, and surrounding architectural detail must remain untouched in its original position.`,
+      `SOFA FIDELITY & PRESERVATION: Within this unchanged room, accurately adjust and composite the "${request.sofaItem.name}" (${request.sofaItem.style}).`,
+      `Strictly preserve its original design silhouette, fabric texture (${request.sofaItem.fabric}), dimensions (${request.sofaItem.dimensions}), and authentic colorway (${request.sofaItem.colors?.join(', ') || 'exact reference color'}). Do NOT alter the sofa design or color.`,
+      `SPATIAL ADJUSTMENT: The sofa is ${placement}. Render only the sofa with subtle, realistic contact ambient occlusion shadows beneath the sofa legs matching the room's existing light source direction.`,
+      request.customPrompt ? `Client requirement: ${request.customPrompt}` : ''
     ].filter(Boolean).join(' ');
 
     try {

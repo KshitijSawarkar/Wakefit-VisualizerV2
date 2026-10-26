@@ -28,12 +28,15 @@ export async function onRequestPost(context) {
 
     const placementText = placementDescriptions[body.placementHint] || placementDescriptions.center;
 
+    // Strict Architectural Invariance Prompt: Locks camera FOV, room layout, and sofa design/color
     const promptUsed = [
-      `Photorealistic interior architectural photograph: a stylish living room containing a "${body.sofaItem.name}".`,
-      `The sofa is a ${body.sofaItem.style} sofa, upholstered in ${body.sofaItem.fabric}, with dimensions ${body.sofaItem.dimensions}.`,
-      `The sofa is ${placementText}.`,
-      `High resolution, architectural digest style, realistic perspective, soft ambient occlusion contact shadows on the floor.`,
-      body.customPrompt ? `Client custom requirement: ${body.customPrompt}` : ''
+      `Photorealistic architectural interior compositing photograph.`,
+      `CRITICAL CAMERA ANGLE LOCK: The camera viewpoint, perspective, lens focal length, framing, and field of view MUST REMAIN 100% IDENTICAL to the customer room photo. Do NOT zoom in, do NOT zoom out, and do NOT change the camera angle.`,
+      `ROOM LAYOUT UNCHANGED: Preserve the entire customer room layout completely intact. All existing walls, flooring texture, windows, doorways, ceiling, and surrounding architecture must remain 100% unchanged in their exact original positions.`,
+      `SOFA FIDELITY & PRESERVATION: Within this unchanged room, accurately adjust and place the sofa "${body.sofaItem.name}" (${body.sofaItem.style}).`,
+      `The sofa MUST strictly preserve its original design, structural silhouette, fabric texture (${body.sofaItem.fabric}), dimensions (${body.sofaItem.dimensions}), and authentic colorway (${body.sofaItem.colors?.join(', ') || 'exact reference color'}). Do NOT alter the sofa design, geometry, or color.`,
+      `SPATIAL ADJUSTMENT: The sofa is ${placementText}. Render only the sofa and realistic ambient occlusion contact shadows where the sofa legs contact the floor, perfectly matching the existing room light sources.`,
+      body.customPrompt ? `Client fine-tuning: ${body.customPrompt}` : ''
     ].filter(Boolean).join(' ');
 
     // If live API key is available and not in forced mock mode

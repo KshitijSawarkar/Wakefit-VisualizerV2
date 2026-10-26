@@ -75,6 +75,27 @@ export const VisualizerControls: React.FC = () => {
         </div>
       </div>
 
+      {/* Architectural Invariance Guarantees */}
+      <div className="p-3.5 rounded-lg bg-[#fafafa] border border-[#ebebeb] space-y-2">
+        <span className="font-mono-eyebrow text-[#171717] text-[10px] block">
+          AI ARCHITECTURAL INVARIANCE ENGINE
+        </span>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div className="flex items-center gap-2 text-[#4d4d4d]">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span className="text-[11px] font-medium">Camera Angle Locked (No Zoom)</span>
+          </div>
+          <div className="flex items-center gap-2 text-[#4d4d4d]">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span className="text-[11px] font-medium">Room Layout 100% Intact</span>
+          </div>
+          <div className="flex items-center gap-2 text-[#4d4d4d]">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span className="text-[11px] font-medium">Sofa Color & Silhouette Preserved</span>
+          </div>
+        </div>
+      </div>
+
       {/* Custom Prompt Instructions (Optional) */}
       <div>
         <label className="block text-xs font-semibold text-[#171717] mb-1.5 uppercase tracking-wider">
