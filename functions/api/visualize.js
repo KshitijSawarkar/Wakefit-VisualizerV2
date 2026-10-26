@@ -110,23 +110,109 @@ export async function onRequestPost(context) {
     }
 
     // Build the high-fidelity composite prompt
-    const sofaDetails = customSofaAnalysis || `"${body.sofaItem.name}", ${body.sofaItem.style} style, in ${body.sofaItem.fabric || 'premium fabric'}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}`;
+    const sofaDetails = customSofaAnalysis || `"${body.sofaItem.name}", ${body.sofaItem.style} style, in ${body.sofaItem.fabric || 'premium upholstery'}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}`;
 
-    const promptUsed = roomAnalysis
-      ? `A photorealistic interior photo of this exact room: ${roomAnalysis}. Centered naturally on the floor is the sofa: ${sofaDetails}. The room wall color, flooring material, and room architecture remain identical to the room description, with the sofa resting naturally on the floor with soft ambient contact shadows.`
-      : `Keep the room unchanged and add the sofa image that is provided by the customer (${sofaDetails}), where color and design of the sofa must be unchanged.`;
+    // Exact Master Prompt requested by user
+    const promptUsed = `You are a professional interior furniture visualization and photorealistic image-editing AI.
+
+Your task is to place the exact sofa from Image 2 into the room shown in Image 1.
+
+### INPUT IMAGES
+- Image 1: The original room photograph${roomAnalysis ? ` (${roomAnalysis})` : ''}. This is the base image and must remain unchanged.
+- Image 2: The reference photograph of the sofa (${sofaDetails}). This must be inserted into the room.
+
+### PRIMARY OBJECTIVE
+Create a photorealistic composite by placing the sofa from Image 2 into Image 1. The result must look like the actual sofa has been physically placed inside the original room and photographed there.
+
+### RULE 1: PRESERVE THE ORIGINAL ROOM
+Image 1 is the authoritative source for the entire room.
+Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, reinterpret, enhance, or restyle the room.
+Do not change:
+- Wall colors, wall textures, wallpaper, or paint.
+- Flooring, carpets, tiles, or wooden floors.
+- Windows, doors, curtains, or blinds.
+- Ceiling, lighting fixtures, or architectural details.
+- Existing furniture, tables, chairs, shelves, or cabinets.
+- Paintings, wall art, photographs, mirrors, or decorative objects.
+- Plants, lamps, cushions, rugs, or other accessories.
+- Room layout, proportions, perspective, or camera angle.
+- Brightness, exposure, white balance, saturation, or overall color grading of the original room.
+- Any other existing element in the room.
+Do not remove, move, replace, add, or modify any existing room element, except for the minimum necessary overlap where the inserted sofa naturally appears in front of an existing object.
+Everything outside the area required to insert and integrate the sofa must remain visually identical to Image 1.
+
+### RULE 2: PRESERVE THE EXACT SOFA
+Image 2 is the authoritative reference for the sofa's identity and appearance.
+Use the actual sofa shown in Image 2. Do not generate a similar sofa, substitute another model, or redesign the furniture.
+Preserve the sofa's:
+- Exact original color and color variations.
+- Upholstery material and fabric texture.
+- Leather grain, fabric weave, or other surface characteristics.
+- Shape, silhouette, dimensions, and proportions.
+- Armrests, backrests, seat cushions, and individual cushion shapes.
+- Stitching, seams, piping, buttons, tufting, and decorative details.
+- Legs, feet, base, frame, and visible structural components.
+- Patterns, prints, and material finishes.
+- Number of seats and all distinctive design features.
+Do not recolor, recolor-correct, beautify, stylize, smooth, redesign, or replace any part of the sofa.
+Do not add or remove cushions, pillows, buttons, seams, or other sofa components.
+The sofa must remain faithful to Image 2, even if its original color or texture differs from the room's existing color scheme.
+
+### RULE 3: POSITION THE SOFA NATURALLY
+Place the sofa in a physically plausible position within the room.
+- Position it on the existing floor.
+- Match the room's camera perspective and apparent scale.
+- Ensure the sofa's feet or base make realistic contact with the floor.
+- Preserve the sofa's original geometry and proportions.
+- Do not stretch, squash, warp, or distort the sofa.
+- Keep the sofa's design and silhouette intact.
+- Make the sofa face a plausible direction based on the room layout and the sofa reference image.
+- Avoid covering important room features unnecessarily.
+- Respect natural foreground-background relationships when the sofa overlaps existing furniture or objects.
+If the room contains insufficient space, choose the most reasonable placement that fits the visible floor area without changing the room.
+
+### RULE 4: REALISTIC INTEGRATION
+Adjust only the visual integration necessary to make the sofa appear physically present in the room.
+Permitted adjustments are limited to:
+- Resizing the sofa proportionally.
+- Positioning and translating the sofa.
+- Applying the perspective transformation necessary to align it with the room's viewpoint, provided its geometry and design are preserved.
+- Creating realistic contact shadows beneath the sofa.
+- Adding subtle, physically plausible shadows immediately around the sofa.
+- Accounting for occlusion where the sofa naturally passes behind or in front of existing objects.
+- Making minimal edge adjustments to blend the sofa into the scene without changing its material, color, or texture.
+Do not relight or recolor the entire sofa to match the room. Do not apply filters that change its original appearance.
+
+### RULE 5: STRICT EDITING BOUNDARIES
+The room image is the base layer. The sofa image is the source object.
+Modify only the pixels necessary to place and integrate the sofa into the room. Preserve all other original pixels wherever technically possible.
+Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with a visually similar background.
+Do not invent furniture or decorations. Do not introduce additional objects.
+If a realistic result requires compromising between perfect integration and preserving the original sofa or room, prioritize preserving the original room and the sofa's defining visual characteristics.
+
+### FINAL OUTPUT
+Return one high-quality, photorealistic image showing the exact sofa from Image 2 placed inside the original room from Image 1.
+The final image must satisfy these conditions:
+1. The room remains faithful to Image 1.
+2. The sofa remains faithful to Image 2.
+3. The sofa's original color, upholstery, texture, design, and distinctive features are preserved.
+4. Only the sofa placement and the minimum necessary integration effects are introduced.
+5. The image looks realistic rather than like an obvious cut-and-paste collage.
+Return only the final edited image. Do not return explanations, captions, text, multiple variations, or a redesigned room.`;
 
     // Candidate image generation models to try in order of priority:
-    // Modern OpenAI platforms provide 'gpt-image-1' / 'gpt-image-1.5' or legacy 'dall-e-3'
-    const candidateModels = ['gpt-image-1', 'dall-e-3', 'gpt-image-1.5', 'dall-e-2'];
+    const candidateModels = ['gpt-image-1.5', 'gpt-image-1', 'dall-e-3', 'dall-e-2'];
     let lastError = null;
     let data = null;
     let successfulModel = null;
 
+    // Compact fallback for models with strict <=4000 character limit (e.g. DALL-E 3)
+    const compactPrompt = promptUsed.length > 3900 ? promptUsed.substring(0, 3900) : promptUsed;
+
     for (const model of candidateModels) {
       const payload = {
         model,
-        prompt: promptUsed,
+        prompt: (model === 'dall-e-3' && promptUsed.length > 3900) ? compactPrompt : promptUsed,
         n: 1,
         size: '1024x1024'
       };

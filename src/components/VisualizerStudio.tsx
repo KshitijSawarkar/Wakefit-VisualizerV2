@@ -133,8 +133,8 @@ export const VisualizerStudio: React.FC = () => {
                       <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span className="text-xs font-semibold">Active AI Invariance Prompt</span>
                     </div>
-                    <p className="text-xs font-mono text-[#4d4d4d] bg-white p-2.5 rounded border border-[#ebebeb]">
-                      &quot;Keep the room unchanged and add the sofa image that is provided by the customer, where color and design of the sofa must be unchanged&quot;
+                    <p className="text-xs font-mono text-[#4d4d4d] bg-white p-2.5 rounded border border-[#ebebeb] line-clamp-3">
+                      &quot;You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to place the exact sofa from Image 2 into the room shown in Image 1. Image 1 is the authoritative source for the entire room. Image 2 is the authoritative reference for the sofa...&quot;
                     </p>
                   </div>
 
