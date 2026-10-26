@@ -69,48 +69,76 @@ export async function onRequestPost(context) {
 
     const startTime = Date.now();
 
-    // Call OpenAI DALL-E 3 API (with automatic fallback to dall-e-2 if model permissions require it)
-    let openaiRes = await fetch('https://api.openai.com/v1/images/generations', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey.trim()}`
-      },
-      body: JSON.stringify({
-        model: 'dall-e-3',
+    // Candidate image generation models to try in order of priority:
+    // Modern OpenAI platforms provide 'gpt-image-1' / 'gpt-image-1.5' or legacy 'dall-e-3'
+    const candidateModels = ['gpt-image-1', 'dall-e-3', 'gpt-image-1.5', 'dall-e-2'];
+    let lastError = null;
+    let data = null;
+    let successfulModel = null;
+
+    for (const model of candidateModels) {
+      const payload = {
+        model,
         prompt: promptUsed,
         n: 1,
-        size: '1024x1024',
-        quality: 'standard'
-      })
-    });
+        size: '1024x1024'
+      };
+      if (model === 'dall-e-3') {
+        payload.quality = 'standard';
+      }
 
-    let data = await openaiRes.json();
-
-    // If DALL-E 3 is not enabled on this OpenAI project/tier, try dall-e-2
-    if (!openaiRes.ok && data.error?.message?.includes('does not exist')) {
-      openaiRes = await fetch('https://api.openai.com/v1/images/generations', {
+      const openaiRes = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey.trim()}`
         },
-        body: JSON.stringify({
-          model: 'dall-e-2',
-          prompt: promptUsed,
-          n: 1,
-          size: '1024x1024'
-        })
+        body: JSON.stringify(payload)
       });
-      data = await openaiRes.json();
-    }
 
-    if (!openaiRes.ok || data.error) {
-      const errorMessage = data.error?.message || `OpenAI API returned HTTP ${openaiRes.status}`;
+      const resJson = await openaiRes.json();
+
+      if (openaiRes.ok && resJson.data && resJson.data[0] && (resJson.data[0].url || resJson.data[0].b64_json)) {
+        data = resJson;
+        successfulModel = model;
+        break;
+      }
+
+      const errMsg = resJson.error?.message || '';
+      const errCode = resJson.error?.code || '';
+
+      // If insufficient credits/quota, stop trying subsequent models because credits apply account-wide
+      if (errCode === 'credit_balance_exhausted' || errCode === 'insufficient_quota' || errMsg.includes('credits remaining') || openaiRes.status === 429) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `OpenAI Account Billing Notice: Your API key is verified and authenticated, but your OpenAI API credit balance is $0.00. Note that ChatGPT Plus/Pro subscriptions do not cover API usage. Please add prepaid credits ($5 minimum) at https://platform.openai.com/settings/organization/billing to generate images.`
+          }),
+          { status: 402, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // If model does not exist or invalid model, continue to next candidate
+      if (errMsg.includes('does not exist') || errMsg.includes('invalid_value') || errMsg.includes('model_not_found')) {
+        lastError = errMsg;
+        continue;
+      }
+
+      // Any other distinct error (e.g. invalid prompt safety, etc.)
       return new Response(
         JSON.stringify({
           success: false,
-          error: `OpenAI Error: ${errorMessage}`
+          error: `OpenAI Error (${model}): ${errMsg || `HTTP ${openaiRes.status}`}`
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!data) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: `OpenAI Error: None of the supported image models could be accessed (${lastError || 'check model permissions on platform.openai.com'}).`
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
