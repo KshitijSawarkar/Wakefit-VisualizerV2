@@ -4,9 +4,8 @@ import React from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { RoomUploader } from './RoomUploader';
 import { SofaSelector } from './SofaSelector';
-import { VisualizerControls } from './VisualizerControls';
 import { ResultViewer } from './ResultViewer';
-import { Home, Armchair, Sparkles } from 'lucide-react';
+import { Home, Armchair, Sparkles, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
   const { 
@@ -15,8 +14,13 @@ export const VisualizerStudio: React.FC = () => {
     result, 
     viewResultDirectly, 
     activeStep, 
-    setActiveStep 
+    setActiveStep,
+    runVisualizer,
+    stage,
+    statusMessage
   } = useVisualizerStore();
+
+  const isProcessing = stage !== 'idle' && stage !== 'success' && stage !== 'error';
 
   return (
     <section id="studio" className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -25,7 +29,7 @@ export const VisualizerStudio: React.FC = () => {
         <ResultViewer />
       ) : (
         <div className="space-y-8">
-          {/* Step Navigation Bar */}
+          {/* Step Navigation Bar (Simplified to 2 intuitive steps) */}
           <div className="flex items-center justify-between border-b border-[#ebebeb] pb-4">
             <div className="flex items-center gap-2 sm:gap-6 overflow-x-auto scrollbar-none">
               {/* Step 1 Tab */}
@@ -62,27 +66,10 @@ export const VisualizerStudio: React.FC = () => {
                 }`}>
                   2
                 </div>
-                <span>2. Choose Sofa</span>
+                <span>2. Choose Sofa & Visualize</span>
                 {selectedSofa && (
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 )}
-              </button>
-
-              {/* Step 3 Tab */}
-              <button
-                onClick={() => setActiveStep(3)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer ${
-                  activeStep === 3
-                    ? 'border-[#171717] text-[#171717]'
-                    : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                  activeStep === 3 ? 'bg-[#171717] text-white' : 'bg-[#ebebeb] text-[#4d4d4d]'
-                }`}>
-                  3
-                </div>
-                <span>3. Composite & Visualize</span>
               </button>
             </div>
 
@@ -106,7 +93,7 @@ export const VisualizerStudio: React.FC = () => {
                 <div className="hairline-card p-6 bg-white space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="font-mono-eyebrow text-[#0070f3] block mb-0.5">Step 1 of 3</span>
+                      <span className="font-mono-eyebrow text-[#0070f3] block mb-0.5">Step 1 of 2</span>
                       <h3 className="font-semibold text-base text-[#171717]">
                         Upload Customer Room
                       </h3>
@@ -127,37 +114,84 @@ export const VisualizerStudio: React.FC = () => {
               )}
 
               {activeStep === 2 && (
-                <div className="hairline-card p-6 bg-white space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="hairline-card p-6 bg-white space-y-5">
+                  <div className="flex items-center justify-between border-b border-[#ebebeb] pb-3">
                     <div>
-                      <span className="font-mono-eyebrow text-[#0070f3] block mb-0.5">Step 2 of 3</span>
+                      <span className="font-mono-eyebrow text-[#0070f3] block mb-0.5">Step 2 of 2</span>
                       <h3 className="font-semibold text-base text-[#171717]">
                         Select or Upload Sofa
                       </h3>
                     </div>
                     <Armchair className="w-4 h-4 text-[#8f8f8f]" />
                   </div>
+
                   <SofaSelector />
 
-                  <div className="pt-4 flex items-center justify-between border-t border-[#ebebeb]">
+                  {/* Guaranteed Prompt Notice */}
+                  <div className="p-3.5 rounded-lg bg-[#fafafa] border border-[#ebebeb] space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[#171717]">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="text-xs font-semibold">Active AI Invariance Prompt</span>
+                    </div>
+                    <p className="text-xs font-mono text-[#4d4d4d] bg-white p-2.5 rounded border border-[#ebebeb]">
+                      &quot;Keep the room unchanged and add the sofa image that is provided by the customer, where color and design of the sofa must be unchanged&quot;
+                    </p>
+                  </div>
+
+                  {/* Error Notification Banner */}
+                  {stage === 'error' && (
+                    <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2.5 text-red-800 text-xs">
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-semibold block">Visualization Notice</span>
+                        <span>{statusMessage}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Processing Status Banner */}
+                  {isProcessing && (
+                    <div className="p-4 bg-[#fafafa] border border-[#ebebeb] rounded-lg flex items-center gap-3 anim-pulse-glow">
+                      <Loader2 className="w-5 h-5 text-[#0070f3] animate-spin shrink-0" />
+                      <div className="flex flex-col">
+                        <span className="text-xs font-medium text-[#171717]">
+                          {statusMessage || 'Rendering composite image with OpenAI...'}
+                        </span>
+                        <span className="text-[11px] text-[#8f8f8f]">
+                          Preserving original camera angle and room layout...
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Action Bar with Primary "Visualizer" Button */}
+                  <div className="pt-4 flex items-center justify-between border-t border-[#ebebeb] gap-3">
                     <button
                       onClick={() => setActiveStep(1)}
                       className="btn-square-sm text-xs"
                     >
                       ← Back to Room
                     </button>
+
                     <button
-                      onClick={() => setActiveStep(3)}
-                      className="btn-pill-primary text-xs"
+                      onClick={runVisualizer}
+                      disabled={isProcessing || !roomImage || !selectedSofa}
+                      className="btn-pill-primary px-8 py-3 text-sm shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      Next: Position & Visualize →
+                      {isProcessing ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Generating Visualizer...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4 text-amber-300" />
+                          <span>Visualizer</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
-              )}
-
-              {activeStep === 3 && (
-                <VisualizerControls />
               )}
             </div>
 
@@ -236,13 +270,41 @@ export const VisualizerStudio: React.FC = () => {
                   )}
                 </div>
 
+                {/* Architectural Invariance Badges */}
+                <div className="pt-2 border-t border-[#ebebeb] space-y-1.5">
+                  <span className="font-mono-eyebrow text-[#171717] text-[10px] block">
+                    INVARIANCE ENGINE
+                  </span>
+                  <div className="space-y-1 text-[11px] text-[#4d4d4d]">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <span>Room layout & perspective unchanged</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <span>Sofa color & design preserved</span>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Ready to generate trigger */}
-                {activeStep !== 3 && roomImage && selectedSofa && (
+                {roomImage && selectedSofa && (
                   <button
-                    onClick={() => setActiveStep(3)}
-                    className="btn-pill-primary w-full text-xs mt-3 py-2.5"
+                    onClick={runVisualizer}
+                    disabled={isProcessing}
+                    className="btn-pill-primary w-full text-sm mt-3 py-3 shadow-md disabled:opacity-50 cursor-pointer"
                   >
-                    Proceed to Visualizer →
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Generating Visualizer...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 text-amber-300" />
+                        <span>Visualizer</span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>

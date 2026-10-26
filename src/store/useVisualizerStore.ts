@@ -28,7 +28,7 @@ interface VisualizerState {
   isSettingsOpen: boolean;
 
   // Navigation & Step management
-  activeStep: 1 | 2 | 3;
+  activeStep: 1 | 2;
   viewResultDirectly: boolean;
 
   // Actions
@@ -40,7 +40,7 @@ interface VisualizerState {
   setMockMode: (mock: boolean) => void;
   setUserApiKey: (key: string) => void;
   setSettingsOpen: (open: boolean) => void;
-  setActiveStep: (step: 1 | 2 | 3) => void;
+  setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
   selectSampleRoom: (sampleId: string) => void;
   runVisualizer: () => Promise<void>;
@@ -103,7 +103,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
 
   runVisualizer: async () => {
-    const { roomImage, selectedSofa, customSofaImage, placementHint, customPrompt, isMockMode, userApiKey } = get();
+    const { roomImage, selectedSofa, customSofaImage, isMockMode, userApiKey } = get();
 
     if (!roomImage) {
       set({ stage: 'error', statusMessage: 'Please upload or choose a room photo first.' });
@@ -116,24 +116,13 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     }
 
     try {
-      set({ stage: 'uploading', statusMessage: 'Preparing room photo and sofa reference...', result: null });
-
-      // Simulated progressive steps for rich UX
-      await new Promise((r) => setTimeout(r, 400));
-      set({ stage: 'analyzing_room', statusMessage: 'Analyzing room perspective, lighting angles, and floor plane...' });
-
-      await new Promise((r) => setTimeout(r, 600));
-      set({ stage: 'positioning_sofa', statusMessage: `Aligning ${selectedSofa.name} to floor perspective (${placementHint})...` });
-
-      await new Promise((r) => setTimeout(r, 600));
-      set({ stage: 'rendering_shadows', statusMessage: 'Rendering ambient occlusion and realistic floor contact shadows...' });
+      set({ stage: 'uploading', statusMessage: 'Rendering with OpenAI image model...', result: null });
 
       const requestPayload: VisualizerRequest = {
         roomImage: roomImage.dataUrl,
         sofaItem: selectedSofa,
         customSofaImage: customSofaImage || undefined,
-        placementHint,
-        customPrompt,
+        placementHint: 'center',
         forceMock: isMockMode,
         userApiKey: userApiKey || undefined
       };

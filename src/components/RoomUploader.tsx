@@ -24,8 +24,8 @@ export const RoomUploader: React.FC = () => {
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
-        // Max dimension 1280px for optimal speed and OpenAI token efficiency
-        const maxDimension = 1280;
+        // Max dimension 1024px for fast upload and optimal image fidelity
+        const maxDimension = 1024;
         let { width, height } = img;
 
         if (width > maxDimension || height > maxDimension) {
@@ -45,7 +45,7 @@ export const RoomUploader: React.FC = () => {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
-          const sanitizedDataUrl = canvas.toDataURL('image/png', 0.92);
+          const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
 
           setRoomImage({
             id: `custom-room-${Date.now()}`,

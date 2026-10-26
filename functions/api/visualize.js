@@ -19,18 +19,8 @@ export async function onRequestPost(context) {
       );
     }
 
-    const placementDescriptions = {
-      center: 'positioned as the central anchor of the room facing the primary focal plane',
-      left_wall: 'aligned neatly along the left wall with proportionate floor spacing',
-      right_wall: 'anchored against the right wall, keeping walkways clear',
-      near_window: 'positioned parallel to natural daylight window with soft directional illumination',
-      under_light: 'situated directly beneath the ceiling fixture highlighting fabric textures'
-    };
-
-    const placementText = placementDescriptions[body.placementHint] || placementDescriptions.center;
-
     // Simple and direct prompt requested by user
-    const promptUsed = `Place this sofa image ("${body.sofaItem.name}", ${body.sofaItem.style}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Keep the room image, room layout, and camera angle completely unchanged, and place the sofa naturally on the floor preserving its exact color and design.${body.customPrompt ? ` ${body.customPrompt}` : ''}`;
+    const promptUsed = `Keep the room unchanged and add the sofa image that is provided by the customer ("${body.sofaItem.name}", ${body.sofaItem.style}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}), where color and design of the sofa must be unchanged.`;
 
     // If the user explicitly requested Simulator Mode
     if (body.forceMock) {
