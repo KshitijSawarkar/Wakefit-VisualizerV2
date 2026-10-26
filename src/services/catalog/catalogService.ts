@@ -81,27 +81,6 @@ export const SOFA_CATALOG: SofaItem[] = [
   }
 ];
 
-export const SAMPLE_ROOMS: RoomImage[] = [
-  {
-    id: 'sample-room-1',
-    name: 'Sunlit Hardwood Living Room',
-    dataUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85',
-    isSample: true
-  },
-  {
-    id: 'sample-room-2',
-    name: 'Modern Industrial Loft',
-    dataUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=85',
-    isSample: true
-  },
-  {
-    id: 'sample-room-3',
-    name: 'Minimalist Bright Apartment',
-    dataUrl: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1200&q=85',
-    isSample: true
-  }
-];
-
 export class CatalogService {
   static getSofaCatalog(category: string = 'all'): SofaItem[] {
     if (category === 'all') return SOFA_CATALOG;
@@ -110,9 +89,5 @@ export class CatalogService {
 
   static getSofaById(id: string): SofaItem | undefined {
     return SOFA_CATALOG.find(item => item.id === id);
-  }
-
-  static getSampleRooms(): RoomImage[] {
-    return SAMPLE_ROOMS;
   }
 }

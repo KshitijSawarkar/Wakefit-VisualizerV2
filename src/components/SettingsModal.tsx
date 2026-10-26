@@ -2,14 +2,12 @@
 
 import React, { useState } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { X, Key, ShieldCheck, Sparkles, Check } from 'lucide-react';
+import { X, Key, ShieldCheck, Check } from 'lucide-react';
 
 export const SettingsModal: React.FC = () => {
   const {
     isSettingsOpen,
     setSettingsOpen,
-    isMockMode,
-    setMockMode,
     userApiKey,
     setUserApiKey
   } = useVisualizerStore();
@@ -47,33 +45,8 @@ export const SettingsModal: React.FC = () => {
           </h3>
         </div>
         <p className="text-xs text-[#8f8f8f] mb-5">
-          Configure AI provider and execution simulator.
+          Configure your OpenAI API credentials.
         </p>
-
-        {/* Mock Mode Toggle */}
-        <div className="p-4 rounded-lg bg-[#fafafa] border border-[#ebebeb] mb-5 flex items-center justify-between">
-          <div className="pr-4">
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-xs font-semibold text-[#171717]">
-                Simulator Mode
-              </span>
-            </div>
-            <p className="text-[11px] text-[#8f8f8f]">
-              Use instant photorealistic presets without calling paid OpenAI credits.
-            </p>
-          </div>
-
-          <label className="relative inline-flex items-center cursor-pointer shrink-0">
-            <input
-              type="checkbox"
-              checked={isMockMode}
-              onChange={(e) => setMockMode(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-10 h-5 bg-neutral-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#171717]" />
-          </label>
-        </div>
 
         {/* OpenAI Key Input (BYOK) */}
         <div className="space-y-2 mb-5">

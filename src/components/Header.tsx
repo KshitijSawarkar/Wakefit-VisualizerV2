@@ -5,7 +5,7 @@ import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { Settings, Sparkles, CheckCircle2 } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { isMockMode, setSettingsOpen, userApiKey } = useVisualizerStore();
+  const { setSettingsOpen, userApiKey } = useVisualizerStore();
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#fafafa]/90 backdrop-blur-md border-b border-[#ebebeb]">
@@ -28,28 +28,11 @@ export const Header: React.FC = () => {
 
         {/* Status pill & Quick Controls */}
         <div className="flex items-center gap-3">
-          {/* Mode Indicator */}
-          <button
-            onClick={() => setSettingsOpen(true)}
-            className={`btn-square-sm text-xs transition-colors ${
-              isMockMode
-                ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-            }`}
-            title="Click to change AI settings"
-          >
-            {isMockMode ? (
-              <>
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Simulator Mode</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>OpenAI Live {userApiKey ? '(BYOK)' : ''}</span>
-              </>
-            )}
-          </button>
+          {/* Engine Indicator */}
+          <div className="flex items-center gap-1.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-[6px]">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="font-medium">OpenAI Live Engine {userApiKey ? '(BYOK)' : ''}</span>
+          </div>
 
           {/* Settings Modal Trigger */}
           <button

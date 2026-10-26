@@ -23,8 +23,7 @@ export const VisualizerControls: React.FC = () => {
     setCustomPrompt,
     runVisualizer,
     stage,
-    statusMessage,
-    isMockMode
+    statusMessage
   } = useVisualizerStore();
 
   const isProcessing = stage !== 'idle' && stage !== 'success' && stage !== 'error';

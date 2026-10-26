@@ -7,7 +7,7 @@ import {
   VisualizerResponse,
   VisualizerRequest 
 } from '@/types/visualizer';
-import { SOFA_CATALOG, SAMPLE_ROOMS } from '@/services/catalog/catalogService';
+import { SOFA_CATALOG } from '@/services/catalog/catalogService';
 
 interface VisualizerState {
   // Selections
@@ -23,7 +23,6 @@ interface VisualizerState {
   result: VisualizerResponse | null;
 
   // Settings & Configuration
-  isMockMode: boolean;
   userApiKey: string;
   isSettingsOpen: boolean;
 
@@ -37,20 +36,18 @@ interface VisualizerState {
   setCustomSofaImage: (dataUrl: string | null) => void;
   setPlacementHint: (hint: PlacementOption) => void;
   setCustomPrompt: (prompt: string) => void;
-  setMockMode: (mock: boolean) => void;
   setUserApiKey: (key: string) => void;
   setSettingsOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
-  selectSampleRoom: (sampleId: string) => void;
   runVisualizer: () => Promise<void>;
   resetVisualizer: () => void;
 }
 
 export const useVisualizerStore = create<VisualizerState>((set, get) => ({
-  // Defaults initialized with first sample room and first sofa so customer can test immediately
-  roomImage: SAMPLE_ROOMS[0],
-  selectedSofa: SOFA_CATALOG[0],
+  // Clean initialization: user must upload room and choose sofa
+  roomImage: null,
+  selectedSofa: null,
   customSofaImage: null,
   placementHint: 'center',
   customPrompt: '',
@@ -59,7 +56,6 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   statusMessage: '',
   result: null,
 
-  isMockMode: false, // Live OpenAI mode enabled by default
   userApiKey: '',
   isSettingsOpen: false,
 
@@ -89,29 +85,21 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
   setPlacementHint: (hint) => set({ placementHint: hint }),
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
-  setMockMode: (mock) => set({ isMockMode: mock }),
   setUserApiKey: (key) => set({ userApiKey: key }),
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setActiveStep: (step) => set({ activeStep: step }),
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
 
-  selectSampleRoom: (sampleId: string) => {
-    const found = SAMPLE_ROOMS.find((r) => r.id === sampleId);
-    if (found) {
-      set({ roomImage: found, result: null, viewResultDirectly: false });
-    }
-  },
-
   runVisualizer: async () => {
-    const { roomImage, selectedSofa, customSofaImage, isMockMode, userApiKey } = get();
+    const { roomImage, selectedSofa, customSofaImage, userApiKey } = get();
 
     if (!roomImage) {
-      set({ stage: 'error', statusMessage: 'Please upload or choose a room photo first.' });
+      set({ stage: 'error', statusMessage: 'Please upload a room photo first.' });
       return;
     }
 
     if (!selectedSofa) {
-      set({ stage: 'error', statusMessage: 'Please select a sofa model to visualize.' });
+      set({ stage: 'error', statusMessage: 'Please select or upload a sofa to visualize.' });
       return;
     }
 
@@ -123,7 +111,6 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         sofaItem: selectedSofa,
         customSofaImage: customSofaImage || undefined,
         placementHint: 'center',
-        forceMock: isMockMode,
         userApiKey: userApiKey || undefined
       };
 

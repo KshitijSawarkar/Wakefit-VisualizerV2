@@ -2,11 +2,10 @@
 
 import React, { useRef, useState } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { SAMPLE_ROOMS } from '@/services/catalog/catalogService';
-import { Upload, Image as ImageIcon, Check, RefreshCw } from 'lucide-react';
+import { Upload, Check, RefreshCw } from 'lucide-react';
 
 export const RoomUploader: React.FC = () => {
-  const { roomImage, setRoomImage, selectSampleRoom } = useVisualizerStore();
+  const { roomImage, setRoomImage } = useVisualizerStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -156,41 +155,6 @@ export const RoomUploader: React.FC = () => {
         className="hidden"
       />
 
-      {/* Preset Sample Rooms for 1-Click Testing */}
-      <div className="mt-4 pt-3 border-t border-[#ebebeb]">
-        <div className="flex items-center justify-between mb-2">
-          <span className="font-mono-eyebrow text-[#8f8f8f] text-[11px]">
-            Or test with sample rooms:
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {SAMPLE_ROOMS.map((sample) => {
-            const isSelected = roomImage?.id === sample.id;
-            return (
-              <button
-                key={sample.id}
-                onClick={() => selectSampleRoom(sample.id)}
-                className={`relative rounded-lg overflow-hidden border p-1 text-left transition-all ${
-                  isSelected
-                    ? 'border-[#171717] ring-1 ring-[#171717] bg-[#f9f9f9]'
-                    : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
-                }`}
-              >
-                <div className="aspect-16/10 rounded overflow-hidden bg-neutral-100 mb-1">
-                  <img
-                    src={sample.dataUrl}
-                    alt={sample.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <p className="text-[11px] font-medium text-[#171717] truncate">
-                  {sample.name}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 };

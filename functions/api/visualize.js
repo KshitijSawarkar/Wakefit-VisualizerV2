@@ -22,29 +22,6 @@ export async function onRequestPost(context) {
     // Simple and direct prompt requested by user
     const promptUsed = `Keep the room unchanged and add the sofa image that is provided by the customer ("${body.sofaItem.name}", ${body.sofaItem.style}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}), where color and design of the sofa must be unchanged.`;
 
-    // If the user explicitly requested Simulator Mode
-    if (body.forceMock) {
-      const mockImagesByStyle = {
-        sectional: 'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1200&q=85',
-        minimalist: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85',
-        leather: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85',
-        boucle: 'https://images.unsplash.com/photo-1567016432779-094069958ea5?auto=format&fit=crop&w=1200&q=85',
-        default: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=85'
-      };
-      const category = body.sofaItem.category || 'default';
-      const resultImageUrl = mockImagesByStyle[category] || mockImagesByStyle['default'];
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          resultImageUrl,
-          promptUsed,
-          executionTimeMs: 1650,
-          isMock: true
-        }),
-        { headers: { 'Content-Type': 'application/json' } }
-      );
-    }
 
     // Live OpenAI Mode: Ensure API key exists
     if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openai_api_key_here') {
