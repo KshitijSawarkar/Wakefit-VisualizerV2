@@ -1,0 +1,66 @@
+export type SofaCategory = 'all' | 'sectional' | 'minimalist' | 'leather' | 'boucle' | 'custom';
+
+export interface SofaItem {
+  id: string;
+  name: string;
+  category: 'sectional' | 'minimalist' | 'leather' | 'boucle' | 'custom';
+  style: string;
+  dimensions: string;
+  fabric: string;
+  colors: string[];
+  price: string;
+  imageUrl: string;
+  tag?: string;
+  description: string;
+}
+
+export interface RoomImage {
+  id: string;
+  name: string;
+  dataUrl: string;
+  width?: number;
+  height?: number;
+  isSample?: boolean;
+}
+
+export type PlacementOption = 'center' | 'left_wall' | 'right_wall' | 'near_window' | 'under_light';
+
+export interface VisualizerRequest {
+  roomImage: string; // Base64 or URL
+  sofaItem: SofaItem;
+  customSofaImage?: string; // Optional custom reference image
+  placementHint: PlacementOption;
+  customPrompt?: string;
+  userApiKey?: string;
+  forceMock?: boolean;
+}
+
+export interface VisualizerResponse {
+  success: boolean;
+  resultImageUrl: string;
+  promptUsed: string;
+  executionTimeMs: number;
+  isMock: boolean;
+  error?: string;
+}
+
+export type VisualizerStage = 
+  | 'idle' 
+  | 'uploading' 
+  | 'analyzing_room' 
+  | 'positioning_sofa' 
+  | 'rendering_shadows' 
+  | 'finalizing' 
+  | 'success' 
+  | 'error';
+
+export interface VisualizerSession {
+  id: string;
+  originalRoomUrl: string;
+  sofaItem: SofaItem;
+  resultImageUrl: string;
+  placementHint: PlacementOption;
+  promptUsed: string;
+  createdAt: string;
+  isMock: boolean;
+}

@@ -1,0 +1,225 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --canvas: #fafafa;
+    --canvas-elevated: #ffffff;
+    --ink: #171717;
+    --body: #4d4d4d;
+    --mute: #8f8f8f;
+    --faint: #a1a1a1;
+    --hairline: #ebebeb;
+    --hairline-soft: #f2f2f2;
+    --link: #0070f3;
+    --link-deep: #0761d1;
+    --link-soft: #d3e5ff;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--body);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--ink);
+  }
+}
+
+/* Typography tokens from DESIGN.md */
+.font-display-xl {
+  font-size: 48px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -2.4px;
+}
+
+@media (max-width: 640px) {
+  .font-display-xl {
+    font-size: 36px;
+    line-height: 38px;
+    letter-spacing: -1.5px;
+  }
+}
+
+.font-heading-lg {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -1.28px;
+}
+
+.font-heading-md {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+
+.font-label-sm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+}
+
+.font-mono-eyebrow {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Vercel Mesh Gradient Hero Background */
+.vercel-mesh-gradient {
+  position: absolute;
+  top: -100px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 1100px;
+  height: 520px;
+  background: 
+    radial-gradient(circle at 20% 30%, rgba(80, 227, 194, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 45% 20%, rgba(0, 124, 240, 0.25) 0%, transparent 50%),
+    radial-gradient(circle at 65% 35%, rgba(121, 40, 202, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 80% 25%, rgba(255, 0, 128, 0.18) 0%, transparent 40%),
+    radial-gradient(circle at 50% 60%, rgba(249, 203, 40, 0.16) 0%, transparent 50%);
+  filter: blur(55px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Hairline Cards & Surfaces */
+.hairline-card {
+  background-color: var(--canvas-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hairline-card:hover {
+  border-color: #d4d4d4;
+  box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.05);
+}
+
+.hairline-card-active {
+  background-color: var(--canvas-elevated);
+  border: 1px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* Button styles from DESIGN.md */
+.btn-pill-primary {
+  background-color: var(--ink);
+  color: #ffffff;
+  border-radius: 100px;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 20px;
+  padding: 10px 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.15s ease;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+
+.btn-pill-primary:hover {
+  background-color: #2e2e2e;
+  border-color: #2e2e2e;
+  transform: translateY(-1px);
+}
+
+.btn-pill-primary:active {
+  transform: translateY(0);
+}
+
+.btn-pill-secondary {
+  background-color: var(--canvas-elevated);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 100px;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 20px;
+  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-pill-secondary:hover {
+  border-color: #d4d4d4;
+  background-color: #fcfcfc;
+}
+
+.btn-square-sm {
+  background-color: var(--canvas-elevated);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-square-sm:hover {
+  border-color: #bcbcbc;
+}
+
+.btn-category-pill {
+  background-color: var(--canvas-elevated);
+  color: var(--body);
+  border: 1px solid var(--hairline);
+  border-radius: 64px;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 6px 16px;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-category-pill:hover {
+  color: var(--ink);
+  border-color: #bcbcbc;
+}
+
+.btn-category-pill.active {
+  background-color: var(--ink);
+  color: #ffffff;
+  border-color: var(--ink);
+}
+
+/* Subtle pulse animation for visualizer processing */
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(0, 112, 243, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(0, 112, 243, 0);
+  }
+}
+
+.anim-pulse-glow {
+  animation: pulseGlow 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
