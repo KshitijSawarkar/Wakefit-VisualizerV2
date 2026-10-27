@@ -33,12 +33,47 @@ export async function onRequestPost(context) {
       );
     }
 
+    const placementDescriptions = {
+      center: 'positioned as the central anchor of the room facing the primary focal plane',
+      left_wall: 'aligned neatly along the left wall with proportionate floor spacing',
+      right_wall: 'anchored against the right wall, keeping walkways clear',
+      near_window: 'positioned next to the natural daylight window with realistic morning sunlight illumination',
+      under_light: 'aligned underneath the ceiling lighting with warm illumination'
+    };
+    const placementHint = body.placementHint || 'center';
+    const placementText = placementDescriptions[placementHint] || placementDescriptions.center;
+    const customPromptText = body.customPrompt ? ` Additional client requirement: ${body.customPrompt}` : '';
+
+    // Simulated Test Mode Support
+    if (body.forceMock) {
+      const mockSofas = {
+        sectional: 'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1200&q=85',
+        minimalist: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85',
+        leather: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85',
+        boucle: 'https://images.unsplash.com/photo-1567016432779-094069958ea5?auto=format&fit=crop&w=1200&q=85',
+        default: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85'
+      };
+      const cat = body.sofaItem?.category || 'default';
+      const mockUrl = mockSofas[cat] || mockSofas.default;
+      return new Response(
+        JSON.stringify({
+          success: true,
+          resultImageUrl: mockUrl,
+          modelUsed: 'Simulated DALL-E 3',
+          promptUsed: `Simulated photorealistic composite: "${body.sofaItem.name}" placed in uploaded room (${placementText}).`,
+          executionTimeMs: 1400,
+          isMock: true
+        }),
+        { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+      );
+    }
+
     // Live OpenAI Mode: Ensure API key exists
     if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openai_api_key_here') {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'OpenAI API key was not detected in Cloudflare environment or request. Please ensure OPENAI_API_KEY is configured in Cloudflare Pages (under Settings -> Environment variables -> Production & Preview), or enter your key in the app Settings modal.'
+          error: 'OpenAI API key was not detected in Cloudflare environment or request. Please enter your key in the app Settings modal, or configure OPENAI_API_KEY in Cloudflare Pages.'
         }),
         { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
       );
@@ -47,7 +82,6 @@ export async function onRequestPost(context) {
     const startTime = Date.now();
 
     // Option 1: GPT-4o Vision Architecture Analysis
-    // Analyze the customer's actual room photo to extract exact wall colors, flooring, perspective, and lighting
     let roomAnalysis = '';
     try {
       const visionRes = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -64,7 +98,7 @@ export async function onRequestPost(context) {
               content: [
                 {
                   type: 'text',
-                  text: 'You are an architectural visualizer. In 2 concise sentences, describe the exact room in this photo: 1. Exact wall color, finish, and wall features. 2. Flooring material (e.g. wood plank, tile, carpet), floor color, and area rug. 3. Window location, natural daylight direction, and ceiling. Keep it strictly descriptive with no introductory words.'
+                  text: 'You are an architectural visualizer. In 2 concise sentences, describe the exact room in this photo: 1. Exact wall color, finish, and wall features. 2. Flooring material, floor color, and area rug. 3. Window location, natural daylight direction, and ceiling. Strictly descriptive.'
                 },
                 {
                   type: 'image_url',
@@ -73,7 +107,7 @@ export async function onRequestPost(context) {
               ]
             }
           ],
-          max_tokens: 120
+          max_tokens: 100
         })
       });
       if (visionRes.ok) {
@@ -86,7 +120,7 @@ export async function onRequestPost(context) {
       console.error('Vision analysis error (non-fatal):', visionErr);
     }
 
-    // If custom sofa photo was provided, analyze its exact style, color, and fabric
+    // Custom Sofa Vision Analysis
     let customSofaAnalysis = '';
     const sofaImgUrl = body.customSofaImage || (body.sofaItem?.category === 'custom' ? body.sofaItem?.imageUrl : null);
     if (sofaImgUrl) {
@@ -114,7 +148,7 @@ export async function onRequestPost(context) {
                 ]
               }
             ],
-            max_tokens: 80
+            max_tokens: 60
           })
         });
         if (sofaVisionRes.ok) {
@@ -128,174 +162,111 @@ export async function onRequestPost(context) {
       }
     }
 
-    // Build sofa details and placement description
     const sofaDetails = customSofaAnalysis || `"${body.sofaItem.name}", ${body.sofaItem.style} style, in ${body.sofaItem.fabric || 'premium upholstery'}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}`;
 
-    const placementDescriptions = {
-      center: 'positioned as the central anchor of the room facing the primary focal plane',
-      left_wall: 'aligned neatly along the left wall with proportionate floor spacing',
-      right_wall: 'anchored against the right wall, keeping walkways clear',
-      near_window: 'positioned next to the natural daylight window with realistic morning sunlight illumination',
-      under_light: 'aligned underneath the ceiling lighting with warm illumination'
-    };
-    const placementHint = body.placementHint || 'center';
-    const placementText = placementDescriptions[placementHint] || placementDescriptions.center;
-    const customPromptText = body.customPrompt ? ` Additional client requirement: ${body.customPrompt}` : '';
-
-    // Master Photorealistic Prompt: Complete 5-Rule Specification (optimally formatted under 3,800 chars for DALL-E 3)
-    const promptUsed = `You are a professional interior furniture visualization and photorealistic image-editing AI.
+    // Master Photorealistic Specification Prompt
+    const rawPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 Your task is to place the exact sofa from Image 2 into the room shown in Image 1.
 
 ### INPUT IMAGES
-- Image 1: The original room photograph${roomAnalysis ? ` (${roomAnalysis})` : ''}. This is the base image and must remain unchanged.
-- Image 2: The reference sofa (${sofaDetails}). This must be inserted into the room. ${placementText}.${customPromptText}
+- Image 1: The original room photograph${roomAnalysis ? ` (${roomAnalysis})` : ''}. Base image, must remain unchanged.
+- Image 2: Reference sofa (${sofaDetails}). Insert into room: ${placementText}.${customPromptText}
 
 ### PRIMARY OBJECTIVE
-Create a photorealistic composite placing the sofa from Image 2 into Image 1. The result must look like the actual sofa has been physically placed inside the original room and photographed there.
+Create a photorealistic composite placing the sofa from Image 2 into Image 1. The result must look like the actual sofa was physically placed inside the original room and photographed there.
 
 ### RULE 1: PRESERVE THE ORIGINAL ROOM
-Image 1 is the authoritative source for the entire room. Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, or restyle the room.
-Do not change:
-- Wall colors, wall textures, wallpaper, or paint.
-- Flooring, carpets, tiles, or wooden floors.
-- Windows, doors, curtains, or blinds.
-- Ceiling, lighting fixtures, or architectural details.
-- Existing furniture, tables, chairs, shelves, or cabinets.
-- Paintings, wall art, photographs, mirrors, or decorative objects.
-- Plants, lamps, cushions, rugs, or other accessories.
-- Room layout, proportions, perspective, or camera angle.
-- Brightness, exposure, white balance, saturation, or overall color grading of the original room.
-Everything outside the area required to insert and integrate the sofa must remain visually identical to Image 1.
+Image 1 is the authoritative source for the entire room. Preserve the original room photo faithfully. Do not redesign, regenerate, or restyle. Do not change: wall colors, textures, flooring, carpets, tiles, windows, curtains, ceiling, lighting fixtures, existing furniture, paintings, wall art, plants, or camera perspective. Everything outside the sofa insertion area must remain identical to Image 1.
 
 ### RULE 2: PRESERVE THE EXACT SOFA
-Image 2 is the authoritative reference for the sofa's identity and appearance. Use the actual sofa shown in Image 2. Do not generate a similar sofa or substitute another model.
-Preserve the sofa's:
-- Exact original color, shade, and color variations.
-- Upholstery material, fabric texture, weave, or leather grain.
-- Shape, silhouette, dimensions, and proportions.
-- Armrests, backrests, seat cushions, and individual cushion styling.
-- Stitching, seams, piping, buttons, tufting, and decorative details.
-- Legs, feet, base, frame, and visible structural components.
-Do not recolor, beautify, stylize, smooth, redesign, or replace any part of the sofa.
+Image 2 is the authoritative reference for the sofa. Use the actual sofa shown. Do not generate a different model or redesign it. Preserve: exact original color/shade, upholstery material, fabric texture/weave, silhouette shape, dimensions/proportions, cushions, stitching, and legs/base. Do not recolor, beautify, or modify any part of the sofa.
 
 ### RULE 3: POSITION THE SOFA NATURALLY
-Place the sofa in a physically plausible position on the existing floor: ${placementText}. Match the room's camera perspective, depth, and apparent scale. Ensure feet make realistic contact with the floor. Preserve original geometry and proportions without stretching or warping. Respect natural foreground-background relationships when overlapping existing objects.
+Place the sofa on the existing floor: ${placementText}. Match room camera perspective, depth, and apparent scale. Sofa feet must make realistic contact with the floor. Maintain original geometry and proportions without stretching or warping. Natural foreground-background overlap with existing objects.
 
 ### RULE 4: REALISTIC INTEGRATION
-Adjust only visual integration necessary to make the sofa appear physically present: proportional resizing, perspective alignment to room viewpoint, realistic floor contact shadows, subtle ambient occlusion, and natural edge blending. Do not relight or recolor the sofa; preserve its authentic material, color, and texture.
+Adjust only visual integration necessary to make the sofa appear physically present: proportional scaling, perspective alignment to room viewpoint, realistic floor contact shadows, subtle ambient occlusion, and natural edge blending. Do not relight or recolor the sofa; preserve its authentic material and color.
 
 ### RULE 5: STRICT EDITING BOUNDARIES
-The room image is the base layer. Modify only pixels necessary to place and integrate the sofa. Do not generate a new room from scratch, recreate the background, or introduce extraneous objects. Prioritize preserving the original room and sofa characteristics.
+The room is the base layer. Modify only pixels necessary to place the sofa. Do not generate a new room from scratch, recreate the background, or invent extraneous objects. Prioritize preserving the original room and sofa characteristics.
 
 ### FINAL OUTPUT
 Return one high-quality, photorealistic image showing the exact sofa from Image 2 placed inside the original room from Image 1, fully satisfying all rules. Return only the final edited image.`;
 
-    // Concise fallback prompt for models with strict <=1000 character limits (e.g. DALL-E 2)
-    const dalle2Prompt = `Photorealistic interior photo: Place the sofa (${sofaDetails}) into the room (${roomAnalysis || 'original room photograph'}). Position: ${placementText}. Keep room walls, flooring, layout, and exact sofa color/design with natural floor contact shadows.${customPromptText}`.slice(0, 950);
+    // Ensure prompt never exceeds DALL-E 3's strict limit of 4000 characters
+    const promptUsed = rawPrompt.length > 3800 ? rawPrompt.substring(0, 3800) : rawPrompt;
 
-    // Candidate models to try in order of priority:
-    const candidateModels = ['dall-e-3', 'dall-e-2'];
-    let lastError = null;
-    let data = null;
-    let successfulModel = null;
+    // Direct DALL-E 3 generation call
+    const payload = {
+      model: 'dall-e-3',
+      prompt: promptUsed,
+      n: 1,
+      size: '1024x1024',
+      quality: 'standard'
+    };
 
-    for (const model of candidateModels) {
-      const isDallE3 = model === 'dall-e-3';
-      const prompt = isDallE3 ? promptUsed : dalle2Prompt;
+    const openaiRes = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey.trim()}`
+      },
+      body: JSON.stringify(payload)
+    });
 
-      const payload = {
-        model,
-        prompt,
-        n: 1,
-        size: '1024x1024',
-        ...(isDallE3 ? { quality: 'standard' } : {})
-      };
+    const resJson = await openaiRes.json();
 
-      const openaiRes = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey.trim()}`
-        },
-        body: JSON.stringify(payload)
-      });
+    if (openaiRes.ok && resJson.data && resJson.data[0] && (resJson.data[0].url || resJson.data[0].b64_json)) {
+      const imageItem = resJson.data[0];
+      const resultImageUrl = imageItem.url || (imageItem.b64_json ? `data:image/png;base64,${imageItem.b64_json}` : null);
 
-      const resJson = await openaiRes.json();
-
-      if (openaiRes.ok && resJson.data && resJson.data[0] && (resJson.data[0].url || resJson.data[0].b64_json)) {
-        data = resJson;
-        successfulModel = model;
-        break;
-      }
-
-      const errMsg = resJson.error?.message || '';
-      const errCode = resJson.error?.code || '';
-
-      // If insufficient credits/quota, stop trying subsequent models because credits apply account-wide
-      if (errCode === 'credit_balance_exhausted' || errCode === 'insufficient_quota' || errMsg.includes('credits remaining') || openaiRes.status === 429) {
+      if (resultImageUrl) {
         return new Response(
           JSON.stringify({
-            success: false,
-            error: `OpenAI Account Billing Notice: Your API key is verified and authenticated, but your OpenAI API credit balance is $0.00. Note that ChatGPT Plus/Pro subscriptions do not cover API usage. Please add prepaid credits ($5 minimum) at https://platform.openai.com/settings/organization/billing to generate images.`
+            success: true,
+            resultImageUrl,
+            modelUsed: 'dall-e-3',
+            promptUsed,
+            executionTimeMs: Date.now() - startTime,
+            isMock: false
           }),
-          { status: 402, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+          { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
         );
       }
+    }
 
-      // If model does not exist or user doesn't have access to DALL-E 3, try fallback model
-      if (errMsg.includes('does not exist') || errMsg.includes('invalid_value') || errMsg.includes('model_not_found') || errMsg.includes('access') || openaiRes.status === 404) {
-        lastError = errMsg;
-        continue;
-      }
+    const errMsg = resJson.error?.message || `HTTP ${openaiRes.status}`;
+    const errCode = resJson.error?.code || '';
 
-      // Any other distinct error (e.g. invalid prompt safety, etc.)
+    // Insufficient credits / quota
+    if (errCode === 'credit_balance_exhausted' || errCode === 'insufficient_quota' || errMsg.includes('credits remaining') || openaiRes.status === 429) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `OpenAI Error (${model}): ${errMsg || `HTTP ${openaiRes.status}`}`
+          error: 'OpenAI Account Billing Notice: Your API key is authenticated, but your OpenAI API credit balance is $0.00. ChatGPT Plus/Pro subscriptions do not cover API usage. Please add prepaid credits ($5 minimum) at https://platform.openai.com/settings/organization/billing to generate images.'
         }),
-        { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        { status: 402, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
       );
     }
 
-    if (!data) {
+    // Model does not exist or user lacks access to DALL-E 3
+    if (errCode === 'model_not_found' || errMsg.includes('does not exist') || errMsg.includes('access') || openaiRes.status === 404 || openaiRes.status === 403) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `OpenAI Error: None of the supported image models could be accessed (${lastError || 'check model permissions on platform.openai.com'}).`
+          error: `OpenAI DALL-E 3 Access Notice: Your API key does not currently have permission to use the 'dall-e-3' model. In OpenAI, DALL-E 3 access requires: 1) An account at Usage Tier 1 (requires at least $5 of prepaid credits at https://platform.openai.com/settings/organization/billing). 2) If using a Project Key (sk-proj-...), ensure 'dall-e-3' is checked under Project Settings -> Model access. (OpenAI details: "${errMsg}").`
         }),
-        { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        { status: 403, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
       );
     }
 
-    const imageItem = data.data?.[0];
-    let resultImageUrl = null;
-    if (imageItem?.url) {
-      resultImageUrl = imageItem.url;
-    } else if (imageItem?.b64_json) {
-      resultImageUrl = `data:image/png;base64,${imageItem.b64_json}`;
-    }
-
-    if (resultImageUrl) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          resultImageUrl,
-          modelUsed: successfulModel,
-          promptUsed,
-          executionTimeMs: Date.now() - startTime,
-          isMock: false
-        }),
-        { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
-      );
-    }
-
+    // Any other distinct OpenAI error
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'OpenAI returned an unexpected format: ' + JSON.stringify(imageItem || data)
+        error: `OpenAI Error (dall-e-3): ${errMsg}`
       }),
-      { status: 500, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+      { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
     );
   } catch (err) {
     return new Response(

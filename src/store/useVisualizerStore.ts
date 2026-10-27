@@ -23,6 +23,7 @@ interface VisualizerState {
 
   // Settings & Configuration
   userApiKey: string;
+  isMockMode: boolean;
   isSettingsOpen: boolean;
 
   // Navigation & Step management
@@ -36,6 +37,7 @@ interface VisualizerState {
   setPlacementHint: (hint: PlacementOption) => void;
   setCustomPrompt: (prompt: string) => void;
   setUserApiKey: (key: string) => void;
+  setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
@@ -56,6 +58,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   result: null,
 
   userApiKey: '',
+  isMockMode: false,
   isSettingsOpen: false,
 
   activeStep: 1,
@@ -85,6 +88,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   setPlacementHint: (hint) => set({ placementHint: hint }),
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
   setUserApiKey: (key) => set({ userApiKey: key }),
+  setMockMode: (mock) => set({ isMockMode: mock }),
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setActiveStep: (step) => set({ activeStep: step }),
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
@@ -146,7 +150,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         customSofaImage: customSofaImage || undefined,
         placementHint: placementHint || 'center',
         customPrompt: customPrompt ? customPrompt.trim() : undefined,
-        userApiKey: userApiKey ? userApiKey.trim() : undefined
+        userApiKey: userApiKey ? userApiKey.trim() : undefined,
+        forceMock: get().isMockMode
       };
 
       const response = await fetch('/api/visualize', {
