@@ -5,10 +5,12 @@ import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { RoomUploader } from './RoomUploader';
 import { SofaSelector } from './SofaSelector';
 import { ResultViewer } from './ResultViewer';
-import { Home, Armchair, Sparkles, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Home, Armchair, Bed, Sparkles, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
   const { 
+    mode,
+    setMode,
     roomImage, 
     selectedSofa, 
     result, 
@@ -20,6 +22,8 @@ export const VisualizerStudio: React.FC = () => {
     statusMessage
   } = useVisualizerStore();
 
+  const isBed = mode === 'bed';
+  const itemLabel = isBed ? 'Bed' : 'Sofa';
   const isProcessing = stage !== 'idle' && stage !== 'success' && stage !== 'error';
 
   return (
@@ -29,7 +33,42 @@ export const VisualizerStudio: React.FC = () => {
         <ResultViewer />
       ) : (
         <div className="space-y-8">
-          {/* Step Navigation Bar (Simplified to 2 intuitive steps) */}
+          {/* Primary Visualizer Mode Switcher Tabs */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#ebebeb]">
+            <div className="inline-flex p-1 bg-[#f2f2f2] rounded-xl border border-[#ebebeb]">
+              <button
+                onClick={() => setMode('sofa')}
+                className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  mode === 'sofa'
+                    ? 'bg-white text-[#171717] shadow-xs'
+                    : 'text-[#8f8f8f] hover:text-[#171717]'
+                }`}
+              >
+                <Armchair className="w-4 h-4" />
+                <span>Sofa Visualizer</span>
+              </button>
+              <button
+                onClick={() => setMode('bed')}
+                className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  mode === 'bed'
+                    ? 'bg-white text-[#171717] shadow-xs'
+                    : 'text-[#8f8f8f] hover:text-[#171717]'
+                }`}
+              >
+                <Bed className="w-4 h-4" />
+                <span>Bed Visualizer</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-[#8f8f8f]">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-mono-eyebrow text-[11px] text-[#4d4d4d]">
+                {isBed ? 'Bed Invariance Mode Active' : 'Sofa Invariance Mode Active'}
+              </span>
+            </div>
+          </div>
+
+          {/* Step Navigation Bar */}
           <div className="flex items-center justify-between border-b border-[#ebebeb] pb-4">
             <div className="flex items-center gap-2 sm:gap-6 overflow-x-auto scrollbar-none">
               {/* Step 1 Tab */}
@@ -66,7 +105,7 @@ export const VisualizerStudio: React.FC = () => {
                 }`}>
                   2
                 </div>
-                <span>2. Choose Sofa & Visualize</span>
+                <span>2. Choose {itemLabel} & Visualize</span>
                 {selectedSofa && (
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 )}
@@ -107,7 +146,7 @@ export const VisualizerStudio: React.FC = () => {
                       onClick={() => setActiveStep(2)}
                       className="btn-pill-primary text-xs"
                     >
-                      Next: Choose Sofa →
+                      Next: Choose {itemLabel} →
                     </button>
                   </div>
                 </div>
@@ -119,10 +158,14 @@ export const VisualizerStudio: React.FC = () => {
                     <div>
                       <span className="font-mono-eyebrow text-[#0070f3] block mb-0.5">Step 2 of 2</span>
                       <h3 className="font-semibold text-base text-[#171717]">
-                        Select or Upload Sofa
+                        Select or Upload {itemLabel}
                       </h3>
                     </div>
-                    <Armchair className="w-4 h-4 text-[#8f8f8f]" />
+                    {isBed ? (
+                      <Bed className="w-4 h-4 text-[#8f8f8f]" />
+                    ) : (
+                      <Armchair className="w-4 h-4 text-[#8f8f8f]" />
+                    )}
                   </div>
 
                   <SofaSelector />
@@ -131,10 +174,14 @@ export const VisualizerStudio: React.FC = () => {
                   <div className="p-3.5 rounded-lg bg-[#fafafa] border border-[#ebebeb] space-y-1.5">
                     <div className="flex items-center gap-1.5 text-[#171717]">
                       <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span className="text-xs font-semibold">Active AI Invariance Prompt</span>
+                      <span className="text-xs font-semibold">
+                        Active AI Invariance Prompt ({isBed ? 'Bed Visualizer' : 'Sofa Visualizer'})
+                      </span>
                     </div>
                     <p className="text-xs font-mono text-[#4d4d4d] bg-white p-2.5 rounded border border-[#ebebeb] line-clamp-3">
-                      &quot;You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to place the exact sofa from Image 2 into the room shown in Image 1. Image 1 is the authoritative source for the entire room. Image 2 is the authoritative reference for the sofa...&quot;
+                      {isBed
+                        ? '"You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to replace the existing Bed in the room shown in Image 1 with the exact Bed from Image 2. Image 1 is the authoritative source for the entire room. Image 2 is the authoritative reference for the Bed..."'
+                        : '"You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to replace the existing sofa in the room shown in Image 1 with the exact sofa from Image 2. Image 1 is the authoritative source for the entire room. Image 2 is the authoritative reference for the sofa..."'}
                     </p>
                   </div>
 
@@ -236,10 +283,10 @@ export const VisualizerStudio: React.FC = () => {
                   )}
                 </div>
 
-                {/* Selected Sofa Preview */}
+                {/* Selected Furniture Preview */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#8f8f8f]">Selected Sofa:</span>
+                    <span className="text-[#8f8f8f]">Selected {itemLabel}:</span>
                     <button
                       onClick={() => setActiveStep(2)}
                       className="text-[#0070f3] hover:underline font-medium text-[11px]"
@@ -251,7 +298,7 @@ export const VisualizerStudio: React.FC = () => {
                     <div className="flex items-center gap-3 p-2 rounded-lg bg-[#fafafa] border border-[#ebebeb]">
                       <img
                         src={selectedSofa.imageUrl}
-                        alt="Sofa"
+                        alt={itemLabel}
                         className="w-14 h-10 object-cover rounded bg-neutral-200"
                       />
                       <div className="overflow-hidden">
@@ -265,7 +312,7 @@ export const VisualizerStudio: React.FC = () => {
                     </div>
                   ) : (
                     <div className="p-3 rounded-lg bg-neutral-50 border border-dashed border-[#ebebeb] text-xs text-[#8f8f8f] text-center">
-                      No sofa selected
+                      No {itemLabel.toLowerCase()} selected
                     </div>
                   )}
                 </div>
@@ -282,7 +329,7 @@ export const VisualizerStudio: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      <span>Sofa color & design preserved</span>
+                      <span>{itemLabel} color & design preserved</span>
                     </div>
                   </div>
                 </div>

@@ -1,16 +1,28 @@
+export async function onRequestOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    },
+  });
+}
+
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
     const env = context.env || {};
     // Check both context.env (Cloudflare Pages environment) and user-provided key
     const apiKey = body.userApiKey || env.OPENAI_API_KEY;
+    const isBed = body.mode === 'bed';
 
     if (!body.roomImage) {
       return json({ success: false, error: 'A room image is required.' }, 400);
     }
 
     if (!body.sofaItem) {
-      return json({ success: false, error: 'A sofa selection is required.' }, 400);
+      return json({ success: false, error: isBed ? 'A bed selection is required.' : 'A sofa selection is required.' }, 400);
     }
 
     // Live OpenAI Mode: Ensure API key exists
@@ -23,8 +35,8 @@ export async function onRequestPost(context) {
 
     const startTime = Date.now();
 
-    // Exact Master Prompt requested by user (adapted from "place" to "replace the existing sofa")
-    const promptUsed = `You are a professional interior furniture visualization and photorealistic image-editing AI.
+    // Exact Master Prompt for Sofa Visualizer (100% UNCHANGED)
+    const sofaPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 
 Your task is to replace the existing sofa in the room shown in Image 1 with the exact sofa from Image 2.
 
@@ -107,9 +119,95 @@ The final image must satisfy these conditions:
 5. The image looks realistic rather than like an obvious cut-and-paste collage.
 Return only the final edited image.`;
 
+    // Master Prompt for Bed Visualizer (Copied from sofaPrompt with "sofa"/"Sofa" replaced with "Bed")
+    const bedPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
+
+Your task is to replace the existing Bed in the room shown in Image 1 with the exact Bed from Image 2.
+
+### INPUT IMAGES
+- Image 1: The original room photograph. This is the base image and must remain unchanged except for the Bed.
+- Image 2: The reference photograph of the new Bed. It replaces the existing Bed in Image 1.
+
+### PRIMARY OBJECTIVE
+Remove the existing Bed from Image 1 (including its cushions and throws) and put the Bed from Image 2 in the same spot, facing the same way. If Image 1 has no Bed, place the new Bed on the floor in the most natural spot. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
+
+### RULE 1: PRESERVE THE ORIGINAL ROOM
+Image 1 is the authoritative source for the entire room.
+Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, reinterpret, enhance, or restyle the room.
+Do not change:
+- Wall colors, wall textures, wallpaper, or paint.
+- Flooring, carpets, tiles, or wooden floors.
+- Windows, doors, curtains, or blinds.
+- Ceiling, lighting fixtures, or architectural details.
+- Existing furniture other than the old Bed: tables, chairs, shelves, or cabinets.
+- Paintings, wall art, photographs, mirrors, or decorative objects.
+- Plants, lamps, rugs, or other accessories.
+- Room layout, proportions, perspective, or camera angle.
+- Brightness, exposure, white balance, saturation, or overall color grading of the original room.
+- Any other existing element in the room.
+Do not remove, move, replace, add, or modify any existing room element, except for removing the old Bed and the minimum necessary overlap where the inserted Bed naturally appears in front of an existing object. Where the old Bed was larger than the new one, fill the uncovered area with the wall and floor that continue around it.
+Everything outside the area required to replace the Bed must remain visually identical to Image 1.
+
+### RULE 2: PRESERVE THE EXACT BED
+Image 2 is the authoritative reference for the Bed's identity and appearance.
+Use the actual Bed shown in Image 2. Do not generate a similar Bed, substitute another model, or redesign the furniture.
+Preserve the Bed's:
+- Exact original color and color variations.
+- Upholstery material and fabric texture.
+- Leather grain, fabric weave, or other surface characteristics.
+- Shape, silhouette, dimensions, and proportions.
+- Armrests, backrests, seat cushions, and individual cushion shapes.
+- Stitching, seams, piping, buttons, tufting, and decorative details.
+- Legs, feet, base, frame, and visible structural components.
+- Patterns, prints, and material finishes.
+- Number of seats and all distinctive design features.
+Do not recolor, beautify, stylize, smooth, redesign, or replace any part of the Bed.
+Do not add or remove cushions, pillows, buttons, seams, or other Bed components.
+The Bed must remain faithful to Image 2, even if its original color or texture differs from the room's existing color scheme.
+
+### RULE 3: POSITION THE BED NATURALLY
+Place the Bed where the old Bed stood, in the same orientation.
+- Position it on the existing floor.
+- Match the room's camera perspective and apparent scale.
+- Ensure the Bed's feet or base make realistic contact with the floor.
+- Preserve the Bed's original geometry and proportions.
+- Do not stretch, squash, warp, or distort the Bed.
+- Respect natural foreground-background relationships when the Bed overlaps existing furniture or objects.
+
+### RULE 4: REALISTIC INTEGRATION
+Adjust only the visual integration necessary to make the Bed appear physically present in the room.
+Permitted adjustments are limited to:
+- Resizing the Bed proportionally.
+- Positioning and translating the Bed.
+- Applying the perspective transformation necessary to align it with the room's viewpoint, provided its geometry and design are preserved.
+- Creating realistic contact shadows beneath the Bed.
+- Adding subtle, physically plausible shadows immediately around the Bed.
+- Accounting for occlusion where the Bed naturally passes behind or in front of existing objects.
+- Matching the room's light direction, color temperature, and shading on the Bed so it does not look pasted in, without changing its actual color or material.
+Do not apply filters that change its original appearance.
+
+### RULE 5: STRICT EDITING BOUNDARIES
+The room image is the base layer. The Bed image is the source object.
+Modify only the pixels necessary to remove the old Bed and place and integrate the new one. Preserve all other original pixels wherever technically possible.
+Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with a visually similar background.
+Do not invent furniture or decorations. Do not introduce additional objects.
+If a realistic result requires compromising between perfect integration and preserving the original Bed or room, prioritize preserving the original room and the Bed's defining visual characteristics.
+
+### FINAL OUTPUT
+Return one high-quality, photorealistic image showing the exact Bed from Image 2 in place of the old Bed in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change.
+The final image must satisfy these conditions:
+1. The room remains faithful to Image 1.
+2. The Bed remains faithful to Image 2.
+3. The Bed's original color, upholstery, texture, design, and distinctive features are preserved.
+4. Only the Bed replacement and the minimum necessary integration effects are introduced.
+5. The image looks realistic rather than like an obvious cut-and-paste collage.
+Return only the final edited image.`;
+
+    const promptUsed = isBed ? bedPrompt : sofaPrompt;
+
     const [roomBlob, sofaBlob] = await Promise.all([
-      toBlob(body.roomImage),
-      toBlob(body.customSofaImage || body.sofaItem.imageUrl)
+      toBlob(body.roomImage, 'room'),
+      toBlob(body.customSofaImage || body.sofaItem.imageUrl, isBed ? 'bed' : 'sofa')
     ]);
 
     const model = env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst';
@@ -117,7 +215,7 @@ Return only the final edited image.`;
     form.append('model', model);
     form.append('prompt', promptUsed);
     form.append('image[]', roomBlob, 'room.jpg');
-    form.append('image[]', sofaBlob, 'sofa.jpg');
+    form.append('image[]', sofaBlob, isBed ? 'bed.jpg' : 'sofa.jpg');
     form.append('size', matchSize(body.roomWidth, body.roomHeight));
     form.append('quality', env.OPENAI_IMAGE_QUALITY || 'high');
     // input_fidelity only exists on gpt-image-1.x; 2.x models are high-fidelity by default
@@ -156,7 +254,15 @@ Return only the final edited image.`;
 }
 
 function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    }
+  });
 }
 
 // Output size with the room photo's exact aspect ratio (~1536x1024 worth of pixels, edges multiple of 16),
@@ -169,13 +275,13 @@ function matchSize(w, h) {
   return `${r16(w)}x${r16(h)}`;
 }
 
-async function toBlob(src) {
+async function toBlob(src, label = 'furniture') {
   if (src.startsWith('data:')) {
     const [meta, b64] = src.split(',');
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     return new Blob([bytes], { type: meta.slice(5, meta.indexOf(';')) });
   }
   const res = await fetch(src);
-  if (!res.ok) throw new Error(`Could not download sofa image (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(`Could not download ${label} image (HTTP ${res.status})`);
   return new Blob([await res.arrayBuffer()], { type: res.headers.get('content-type') || 'image/jpeg' });
 }

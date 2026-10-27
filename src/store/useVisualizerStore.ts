@@ -5,10 +5,16 @@ import {
   PlacementOption, 
   VisualizerStage, 
   VisualizerResponse,
-  VisualizerRequest 
+  VisualizerRequest,
+  VisualizerMode
 } from '@/types/visualizer';
+import { SOFA_CATALOG, BED_CATALOG } from '@/services/catalog/catalogService';
 
 interface VisualizerState {
+  // Mode: Sofa Visualizer vs Bed Visualizer
+  mode: VisualizerMode;
+  setMode: (mode: VisualizerMode) => void;
+
   // Selections
   roomImage: RoomImage | null;
   selectedSofa: SofaItem | null;
@@ -46,6 +52,24 @@ interface VisualizerState {
 }
 
 export const useVisualizerStore = create<VisualizerState>((set, get) => ({
+  mode: 'sofa',
+  setMode: (mode) => {
+    const currentMode = get().mode;
+    if (currentMode === mode) return;
+
+    // Switch default catalog selection to the new mode
+    const defaultItem = mode === 'bed' ? BED_CATALOG[0] : SOFA_CATALOG[0];
+    set({
+      mode,
+      selectedSofa: defaultItem,
+      customSofaImage: null,
+      result: null,
+      viewResultDirectly: false,
+      stage: 'idle',
+      statusMessage: ''
+    });
+  },
+
   // Clean initialization: user must upload room and choose sofa
   roomImage: null,
   selectedSofa: null,
@@ -71,9 +95,10 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       set({ customSofaImage: null });
       return;
     }
-    const customSofa: SofaItem = {
-      id: 'custom-uploaded-sofa',
-      name: 'Custom Reference Sofa',
+    const isBed = get().mode === 'bed';
+    const customItem: SofaItem = {
+      id: isBed ? 'custom-uploaded-bed' : 'custom-uploaded-sofa',
+      name: isBed ? 'Custom Reference Bed' : 'Custom Reference Sofa',
       category: 'custom',
       style: 'Customer Selected',
       dimensions: 'Custom Proportions',
@@ -81,9 +106,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       colors: ['#888888'],
       price: 'Custom',
       imageUrl: dataUrl,
-      description: 'Custom sofa image uploaded by customer for placement simulation.'
+      description: isBed
+        ? 'Custom bed image uploaded by customer for placement simulation.'
+        : 'Custom sofa image uploaded by customer for placement simulation.'
     };
-    set({ customSofaImage: dataUrl, selectedSofa: customSofa, result: null });
+    set({ customSofaImage: dataUrl, selectedSofa: customItem, result: null });
   },
   setPlacementHint: (hint) => set({ placementHint: hint }),
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
@@ -94,7 +121,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
 
   runVisualizer: async () => {
-    const { roomImage, selectedSofa, customSofaImage, placementHint, customPrompt, userApiKey } = get();
+    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, customPrompt, userApiKey } = get();
+    const itemLabel = mode === 'bed' ? 'bed' : 'sofa';
 
     if (!roomImage) {
       set({ stage: 'error', statusMessage: 'Please upload a room photo first.' });
@@ -102,7 +130,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     }
 
     if (!selectedSofa) {
-      set({ stage: 'error', statusMessage: 'Please select or upload a sofa to visualize.' });
+      set({ stage: 'error', statusMessage: `Please select or upload a ${itemLabel} to visualize.` });
       return;
     }
 
@@ -142,7 +170,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     };
 
     try {
-      set({ stage: 'uploading', statusMessage: 'Preparing room photo and sofa reference...', result: null });
+      set({ stage: 'uploading', statusMessage: `Preparing room photo and ${itemLabel} reference...`, result: null });
 
       const requestPayload: VisualizerRequest = {
         roomImage: roomImage.dataUrl,
@@ -153,7 +181,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         placementHint: placementHint || 'center',
         customPrompt: customPrompt ? customPrompt.trim() : undefined,
         userApiKey: userApiKey ? userApiKey.trim() : undefined,
-        forceMock: get().isMockMode
+        forceMock: get().isMockMode,
+        mode
       };
 
       const response = await fetch('/api/visualize', {

@@ -81,13 +81,109 @@ export const SOFA_CATALOG: SofaItem[] = [
   }
 ];
 
+export const BED_CATALOG: SofaItem[] = [
+  {
+    id: 'bed-nordic-platform',
+    name: 'Nordic Oak Platform Bed',
+    category: 'platform',
+    style: 'Scandinavian Minimalist',
+    dimensions: '84" L x 66" W x 38" H',
+    fabric: 'Solid White Oak & Natural Linen',
+    colors: ['#dfd6c8', '#8a7968', '#38322c'],
+    price: '$2,190',
+    imageUrl: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1000&q=80',
+    tag: 'Best Seller',
+    description: 'Low-profile architectural silhouette in solid white oak with floating headboard and integrated nightstand ledges.'
+  },
+  {
+    id: 'bed-milan-wingback',
+    name: 'Milan Bouclé Wingback Bed',
+    category: 'boucle',
+    style: 'Modern Luxury',
+    dimensions: '88" L x 72" W x 52" H',
+    fabric: 'Plush Heavyweight Wool Bouclé',
+    colors: ['#f5f2eb', '#dfdad1', '#4a4744'],
+    price: '$2,850',
+    imageUrl: 'https://images.unsplash.com/photo-1540518614846-7ede433c4ef7?auto=format&fit=crop&w=1000&q=80',
+    tag: 'Trend',
+    description: 'Statement tall upholstered wingback headboard with gentle organic curves and hidden recessed platform base.'
+  },
+  {
+    id: 'bed-manhattan-leather',
+    name: 'Manhattan Channel Leather Bed',
+    category: 'leather',
+    style: 'Mid-Century Atelier',
+    dimensions: '86" L x 68" W x 46" H',
+    fabric: 'Full-Grain Italian Saddle Leather',
+    colors: ['#7c4b2c', '#2c1e18', '#b57946'],
+    price: '$3,600',
+    imageUrl: 'https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=1000&q=80',
+    tag: 'Heritage',
+    description: 'Vertical channel-tufted headboard upholstered in vegetable-tanned cognac leather with slender bronze frame.'
+  },
+  {
+    id: 'bed-kyoto-tatami',
+    name: 'Kyoto Low Tatami Platform',
+    category: 'minimalist',
+    style: 'Japandi Zen',
+    dimensions: '90" L x 74" W x 18" H',
+    fabric: 'Smoked Walnut & Woven Flax',
+    colors: ['#5a4638', '#d6cec2', '#2f2823'],
+    price: '$2,450',
+    imageUrl: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80',
+    tag: 'Eco-Crafted',
+    description: 'Ultra-low minimalist platform bed with extended perimeter ledges crafted from sustainably harvested walnut.'
+  },
+  {
+    id: 'bed-havana-storage',
+    name: 'Havana Hydraulic Storage Bed',
+    category: 'storage',
+    style: 'Contemporary Functional',
+    dimensions: '85" L x 65" W x 44" H',
+    fabric: 'Belgian Washed Linen',
+    colors: ['#c9c2b7', '#4f555e', '#888278'],
+    price: '$2,750',
+    imageUrl: 'https://images.unsplash.com/photo-1582582621959-48d27397dc69?auto=format&fit=crop&w=1000&q=80',
+    tag: 'Smart Living',
+    description: 'Smooth gas-lift pneumatic mechanism revealing cavernous under-mattress storage without sacrificing refined aesthetics.'
+  },
+  {
+    id: 'bed-aspen-canopy',
+    name: 'Aspen Architectural Canopy Bed',
+    category: 'canopy',
+    style: 'Modern Industrial',
+    dimensions: '86" L x 64" W x 80" H',
+    fabric: 'Matte Black Steel & Oatmeal Linen',
+    colors: ['#1d1f21', '#ece7df', '#636569'],
+    price: '$2,990',
+    imageUrl: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1000&q=80',
+    tag: 'Architectural',
+    description: 'Clean-lined geometric steel poster frame with inset upholstered headboard panel and structural rigidity.'
+  }
+];
+
 export class CatalogService {
   static getSofaCatalog(category: string = 'all'): SofaItem[] {
     if (category === 'all') return SOFA_CATALOG;
     return SOFA_CATALOG.filter(item => item.category === category);
   }
 
+  static getBedCatalog(category: string = 'all'): SofaItem[] {
+    if (category === 'all') return BED_CATALOG;
+    return BED_CATALOG.filter(item => item.category === category);
+  }
+
+  static getCatalog(mode: 'sofa' | 'bed' = 'sofa', category: string = 'all'): SofaItem[] {
+    const catalog = mode === 'bed' ? BED_CATALOG : SOFA_CATALOG;
+    if (category === 'all') return catalog;
+    return catalog.filter(item => item.category === category);
+  }
+
   static getSofaById(id: string): SofaItem | undefined {
     return SOFA_CATALOG.find(item => item.id === id);
+  }
+
+  static getBedById(id: string): SofaItem | undefined {
+    return BED_CATALOG.find(item => item.id === id);
   }
 }

@@ -1,27 +1,46 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { SOFA_CATALOG } from '@/services/catalog/catalogService';
+import { SOFA_CATALOG, BED_CATALOG } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem } from '@/types/visualizer';
 import { Check, Plus, Upload, Sparkles } from 'lucide-react';
 
-const CATEGORIES: { label: string; value: SofaCategory }[] = [
-  { label: 'All Designs', value: 'all' },
+const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
+  { label: 'All Sofas', value: 'all' },
   { label: 'Sectional', value: 'sectional' },
   { label: 'Minimalist', value: 'minimalist' },
   { label: 'Bouclé', value: 'boucle' },
   { label: 'Leather', value: 'leather' }
 ];
 
+const BED_CATEGORIES: { label: string; value: SofaCategory }[] = [
+  { label: 'All Beds', value: 'all' },
+  { label: 'Platform', value: 'platform' },
+  { label: 'Bouclé', value: 'boucle' },
+  { label: 'Leather', value: 'leather' },
+  { label: 'Minimalist', value: 'minimalist' },
+  { label: 'Storage', value: 'storage' },
+  { label: 'Canopy', value: 'canopy' }
+];
+
 export const SofaSelector: React.FC = () => {
-  const { selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage } = useVisualizerStore();
+  const { mode, selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage } = useVisualizerStore();
   const [activeCategory, setActiveCategory] = useState<SofaCategory>('all');
   const customFileInputRef = useRef<HTMLInputElement>(null);
 
-  const filteredSofas = activeCategory === 'all' 
-    ? SOFA_CATALOG 
-    : SOFA_CATALOG.filter((s) => s.category === activeCategory);
+  const isBed = mode === 'bed';
+  const categories = isBed ? BED_CATEGORIES : SOFA_CATEGORIES;
+  const catalog = isBed ? BED_CATALOG : SOFA_CATALOG;
+
+  // Reset category filter when mode switches
+  useEffect(() => {
+    setActiveCategory('all');
+  }, [mode]);
+
+  const filteredItems = activeCategory === 'all' 
+    ? catalog 
+    : catalog.filter((s) => s.category === activeCategory);
 
   const handleCustomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -60,9 +79,9 @@ export const SofaSelector: React.FC = () => {
 
   return (
     <div className="w-full">
-      {/* Category Filter Pills (per DESIGN.md: rounded-pill-category 64px) */}
+      {/* Category Filter Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4 scrollbar-none">
-        {CATEGORIES.map((cat) => (
+        {categories.map((cat) => (
           <button
             key={cat.value}
             onClick={() => setActiveCategory(cat.value)}
@@ -75,7 +94,7 @@ export const SofaSelector: React.FC = () => {
         ))}
       </div>
 
-      {/* Sofa Grid */}
+      {/* Furniture Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Custom Upload Tile */}
         <div
@@ -91,13 +110,13 @@ export const SofaSelector: React.FC = () => {
               <div className="w-full h-32 rounded-lg overflow-hidden mb-2 bg-neutral-100">
                 <img
                   src={customSofaImage}
-                  alt="Custom sofa reference"
+                  alt={isBed ? "Custom bed reference" : "Custom sofa reference"}
                   className="w-full h-full object-cover"
                 />
               </div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171717]">
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Custom Sofa Selected</span>
+                <span>{isBed ? 'Custom Bed Selected' : 'Custom Sofa Selected'}</span>
               </div>
               <span className="text-[11px] text-[#8f8f8f] mt-0.5">Click to replace</span>
             </div>
@@ -106,9 +125,13 @@ export const SofaSelector: React.FC = () => {
               <div className="w-10 h-10 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2">
                 <Plus className="w-4 h-4 text-[#4d4d4d]" />
               </div>
-              <p className="text-xs font-semibold text-[#171717] mb-1">Upload Custom Sofa</p>
+              <p className="text-xs font-semibold text-[#171717] mb-1">
+                {isBed ? 'Upload Custom Bed' : 'Upload Custom Sofa'}
+              </p>
               <p className="text-[11px] text-[#8f8f8f] max-w-[140px]">
-                Add any reference photo from Pinterest or camera
+                {isBed
+                  ? 'Add any bed photo from Pinterest or camera'
+                  : 'Add any reference photo from Pinterest or camera'}
               </p>
             </>
           )}
@@ -122,14 +145,14 @@ export const SofaSelector: React.FC = () => {
           />
         </div>
 
-        {/* Catalog Sofas */}
-        {filteredSofas.map((sofa) => {
-          const isSelected = selectedSofa?.id === sofa.id && !customSofaImage;
+        {/* Catalog Items */}
+        {filteredItems.map((item) => {
+          const isSelected = selectedSofa?.id === item.id && !customSofaImage;
 
           return (
             <div
-              key={sofa.id}
-              onClick={() => setSelectedSofa(sofa)}
+              key={item.id}
+              onClick={() => setSelectedSofa(item)}
               className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative ${
                 isSelected ? 'hairline-card-active' : ''
               }`}
@@ -138,13 +161,13 @@ export const SofaSelector: React.FC = () => {
                 {/* Image & Tag */}
                 <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-3">
                   <img
-                    src={sofa.imageUrl}
-                    alt={sofa.name}
+                    src={item.imageUrl}
+                    alt={item.name}
                     className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                   />
-                  {sofa.tag && (
+                  {item.tag && (
                     <span className="absolute top-2 left-2 bg-black/70 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium">
-                      {sofa.tag}
+                      {item.tag}
                     </span>
                   )}
                   {isSelected && (
@@ -157,22 +180,22 @@ export const SofaSelector: React.FC = () => {
                 {/* Info */}
                 <div className="flex items-start justify-between gap-2 mb-1">
                   <h4 className="font-semibold text-xs text-[#171717] leading-tight">
-                    {sofa.name}
+                    {item.name}
                   </h4>
                   <span className="text-xs font-medium text-[#171717] shrink-0">
-                    {sofa.price}
+                    {item.price}
                   </span>
                 </div>
 
                 <p className="text-[11px] text-[#8f8f8f] line-clamp-2 mb-2 leading-relaxed">
-                  {sofa.description}
+                  {item.description}
                 </p>
               </div>
 
               {/* Specs footer */}
               <div className="pt-2 border-t border-[#ebebeb] flex items-center justify-between text-[10px] text-[#8f8f8f]">
-                <span className="truncate max-w-[130px]">{sofa.fabric}</span>
-                <span className="font-mono">{sofa.dimensions.split('x')[0]}</span>
+                <span className="truncate max-w-[130px]">{item.fabric}</span>
+                <span className="font-mono">{item.dimensions.split('x')[0]}</span>
               </div>
             </div>
           );

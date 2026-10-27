@@ -6,11 +6,14 @@ import { BeforeAfterSlider } from './BeforeAfterSlider';
 import { Download, RefreshCw, Code2, Sparkles, Check, ArrowLeft } from 'lucide-react';
 
 export const ResultViewer: React.FC = () => {
-  const { roomImage, selectedSofa, result, resetVisualizer, setViewResultDirectly } = useVisualizerStore();
+  const { mode, roomImage, selectedSofa, result, resetVisualizer, setViewResultDirectly } = useVisualizerStore();
   const [showPrompt, setShowPrompt] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   if (!result || !roomImage || !selectedSofa) return null;
+
+  const isBed = mode === 'bed';
+  const itemLabel = isBed ? 'Bed' : 'Sofa';
 
   const handleCopyPrompt = () => {
     navigator.clipboard.writeText(result.promptUsed);
@@ -21,7 +24,7 @@ export const ResultViewer: React.FC = () => {
   const handleDownload = () => {
     const link = document.createElement('a');
     link.href = result.resultImageUrl;
-    link.download = `sofa-visualization-${selectedSofa.name.toLowerCase().replace(/\s+/g, '-')}.jpg`;
+    link.download = `${isBed ? 'bed' : 'sofa'}-visualization-${selectedSofa.name.toLowerCase().replace(/\s+/g, '-')}.jpg`;
     link.target = '_blank';
     link.click();
   };
@@ -86,7 +89,7 @@ export const ResultViewer: React.FC = () => {
             className="btn-pill-secondary text-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Try Another Sofa</span>
+            <span>Try Another {itemLabel}</span>
           </button>
 
           <button

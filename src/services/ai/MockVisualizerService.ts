@@ -47,8 +47,9 @@ export class MockVisualizerService implements IVisualizerService {
 
     const placementText = placementDescriptions[request.placementHint] || placementDescriptions.center;
 
-    // Simple and direct prompt requested by user
-    const promptUsed = `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Keep the room image, room layout, and camera angle completely unchanged, and place the sofa naturally on the floor preserving its exact color and design.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
+    const isBed = request.mode === 'bed';
+    const itemLabel = isBed ? 'Bed' : 'sofa';
+    const promptUsed = `Place this ${itemLabel} image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Keep the room image, room layout, and camera angle completely unchanged, and place the ${itemLabel} naturally on the floor preserving its exact color and design.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
 
     return {
       success: true,

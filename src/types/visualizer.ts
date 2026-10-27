@@ -1,9 +1,21 @@
-export type SofaCategory = 'all' | 'sectional' | 'minimalist' | 'leather' | 'boucle' | 'custom';
+export type VisualizerMode = 'sofa' | 'bed';
+
+export type SofaCategory = 
+  | 'all' 
+  | 'sectional' 
+  | 'minimalist' 
+  | 'leather' 
+  | 'boucle' 
+  | 'custom'
+  | 'platform'
+  | 'upholstered'
+  | 'storage'
+  | 'canopy';
 
 export interface SofaItem {
   id: string;
   name: string;
-  category: 'sectional' | 'minimalist' | 'leather' | 'boucle' | 'custom';
+  category: string;
   style: string;
   dimensions: string;
   fabric: string;
@@ -39,6 +51,7 @@ export interface VisualizerRequest {
   preserveRoomLayout?: boolean; // Keep room structure 100% unaltered
   preserveSofaDesign?: boolean; // Keep exact sofa color, fabric, and silhouette
   sofaScale?: number; // Relative scale multiplier (e.g. 1.0)
+  mode?: VisualizerMode;
 }
 
 export interface VisualizerResponse {
@@ -70,4 +83,5 @@ export interface VisualizerSession {
   promptUsed: string;
   createdAt: string;
   isMock: boolean;
+  mode?: VisualizerMode;
 }
