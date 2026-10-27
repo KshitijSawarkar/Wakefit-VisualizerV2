@@ -164,37 +164,17 @@ export async function onRequestPost(context) {
 
     const sofaDetails = customSofaAnalysis || `"${body.sofaItem.name}", ${body.sofaItem.style} style, in ${body.sofaItem.fabric || 'premium upholstery'}, color ${body.sofaItem.colors?.join(', ') || 'as shown'}`;
 
-    // Master Photorealistic Specification Prompt
-    const rawPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
-Your task is to place the exact sofa from Image 2 into the room shown in Image 1.
+    // Descriptive visual prompt tailored for DALL-E 3 text-to-image synthesis
+    const roomDescription = roomAnalysis || 'a modern living room with clean neutral walls, natural flooring, and bright ambient daylight';
 
-### INPUT IMAGES
-- Image 1: The original room photograph${roomAnalysis ? ` (${roomAnalysis})` : ''}. Base image, must remain unchanged.
-- Image 2: Reference sofa (${sofaDetails}). Insert into room: ${placementText}.${customPromptText}
-
-### PRIMARY OBJECTIVE
-Create a photorealistic composite placing the sofa from Image 2 into Image 1. The result must look like the actual sofa was physically placed inside the original room and photographed there.
-
-### RULE 1: PRESERVE THE ORIGINAL ROOM
-Image 1 is the authoritative source for the entire room. Preserve the original room photo faithfully. Do not redesign, regenerate, or restyle. Do not change: wall colors, textures, flooring, carpets, tiles, windows, curtains, ceiling, lighting fixtures, existing furniture, paintings, wall art, plants, or camera perspective. Everything outside the sofa insertion area must remain identical to Image 1.
-
-### RULE 2: PRESERVE THE EXACT SOFA
-Image 2 is the authoritative reference for the sofa. Use the actual sofa shown. Do not generate a different model or redesign it. Preserve: exact original color/shade, upholstery material, fabric texture/weave, silhouette shape, dimensions/proportions, cushions, stitching, and legs/base. Do not recolor, beautify, or modify any part of the sofa.
-
-### RULE 3: POSITION THE SOFA NATURALLY
-Place the sofa on the existing floor: ${placementText}. Match room camera perspective, depth, and apparent scale. Sofa feet must make realistic contact with the floor. Maintain original geometry and proportions without stretching or warping. Natural foreground-background overlap with existing objects.
-
-### RULE 4: REALISTIC INTEGRATION
-Adjust only visual integration necessary to make the sofa appear physically present: proportional scaling, perspective alignment to room viewpoint, realistic floor contact shadows, subtle ambient occlusion, and natural edge blending. Do not relight or recolor the sofa; preserve its authentic material and color.
-
-### RULE 5: STRICT EDITING BOUNDARIES
-The room is the base layer. Modify only pixels necessary to place the sofa. Do not generate a new room from scratch, recreate the background, or invent extraneous objects. Prioritize preserving the original room and sofa characteristics.
-
-### FINAL OUTPUT
-Return one high-quality, photorealistic image showing the exact sofa from Image 2 placed inside the original room from Image 1, fully satisfying all rules. Return only the final edited image.`;
-
-    // Ensure prompt never exceeds DALL-E 3's strict limit of 4000 characters
-    const promptUsed = rawPrompt.length > 3800 ? rawPrompt.substring(0, 3800) : rawPrompt;
+    const promptUsed = [
+      `A wide-angle, photorealistic architectural interior photograph of this exact room: ${roomDescription}.`,
+      `In the room, ${placementText}, is the sofa: ${sofaDetails}.`,
+      `The sofa rests naturally on the flooring with authentic contact shadows, subtle ambient occlusion beneath its base, and lighting that perfectly matches the room's natural daylight angle.`,
+      `The room layout, architectural walls, flooring, and background remain completely faithful to the space, with the sofa seamlessly integrated into the setting.`,
+      `Architectural Digest photography style, 8k resolution, crisp details, natural color balance, photorealistic.`,
+      customPromptText
+    ].filter(Boolean).join(' ');
 
     // Direct DALL-E 3 generation call
     const payload = {
