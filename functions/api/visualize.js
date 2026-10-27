@@ -121,18 +121,18 @@ Return only the final edited image.`;
     // Master Prompt for Bed Visualizer (Copied from sofaPrompt with "sofa"/"Sofa" replaced with "Bed")
     const bedPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 
-Your task is to replace the existing Bed in the room shown in Image 1 with the exact Bed from Image 2.
+Your task is to replace the existing Bed in the room shown in Image 1 with the exact Bed from Image 2. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
 
 ### INPUT IMAGES
-- Image 1: The original room photograph. This is the base image and must remain unchanged except for the Bed.
+- Image 1: The original room photograph. This is the base image and must remain unchanged except for the Bed and tasteful aesthetic decor additions.
 - Image 2: The reference photograph of the new Bed. It replaces the existing Bed in Image 1.
 
 ### PRIMARY OBJECTIVE
-Remove the existing Bed from Image 1 (including its cushions and throws) and put the Bed from Image 2 in the same spot, facing the same way. If Image 1 has no Bed, place the new Bed on the floor in the most natural spot. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
+Remove the existing Bed from Image 1 (including its cushions and throws) and put the Bed from Image 2 in the same spot, facing the same way. If Image 1 has no Bed, place the new Bed on the floor in the most natural spot. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
 
 ### RULE 1: PRESERVE THE ORIGINAL ROOM
 Image 1 is the authoritative source for the entire room.
-Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, reinterpret, enhance, or restyle the room.
+Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, reinterpret, or radically restyle the room.
 Do not change:
 - Wall colors, wall textures, wallpaper, or paint.
 - Flooring, carpets, tiles, or wooden floors.
@@ -187,18 +187,17 @@ Do not apply filters that change its original appearance.
 
 ### RULE 5: STRICT EDITING BOUNDARIES
 The room image is the base layer. The Bed image is the source object.
-Modify only the pixels necessary to remove the old Bed and place and integrate the new one. Preserve all other original pixels wherever technically possible.
+Modify only the pixels necessary to remove the old Bed, place and integrate the new one, and enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. Preserve all other original pixels wherever technically possible.
 Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with a visually similar background.
-Do not invent furniture or decorations. Do not introduce additional objects.
 If a realistic result requires compromising between perfect integration and preserving the original Bed or room, prioritize preserving the original room and the Bed's defining visual characteristics.
 
 ### FINAL OUTPUT
-Return one high-quality, photorealistic image showing the exact Bed from Image 2 in place of the old Bed in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change.
+Return one high-quality, photorealistic image showing the exact Bed from Image 2 in place of the old Bed in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
 The final image must satisfy these conditions:
 1. The room remains faithful to Image 1.
 2. The Bed remains faithful to Image 2.
 3. The Bed's original color, upholstery, texture, design, and distinctive features are preserved.
-4. Only the Bed replacement and the minimum necessary integration effects are introduced.
+4. Only the Bed replacement, tasteful aesthetic styling elements, and the minimum necessary integration effects are introduced.
 5. The image looks realistic rather than like an obvious cut-and-paste collage.
 Return only the final edited image.`;
 
