@@ -35,4 +35,6 @@ next-env.d.ts
 
 # cloudflare wrangler
 /.wrangler/
-.dev.vars*
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

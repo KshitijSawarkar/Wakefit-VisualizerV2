@@ -1,0 +1,14 @@
+# ===================================================================
+# Cloudflare Pages Local Development Variables
+# ===================================================================
+# Copy this file to `.dev.vars` in this same root folder:
+#
+#   cp .dev.vars.example .dev.vars
+#
+# Then paste your real OpenAI API key below.
+# Note: `.dev.vars` is listed in `.gitignore` and will never be committed to git.
+# ===================================================================
+
+OPENAI_API_KEY=sk-proj-your_actual_openai_api_key_here
+OPENAI_IMAGE_MODEL=gpt-image-2.5-sunburst
+OPENAI_IMAGE_QUALITY=high

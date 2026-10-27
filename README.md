@@ -1,29 +1,30 @@
-# Furniture & Sofa Visualizer 🛋️✨
+# Wakefit AI Furniture Visualizer (Sofa & Bed) 🛋️🛏️✨
 
 An AI-powered furniture visualizer web application built with **Next.js**, **Cloudflare Pages Functions**, and **OpenAI**. 
 
-Upload a photo of your actual living room and select any sofa (or upload a custom design). The system uses **GPT-4o Vision** combined with **OpenAI's latest image generation models** to photorealistically composite the sofa into your space—preserving the exact room layout, wall colors, flooring, perspective, and natural daylight.
+Upload a photo of your actual room, choose any sofa or bed (or upload your own custom reference design), and let the **OpenAI Image Editing Engine** realistically place or replace the furniture in your space—faithfully preserving room architecture, layout, camera angles, perspective, materials, and lighting.
 
+📦 **GitHub Repository:** [https://github.com/KshitijSawarkar/Wakefit-Visualizer](https://github.com/KshitijSawarkar/Wakefit-Visualizer)  
 🔗 **Live Deployment:** [https://sofa-visualizer.pages.dev](https://sofa-visualizer.pages.dev)  
-📦 **GitHub Repository:** [https://github.com/KshitijSawarkar/Furniture-Visualizer](https://github.com/KshitijSawarkar/Furniture-Visualizer)
 
 ---
 
 ## ✨ Features
 
+- **Dual Studio Tabs**:
+  - **🛋️ Sofa Visualizer**: Replace existing living room sofas with curated modular sectionals, Japandi low-platform sofas, Chesterfield leather settees, or custom reference images.
+  - **🛏️ Bed Visualizer**: Replace existing bedroom beds with Nordic oak platform beds, Milan bouclé wingback beds, Italian leather channel beds, hydraulic storage beds, or custom reference photos.
 - **2-Step Studio Workflow**:
-  1. **Upload Room**: Take or upload a photo of your living room. Built-in client-side canvas compression automatically normalizes high-resolution photos for instant processing.
-  2. **Choose or Upload Sofa**: Pick from curated styles (Scandinavian, Modern Minimalist, Italian Leather, Chesterfield, Japandi) or upload your own furniture photo.
+  1. **Upload Room**: Take or upload a photo of your room. Built-in canvas compression automatically normalizes high-resolution photos for instant processing.
+  2. **Choose or Upload Furniture**: Pick from curated styles or upload your own reference photo.
   3. **Visualizer**: Click the prominent **Visualizer** button to render your photorealistic composite.
-- **Architectural Room Preservation Engine**:
-  - Leverages **GPT-4o Vision** to extract the room's exact architectural identity (wall paint, texture, baseboards, floor material, ceiling fixtures, camera angle, and natural lighting).
-  - Injects these exact visual signatures into an authoritative 5-rule photorealistic rendering specification.
-- **True Sofa Fidelity**:
-  - Maintains the exact silhouette, fabric texture, stitching, cushion firmness, and color palette of the selected sofa.
+- **Architectural Room Invariance Engine**:
+  - Enforces strict 5-rule photorealistic rendering invariance.
+  - Zero camera zoom/crop drift, zero alterations to room walls, flooring, windows, doors, or adjacent furniture.
 - **Edge Architecture on Cloudflare**:
   - Zero cold starts with static client delivery via Cloudflare Pages and serverless API handling via Cloudflare Pages Functions.
 - **BYOK (Bring Your Own Key) Support**:
-  - Securely configure an OpenAI API key via the in-app Settings modal, or configure `OPENAI_API_KEY` server-side in Cloudflare Pages environment variables.
+  - Securely configure an OpenAI API key via the in-app Settings modal or via `.dev.vars` locally.
 
 ---
 
@@ -32,47 +33,52 @@ Upload a photo of your actual living room and select any sofa (or upload a custo
 - **Framework**: [Next.js](https://nextjs.org/) (Static Export / SSG)
 - **Deployment & Edge**: [Cloudflare Pages](https://pages.cloudflare.com/) + Cloudflare Pages Functions
 - **State Management**: [Zustand](https://github.com/pmndrs/zustand)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
+- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **AI Models**:
-  - **Vision / Scene Parsing**: OpenAI `gpt-4o-mini`
-  - **Photorealistic Generation**: OpenAI `gpt-image-1.5`, `gpt-image-1`, `dall-e-3`
+- **AI Models**: OpenAI Image Inpainting / Editing (`gpt-image-2.5-sunburst`, `dall-e-3`)
 
 ---
 
-## 🚀 Getting Started
+## 💻 Local Testing & Setup (How to save and use OpenAI API locally)
 
-### Prerequisites
+You have **two simple ways** to use your OpenAI API key locally:
 
-- [Node.js](https://nodejs.org/) (v18.0.0 or higher recommended)
-- [npm](https://www.npmjs.com/) or [pnpm](https://pnpm.io/)
-- An OpenAI API Key with active credits ([platform.openai.com](https://platform.openai.com))
+### Option 1: In the App Settings UI (Easiest — No files needed!)
+1. Start the server (see below).
+2. Open the app in your browser and click **Settings** (`⚙️`) in the top-right header.
+3. Paste your OpenAI API key (`sk-proj-...` or `sk-...`) in the **OpenAI API Key (BYOK)** field.
+4. Click **Save Settings**.
+5. Your key is stored in memory and sent with your visualization requests.
 
-### Local Development
+### Option 2: Save on Disk in `.dev.vars` (Automatic for local server)
+Cloudflare Pages Functions look for a `.dev.vars` file in the project root during local testing:
 
-1. **Clone the repository**:
+1. Create a `.dev.vars` file in the root folder (a template is provided in [`.dev.vars.example`](file:///.dev.vars.example)):
    ```bash
-   git clone https://github.com/KshitijSawarkar/Furniture-Visualizer.git
-   cd Furniture-Visualizer
+   cp .dev.vars.example .dev.vars
    ```
+2. Open `.dev.vars` in your editor and paste your key:
+   ```env
+   OPENAI_API_KEY=sk-proj-your_actual_openai_key_here
+   OPENAI_IMAGE_MODEL=gpt-image-2.5-sunburst
+   OPENAI_IMAGE_QUALITY=high
+   ```
+   > 🔒 **Security Note:** `.dev.vars` is already included in [`.gitignore`](file:///.gitignore) and will **never** be committed to GitHub or leaked publicly.
 
-2. **Install dependencies**:
+---
+
+### Running the App Locally
+
+1. **Install dependencies**:
    ```bash
    npm install
    ```
 
-3. **Configure environment variables** (optional for local edge testing):
-   Create a `.env` or `.env.local` file:
-   ```env
-   OPENAI_API_KEY=your_openai_api_key_here
-   ```
-   *(Alternatively, enter your API key directly into the application's Settings modal in the browser).*
-
-4. **Run the local development server**:
+2. **Run full-stack local server (Frontend + Cloudflare Functions API)**:
    ```bash
-   npm run dev
+   npm run local
    ```
-   Open [http://localhost:3000](http://localhost:3000) to view the studio.
+   This builds the Next.js static files and launches Wrangler Pages local dev at **`http://localhost:8788`**. Both the frontend and the `/api/visualize` endpoint with your `.dev.vars` key will be live and fully functional!
 
 ---
 
