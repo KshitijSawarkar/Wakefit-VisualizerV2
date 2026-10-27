@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { SOFA_CATALOG, BED_CATALOG } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem } from '@/types/visualizer';
-import { Check, Plus, Upload, Sparkles } from 'lucide-react';
+import { Check, Plus, Upload, Sparkles, X } from 'lucide-react';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
   { label: 'All Sofas', value: 'all' },
@@ -67,13 +67,34 @@ export const SofaSelector: React.FC = () => {
             const ctx = canvas.getContext('2d');
             if (ctx) {
               ctx.drawImage(img, 0, 0, width, height);
-              setCustomSofaImage(canvas.toDataURL('image/jpeg', 0.85));
+              const customDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+              setCustomSofaImage(customDataUrl);
+              setSelectedSofa({
+                id: `custom-${Date.now()}`,
+                name: `Custom ${isBed ? 'Bed' : 'Sofa'} Reference`,
+                category: 'all',
+                style: 'Custom Reference',
+                colors: ['Original Reference'],
+                imageUrl: customDataUrl,
+                price: 'Custom Reference',
+                dimensions: 'Adaptive Scale',
+                fabric: 'Uploaded Reference Photo',
+                description: `Custom customer reference image uploaded for spatial replacement.`
+              });
             }
           };
           img.src = event.target.result as string;
         }
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleClearCustom = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCustomSofaImage(null);
+    if (filteredItems.length > 0) {
+      setSelectedSofa(filteredItems[0]);
     }
   };
 
@@ -99,14 +120,22 @@ export const SofaSelector: React.FC = () => {
         {/* Custom Upload Tile */}
         <div
           onClick={() => customFileInputRef.current?.click()}
-          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer min-h-[220px] transition-all ${
+          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer min-h-[230px] transition-all group ${
             customSofaImage
-              ? 'border-[#171717] bg-[#fcfcfc]'
+              ? 'border-[#171717] bg-[#fcfcfc] shadow-xs'
               : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
           }`}
         >
           {customSofaImage ? (
-            <div className="w-full h-full flex flex-col items-center">
+            <div className="w-full h-full flex flex-col items-center relative">
+              <button
+                onClick={handleClearCustom}
+                className="absolute top-0 right-0 p-1 rounded-full bg-black/60 text-white hover:bg-black transition-colors"
+                title="Remove custom photo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+
               <div className="w-full h-32 rounded-lg overflow-hidden mb-2 bg-neutral-100">
                 <img
                   src={customSofaImage}
@@ -116,22 +145,22 @@ export const SofaSelector: React.FC = () => {
               </div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171717]">
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{isBed ? 'Custom Bed Selected' : 'Custom Sofa Selected'}</span>
+                <span>{isBed ? 'Custom Bed Reference' : 'Custom Sofa Reference'}</span>
               </div>
-              <span className="text-[11px] text-[#8f8f8f] mt-0.5">Click to replace</span>
+              <span className="text-[11px] text-[#8f8f8f] mt-0.5">Click to change photo</span>
             </div>
           ) : (
             <>
-              <div className="w-10 h-10 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2">
+              <div className="w-11 h-11 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
                 <Plus className="w-4 h-4 text-[#4d4d4d]" />
               </div>
               <p className="text-xs font-semibold text-[#171717] mb-1">
-                {isBed ? 'Upload Custom Bed' : 'Upload Custom Sofa'}
+                {isBed ? 'Upload Any Bed' : 'Upload Any Sofa'}
               </p>
-              <p className="text-[11px] text-[#8f8f8f] max-w-[140px]">
+              <p className="text-[11px] text-[#8f8f8f] max-w-[150px] leading-relaxed">
                 {isBed
-                  ? 'Add any bed photo from Pinterest or camera'
-                  : 'Add any reference photo from Pinterest or camera'}
+                  ? 'Add your own bed photo from Pinterest, catalog, or camera'
+                  : 'Add your own sofa photo from Pinterest, catalog, or camera'}
               </p>
             </>
           )}
@@ -152,21 +181,24 @@ export const SofaSelector: React.FC = () => {
           return (
             <div
               key={item.id}
-              onClick={() => setSelectedSofa(item)}
-              className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative ${
+              onClick={() => {
+                setCustomSofaImage(null);
+                setSelectedSofa(item);
+              }}
+              className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative group ${
                 isSelected ? 'hairline-card-active' : ''
               }`}
             >
               <div>
                 {/* Image & Tag */}
-                <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-3">
+                <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-2.5">
                   <img
                     src={item.imageUrl}
                     alt={item.name}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {item.tag && (
-                    <span className="absolute top-2 left-2 bg-black/70 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium">
+                    <span className="absolute top-2 left-2 bg-black/75 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium border border-white/10">
                       {item.tag}
                     </span>
                   )}
@@ -182,7 +214,7 @@ export const SofaSelector: React.FC = () => {
                   <h4 className="font-semibold text-xs text-[#171717] leading-tight">
                     {item.name}
                   </h4>
-                  <span className="text-xs font-medium text-[#171717] shrink-0">
+                  <span className="text-xs font-semibold text-[#171717] shrink-0 font-mono">
                     {item.price}
                   </span>
                 </div>
@@ -194,8 +226,10 @@ export const SofaSelector: React.FC = () => {
 
               {/* Specs footer */}
               <div className="pt-2 border-t border-[#ebebeb] flex items-center justify-between text-[10px] text-[#8f8f8f]">
-                <span className="truncate max-w-[130px]">{item.fabric}</span>
-                <span className="font-mono">{item.dimensions.split('x')[0]}</span>
+                <span className="truncate max-w-[130px] font-medium text-[#4d4d4d]">{item.fabric}</span>
+                <span className="font-mono text-[9px] bg-[#f2f2f2] px-1.5 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                  {item.dimensions.split('x')[0]}
+                </span>
               </div>
             </div>
           );
@@ -204,3 +238,4 @@ export const SofaSelector: React.FC = () => {
     </div>
   );
 };
+

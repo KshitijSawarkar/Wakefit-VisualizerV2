@@ -1,75 +1,73 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, ArrowDown } from 'lucide-react';
+import { useVisualizerStore } from '@/store/useVisualizerStore';
+import { Sparkles, ArrowDown, Armchair, Bed } from 'lucide-react';
 
 interface HeroSectionProps {
   onStartClick: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
+  const { mode, setMode } = useVisualizerStore();
+
+  const handleLaunchMode = (targetMode: 'sofa' | 'bed') => {
+    setMode(targetMode);
+    onStartClick();
+  };
+
   return (
-    <section className="relative pt-16 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden text-center">
+    <section className="relative pt-12 sm:pt-16 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 overflow-hidden text-center">
       {/* Vercel Mesh Gradient Background */}
       <div className="vercel-mesh-gradient" />
 
-      <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center">
+      <div className="relative z-10 max-w-3xl mx-auto flex flex-col items-center">
         {/* Eyebrow badge */}
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[64px] bg-[#ffffff] border border-[#ebebeb] shadow-xs mb-6">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[64px] bg-white border border-[#ebebeb] shadow-xs mb-5">
           <Sparkles className="w-3.5 h-3.5 text-[#0070f3]" />
-          <span className="font-mono-eyebrow text-[#171717]">
-            NEXT-GEN SPATIAL INTERIOR DIFFUSION
+          <span className="font-mono-eyebrow text-[#171717] text-[10px]">
+            AI SPATIAL ROOM VISUALIZER
           </span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
         </div>
 
         {/* Display headline */}
-        <h1 className="font-display-xl text-[#171717] tracking-tight mb-5 max-w-3xl">
-          Visualize any sofa in your home before you buy.
+        <h1 className="font-display-xl text-[#171717] tracking-tight mb-4 max-w-2xl">
+          Preview sofas and beds in your room before you buy.
         </h1>
 
         {/* Lead subhead */}
-        <p className="text-base sm:text-lg text-[#4d4d4d] max-w-2xl leading-relaxed mb-8">
-          Upload a photo of your living room, choose an artisan sofa design from the catalog, and let our OpenAI spatial compositing engine render realistic perspective, scale, and floor contact shadows.
+        <p className="text-base sm:text-lg text-[#4d4d4d] max-w-xl leading-relaxed mb-7">
+          Upload a photo of your living room or bedroom, select any design, and see it realistically placed in your room with true scale and lighting.
         </p>
 
-        {/* Primary marketing pill CTA */}
+        {/* Dual Mode Launch Pills */}
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
-            onClick={onStartClick}
-            className="btn-pill-primary text-base shadow-sm"
+            onClick={() => handleLaunchMode('sofa')}
+            className={`btn-pill-primary text-sm cursor-pointer shadow-sm ${
+              mode === 'sofa' ? 'ring-2 ring-offset-2 ring-[#171717]' : ''
+            }`}
           >
-            <span>Launch Visualizer Studio</span>
-            <ArrowDown className="w-4 h-4" />
+            <Armchair className="w-4 h-4" />
+            <span>Sofa Visualizer</span>
+            <ArrowDown className="w-3.5 h-3.5 opacity-70" />
           </button>
           
-          <a
-            href="#architecture"
-            className="btn-pill-secondary text-base"
+          <button
+            onClick={() => handleLaunchMode('bed')}
+            className={`btn-pill-primary text-sm cursor-pointer shadow-sm ${
+              mode === 'bed' ? 'ring-2 ring-offset-2 ring-[#171717]' : ''
+            }`}
           >
-            <span>System Architecture</span>
-          </a>
-        </div>
-
-        {/* Feature specs strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-12 pt-8 border-t border-[#ebebeb]/70 w-full max-w-2xl text-left">
-          <div>
-            <span className="font-mono-eyebrow text-[#8f8f8f] block mb-1">Perspective</span>
-            <span className="text-xs sm:text-sm font-medium text-[#171717]">Floor-Plane Horizon Sync</span>
-          </div>
-          <div>
-            <span className="font-mono-eyebrow text-[#8f8f8f] block mb-1">Lighting</span>
-            <span className="text-xs sm:text-sm font-medium text-[#171717]">Ambient Occlusion Shadows</span>
-          </div>
-          <div>
-            <span className="font-mono-eyebrow text-[#8f8f8f] block mb-1">Scale</span>
-            <span className="text-xs sm:text-sm font-medium text-[#171717]">Room Ratio Alignment</span>
-          </div>
-          <div>
-            <span className="font-mono-eyebrow text-[#8f8f8f] block mb-1">Engine</span>
-            <span className="text-xs sm:text-sm font-medium text-[#171717]">OpenAI DALL-E / Vision</span>
-          </div>
+            <Bed className="w-4 h-4" />
+            <span>Bed Visualizer</span>
+            <ArrowDown className="w-3.5 h-3.5 opacity-70" />
+          </button>
         </div>
       </div>
     </section>
   );
 };
+
+

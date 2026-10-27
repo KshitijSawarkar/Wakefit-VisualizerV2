@@ -4,7 +4,6 @@ import React from 'react';
 import { Header } from '@/components/Header';
 import { HeroSection } from '@/components/HeroSection';
 import { VisualizerStudio } from '@/components/VisualizerStudio';
-import { TechArchitectureBanner } from '@/components/TechArchitectureBanner';
 import { SettingsModal } from '@/components/SettingsModal';
 import { Footer } from '@/components/Footer';
 
@@ -23,7 +22,6 @@ export default function Home() {
       <div className="flex-1">
         <HeroSection onStartClick={scrollToStudio} />
         <VisualizerStudio />
-        <TechArchitectureBanner />
       </div>
 
       <Footer />
@@ -31,3 +29,4 @@ export default function Home() {
     </main>
   );
 }
+

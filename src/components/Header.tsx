@@ -2,36 +2,88 @@
 
 import React from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Settings, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Settings, Sparkles, CheckCircle2, Armchair, Bed, Cpu } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { setSettingsOpen, userApiKey } = useVisualizerStore();
+  const { mode, setMode, setSettingsOpen, userApiKey } = useVisualizerStore();
+
+  const scrollToStudio = (targetMode?: 'sofa' | 'bed') => {
+    if (targetMode) setMode(targetMode);
+    const el = document.getElementById('studio');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#fafafa]/90 backdrop-blur-md border-b border-[#ebebeb]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header className="sticky top-0 z-40 w-full bg-[#fafafa]/85 backdrop-blur-md border-b border-[#ebebeb] transition-all">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between">
         {/* Brand / Logo */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-[#171717] flex items-center justify-center text-white font-bold text-base shadow-sm">
-            S
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-base text-[#171717] tracking-tight">SofaStudio</span>
-              <span className="font-mono-eyebrow text-[10px] text-[#8f8f8f] bg-[#f2f2f2] px-1.5 py-0.5 rounded-[4px] border border-[#ebebeb]">
-                AI 2.0
+          <button 
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-center gap-2.5 text-left group cursor-pointer"
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#171717] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+              </svg>
+            </div>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-sm sm:text-base text-[#171717] tracking-tight">
+                  Wakefit Studio
+                </span>
+                <span className="font-mono-eyebrow text-[9px] text-[#171717] bg-white px-1.5 py-0.5 rounded-[4px] border border-[#ebebeb] shadow-2xs">
+                  AI 2.0
+                </span>
+              </div>
+              <span className="text-[10px] text-[#8f8f8f] hidden sm:inline -mt-0.5">
+                Photorealistic Room Invariance
               </span>
             </div>
-            <span className="text-[11px] text-[#8f8f8f] hidden sm:inline">Interior Compositing Engine</span>
-          </div>
+          </button>
         </div>
 
+        {/* Center Quick Navigation / Mode Switcher */}
+        <nav className="hidden md:flex items-center p-1 bg-[#f2f2f2] rounded-full border border-[#ebebeb]">
+          <button
+            onClick={() => scrollToStudio('sofa')}
+            className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
+              mode === 'sofa'
+                ? 'bg-white text-[#171717] shadow-xs'
+                : 'text-[#8f8f8f] hover:text-[#171717]'
+            }`}
+          >
+            <Armchair className="w-3.5 h-3.5" />
+            <span>Sofa Visualizer</span>
+          </button>
+          <button
+            onClick={() => scrollToStudio('bed')}
+            className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
+              mode === 'bed'
+                ? 'bg-white text-[#171717] shadow-xs'
+                : 'text-[#8f8f8f] hover:text-[#171717]'
+            }`}
+          >
+            <Bed className="w-3.5 h-3.5" />
+            <span>Bed Visualizer</span>
+          </button>
+        </nav>
+
         {/* Status pill & Quick Controls */}
-        <div className="flex items-center gap-3">
-          {/* Engine Indicator */}
-          <div className="flex items-center gap-1.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-[6px]">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="font-medium">OpenAI Live Engine {userApiKey ? '(BYOK)' : ''}</span>
+        <div className="flex items-center gap-2.5">
+          {/* Engine Status Badge */}
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 px-2.5 sm:px-3 py-1 rounded-[6px]">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            <span className="font-medium hidden sm:inline">
+              OpenAI Spatial Engine {userApiKey ? '(BYOK)' : ''}
+            </span>
+            <span className="font-medium sm:hidden">
+              Live AI
+            </span>
           </div>
 
           {/* Settings Modal Trigger */}
@@ -40,11 +92,12 @@ export const Header: React.FC = () => {
             className="btn-square-sm"
             aria-label="Settings"
           >
-            <Settings className="w-4 h-4 text-[#4d4d4d]" />
-            <span className="hidden md:inline">Settings</span>
+            <Settings className="w-3.5 h-3.5 text-[#4d4d4d]" />
+            <span className="hidden sm:inline text-xs">Settings</span>
           </button>
         </div>
       </div>
     </header>
   );
 };
+
