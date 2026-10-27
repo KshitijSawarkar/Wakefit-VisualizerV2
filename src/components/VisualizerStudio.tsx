@@ -181,7 +181,7 @@ export const VisualizerStudio: React.FC = () => {
                     <p className="text-xs font-mono text-[#4d4d4d] bg-white p-2.5 rounded border border-[#ebebeb] line-clamp-3">
                       {isBed
                         ? '"You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to replace the existing Bed in the room shown in Image 1 with the exact Bed from Image 2. Image 1 is the authoritative source for the entire room. Image 2 is the authoritative reference for the Bed..."'
-                        : '"You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to replace the existing sofa in the room shown in Image 1 with the exact sofa from Image 2. Image 1 is the authoritative source for the entire room. Image 2 is the authoritative reference for the sofa..."'}
+                        : '"You are a professional interior furniture visualization and photorealistic image-editing AI. Your task is to replace the existing sofa in the room shown in Image 1 with the exact sofa from Image 2. Enhance the aesthetics of the customer\'s uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa..."'}
                     </p>
                   </div>
 

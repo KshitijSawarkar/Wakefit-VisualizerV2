@@ -48,8 +48,9 @@ export class MockVisualizerService implements IVisualizerService {
     const placementText = placementDescriptions[request.placementHint] || placementDescriptions.center;
 
     const isBed = request.mode === 'bed';
-    const itemLabel = isBed ? 'Bed' : 'sofa';
-    const promptUsed = `Place this ${itemLabel} image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Keep the room image, room layout, and camera angle completely unchanged, and place the ${itemLabel} naturally on the floor preserving its exact color and design.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
+    const promptUsed = isBed
+      ? `Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Keep the room image, room layout, and camera angle completely unchanged, and place the Bed naturally on the floor preserving its exact color and design.${request.customPrompt ? ` ${request.customPrompt}` : ''}`
+      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
 
     return {
       success: true,
