@@ -108,6 +108,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
 
       const requestPayload: VisualizerRequest = {
         roomImage: roomImage.dataUrl,
+        roomWidth: roomImage.width,
+        roomHeight: roomImage.height,
         sofaItem: selectedSofa,
         customSofaImage: customSofaImage || undefined,
         placementHint: 'center',

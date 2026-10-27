@@ -27,6 +27,8 @@ export type PlacementOption = 'center' | 'left_wall' | 'right_wall' | 'near_wind
 
 export interface VisualizerRequest {
   roomImage: string; // Base64 or URL
+  roomWidth?: number;
+  roomHeight?: number;
   sofaItem: SofaItem;
   customSofaImage?: string; // Optional custom reference image
   placementHint: PlacementOption;
