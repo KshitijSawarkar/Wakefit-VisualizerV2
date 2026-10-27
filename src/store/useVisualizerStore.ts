@@ -7,7 +7,6 @@ import {
   VisualizerResponse,
   VisualizerRequest 
 } from '@/types/visualizer';
-import { SOFA_CATALOG } from '@/services/catalog/catalogService';
 
 interface VisualizerState {
   // Selections
@@ -24,6 +23,7 @@ interface VisualizerState {
 
   // Settings & Configuration
   userApiKey: string;
+  isMockMode: boolean;
   isSettingsOpen: boolean;
 
   // Navigation & Step management
@@ -37,6 +37,7 @@ interface VisualizerState {
   setPlacementHint: (hint: PlacementOption) => void;
   setCustomPrompt: (prompt: string) => void;
   setUserApiKey: (key: string) => void;
+  setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
@@ -57,6 +58,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   result: null,
 
   userApiKey: '',
+  isMockMode: false,
   isSettingsOpen: false,
 
   activeStep: 1,
@@ -86,12 +88,13 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   setPlacementHint: (hint) => set({ placementHint: hint }),
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
   setUserApiKey: (key) => set({ userApiKey: key }),
+  setMockMode: (mock) => set({ isMockMode: mock }),
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setActiveStep: (step) => set({ activeStep: step }),
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
 
   runVisualizer: async () => {
-    const { roomImage, selectedSofa, customSofaImage, userApiKey } = get();
+    const { roomImage, selectedSofa, customSofaImage, placementHint, customPrompt, userApiKey } = get();
 
     if (!roomImage) {
       set({ stage: 'error', statusMessage: 'Please upload a room photo first.' });
@@ -103,8 +106,43 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       return;
     }
 
+    // Set up progressive stage updates for responsive UX during OpenAI generation
+    const timer1 = setTimeout(() => {
+      if (get().stage === 'uploading') {
+        set({ stage: 'analyzing_room', statusMessage: 'Analyzing room perspective, lighting, and floor plane...' });
+      }
+    }, 2500);
+
+    const timer2 = setTimeout(() => {
+      const current = get().stage;
+      if (current === 'uploading' || current === 'analyzing_room') {
+        set({ stage: 'positioning_sofa', statusMessage: `Aligning ${selectedSofa.name} to room perspective (${placementHint})...` });
+      }
+    }, 6000);
+
+    const timer3 = setTimeout(() => {
+      const current = get().stage;
+      if (current === 'uploading' || current === 'analyzing_room' || current === 'positioning_sofa') {
+        set({ stage: 'rendering_shadows', statusMessage: 'Rendering ambient occlusion & realistic floor contact shadows...' });
+      }
+    }, 11000);
+
+    const timer4 = setTimeout(() => {
+      const current = get().stage;
+      if (current === 'uploading' || current === 'analyzing_room' || current === 'positioning_sofa' || current === 'rendering_shadows') {
+        set({ stage: 'finalizing', statusMessage: 'Synthesizing final high-resolution photorealistic composite...' });
+      }
+    }, 18000);
+
+    const clearTimers = () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      clearTimeout(timer3);
+      clearTimeout(timer4);
+    };
+
     try {
-      set({ stage: 'uploading', statusMessage: 'Rendering with OpenAI image model...', result: null });
+      set({ stage: 'uploading', statusMessage: 'Preparing room photo and sofa reference...', result: null });
 
       const requestPayload: VisualizerRequest = {
         roomImage: roomImage.dataUrl,
@@ -112,8 +150,10 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         roomHeight: roomImage.height,
         sofaItem: selectedSofa,
         customSofaImage: customSofaImage || undefined,
-        placementHint: 'center',
-        userApiKey: userApiKey || undefined
+        placementHint: placementHint || 'center',
+        customPrompt: customPrompt ? customPrompt.trim() : undefined,
+        userApiKey: userApiKey ? userApiKey.trim() : undefined,
+        forceMock: get().isMockMode
       };
 
       const response = await fetch('/api/visualize', {
@@ -122,12 +162,20 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         body: JSON.stringify(requestPayload)
       });
 
-      const data: VisualizerResponse = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to complete visualization');
+      let data: VisualizerResponse;
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        data = await response.json();
+      } else {
+        const text = await response.text();
+        throw new Error(`Server returned error (${response.status}): ${text.slice(0, 250) || response.statusText}`);
       }
 
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || `Failed to complete visualization (HTTP ${response.status})`);
+      }
+
+      clearTimers();
       set({
         stage: 'success',
         statusMessage: 'Visualization complete!',
@@ -135,6 +183,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         viewResultDirectly: true
       });
     } catch (err: unknown) {
+      clearTimers();
       const msg = err instanceof Error ? err.message : 'Visualizer failed';
       set({
         stage: 'error',

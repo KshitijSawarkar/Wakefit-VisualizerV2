@@ -47,6 +47,7 @@ export interface VisualizerResponse {
   promptUsed: string;
   executionTimeMs: number;
   isMock: boolean;
+  modelUsed?: string;
   error?: string;
 }
 
