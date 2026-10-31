@@ -8,7 +8,7 @@ import { Check, Plus, Upload, Sparkles, X, Layers, Tag } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
-  { label: 'All Sofas (11)', value: 'all' },
+  { label: 'All Sofas', value: 'all' },
   { label: 'Sectional', value: 'sectional' },
   { label: 'Minimalist', value: 'minimalist' },
   { label: 'Bouclé', value: 'boucle' },
@@ -16,12 +16,12 @@ const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
 ];
 
 const BED_CATEGORIES: { label: string; value: SofaCategory }[] = [
-  { label: 'All Beds (5)', value: 'all' },
+  { label: 'All Beds', value: 'all' },
+  { label: 'Storage', value: 'storage' },
   { label: 'Platform', value: 'platform' },
   { label: 'Bouclé', value: 'boucle' },
   { label: 'Leather', value: 'leather' },
-  { label: 'Minimalist', value: 'minimalist' },
-  { label: 'Storage', value: 'storage' }
+  { label: 'Minimalist', value: 'minimalist' }
 ];
 
 export const SofaSelector: React.FC = () => {
@@ -38,9 +38,9 @@ export const SofaSelector: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
     CatalogService.fetchCatalogLive(mode).then((items) => {
-      if (isMounted) {
+      if (isMounted && items.length > 0) {
         setCatalogItems(items);
-        if (!selectedSofa || selectedSofa.category === 'all') {
+        if (!selectedSofa || !items.some((i) => i.id === selectedSofa.id)) {
           setSelectedSofa(items[0]);
         }
       }
@@ -234,17 +234,26 @@ export const SofaSelector: React.FC = () => {
       {/* Category Filter Pills & Supabase Status Badge */}
       <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 scrollbar-none">
         <div className="flex items-center gap-2">
-          {categories.map((cat) => (
-            <button
-              key={cat.value}
-              onClick={() => setActiveCategory(cat.value)}
-              className={`btn-category-pill whitespace-nowrap text-xs ${
-                activeCategory === cat.value ? 'active' : ''
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
+          {categories.map((cat) => {
+            const count = cat.value === 'all'
+              ? catalogItems.length
+              : catalogItems.filter((s) => s.category === cat.value).length;
+            const label = cat.value === 'all'
+              ? `${isBed ? 'All Beds' : 'All Sofas'} (${catalogItems.length})`
+              : `${cat.label}${count > 0 ? ` (${count})` : ''}`;
+
+            return (
+              <button
+                key={cat.value}
+                onClick={() => setActiveCategory(cat.value)}
+                className={`btn-category-pill whitespace-nowrap text-xs ${
+                  activeCategory === cat.value ? 'active' : ''
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Cloud database sync indicator */}

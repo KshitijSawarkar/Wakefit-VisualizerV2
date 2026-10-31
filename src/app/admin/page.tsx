@@ -95,6 +95,7 @@ export default function AdminPage() {
 
   // Modal states for Model Edit/Add
   const [isModelModalOpen, setIsModelModalOpen] = useState<boolean>(false);
+  const [modelCategoryFilter, setModelCategoryFilter] = useState<'all' | 'sofa' | 'bed'>('all');
   const [modelFormData, setModelFormData] = useState<ModelRow>({
     model_name: '',
     category: 'sofa',
@@ -775,68 +776,107 @@ export default function AdminPage() {
           {/* MODELS TAB CONTENT */}
           {activeTab === 'models' && (
             <div className="space-y-4">
-              <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex items-center justify-between shadow-2xs">
+              <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#171717]">Sheet 1: Sofa Models Grouping</h2>
+                  <h2 className="text-sm font-semibold text-[#171717]">Sheet 1: Models Grouping (Sofas & Beds)</h2>
                   <p className="text-xs text-[#8f8f8f]">
-                    Wakefit's 11 core sofa silhouettes used for top-level visualizer navigation.
+                    Wakefit silhouettes for sofas, sectionals, recliners, and beds.
                   </p>
                 </div>
 
-                <button
-                  onClick={() => {
-                    setModelFormData({
-                      model_name: '',
-                      category: 'sofa',
-                      style: 'Contemporary',
-                      description: '',
-                      hero_image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
-                      tag: 'New',
-                      sort_order: models.length + 1,
-                      is_active: true
-                    });
-                    setIsModelModalOpen(true);
-                  }}
-                  className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Model</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 bg-[#fafafa] border border-[#ebebeb] p-1 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => setModelCategoryFilter('all')}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${
+                        modelCategoryFilter === 'all' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                      }`}
+                    >
+                      All ({models.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModelCategoryFilter('sofa')}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${
+                        modelCategoryFilter === 'sofa' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                      }`}
+                    >
+                      Sofas ({models.filter(m => m.category === 'sofa').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModelCategoryFilter('bed')}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${
+                        modelCategoryFilter === 'bed' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                      }`}
+                    >
+                      Beds ({models.filter(m => m.category === 'bed').length})
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setModelFormData({
+                        model_name: '',
+                        category: modelCategoryFilter === 'bed' ? 'bed' : 'sofa',
+                        style: modelCategoryFilter === 'bed' ? 'Upholstered Bed' : 'Contemporary',
+                        description: '',
+                        hero_image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
+                        tag: 'New',
+                        sort_order: models.length + 1,
+                        is_active: true
+                      });
+                      setIsModelModalOpen(true);
+                    }}
+                    className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Model</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {models.map((m) => {
-                  const modelVariantsCount = variants.filter((v) => v.model_name === m.model_name).length;
-                  return (
-                    <div
-                      key={m.model_name}
-                      className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs flex flex-col justify-between hover:border-[#171717] transition-all"
-                    >
-                      <div>
-                        <div className="w-full h-40 bg-[#f2f2f2] rounded-lg overflow-hidden mb-3 border border-[#ebebeb] relative">
-                          <img
-                            src={m.hero_image}
-                            alt={m.model_name}
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="absolute top-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
-                            {m.tag || 'Popular'}
-                          </span>
+                {models
+                  .filter((m) => modelCategoryFilter === 'all' || m.category === modelCategoryFilter)
+                  .map((m) => {
+                    const modelVariantsCount = variants.filter((v) => v.model_name === m.model_name).length;
+                    return (
+                      <div
+                        key={m.model_name}
+                        className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs flex flex-col justify-between hover:border-[#171717] transition-all"
+                      >
+                        <div>
+                          <div className="w-full h-40 bg-[#f2f2f2] rounded-lg overflow-hidden mb-3 border border-[#ebebeb] relative">
+                            <img
+                              src={m.hero_image}
+                              alt={m.model_name}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute top-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
+                              {m.tag || 'Popular'}
+                            </span>
+                            <span className={`absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-md backdrop-blur-xs ${
+                              m.category === 'bed' ? 'bg-amber-900/80 text-amber-100' : 'bg-black/70 text-white'
+                            }`}>
+                              {m.category === 'bed' ? '🛏️ Bed' : '🛋️ Sofa'}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between mb-1">
+                            <h3 className="font-semibold text-base text-[#171717]">{m.model_name}</h3>
+                            <span className="text-[11px] text-[#8f8f8f] font-mono">
+                              {modelVariantsCount} {modelVariantsCount === 1 ? 'variant' : 'variants'}
+                            </span>
+                          </div>
+
+                          <p className="text-xs font-medium text-[#4d4d4d] mb-1">{m.style}</p>
+                          <p className="text-[11px] text-[#8f8f8f] line-clamp-2">{m.description}</p>
                         </div>
 
-                        <div className="flex items-center justify-between mb-1">
-                          <h3 className="font-semibold text-base text-[#171717]">{m.model_name}</h3>
-                          <span className="text-[11px] text-[#8f8f8f] font-mono">
-                            {modelVariantsCount} {modelVariantsCount === 1 ? 'variant' : 'variants'}
-                          </span>
-                        </div>
-
-                        <p className="text-xs font-medium text-[#4d4d4d] mb-1">{m.style}</p>
-                        <p className="text-[11px] text-[#8f8f8f] line-clamp-2">{m.description}</p>
-                      </div>
-
-                      <div className="pt-3 mt-3 border-t border-[#ebebeb] flex items-center justify-between">
-                        <span className="text-[10px] text-[#8f8f8f] font-mono">
+                        <div className="pt-3 mt-3 border-t border-[#ebebeb] flex items-center justify-between">
+                          <span className="text-[10px] text-[#8f8f8f] font-mono">
                           Sort Order: {m.sort_order}
                         </span>
                         <div className="flex items-center gap-1">
@@ -1192,6 +1232,23 @@ export default function AdminPage() {
                     className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
                     required
                   />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Category (Visualizer Mode)
+                  </label>
+                  <select
+                    value={modelFormData.category}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, category: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    required
+                  >
+                    <option value="sofa">🛋️ Sofa & Living Room (mode: sofa)</option>
+                    <option value="bed">🛏️ Bed & Bedroom (mode: bed)</option>
+                  </select>
                 </div>
 
                 <div>

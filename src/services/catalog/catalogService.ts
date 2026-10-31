@@ -1,4 +1,4 @@
-import { SofaItem, ProductOption, ProductVariant } from '@/types/visualizer';
+import { SofaItem, ProductOption, ProductVariant, SofaCategory } from '@/types/visualizer';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 // ===================================================================
@@ -359,12 +359,21 @@ export class CatalogService {
       const categoryId = mode === 'bed' ? 'bed' : 'sofa';
 
       // 1. Check for 2-Sheet Architecture: "models" + "variants"
-      const { data: modelsData, error: modelsErr } = await supabase
+      let query = supabase
         .from('models')
         .select('*')
-        .eq('category', categoryId)
         .eq('is_active', true)
         .order('sort_order', { ascending: true });
+
+      if (mode === 'bed') {
+        // Resilient: match category=bed OR tag/style having 'bed'
+        query = query.or('category.eq.bed,tag.ilike.%bed%,style.ilike.%bed%');
+      } else {
+        // Sofas: match category=sofa (or null) and exclude beds
+        query = query.or('category.eq.sofa,category.is.null').not('tag', 'ilike', '%bed%').not('style', 'ilike', '%bed%');
+      }
+
+      const { data: modelsData, error: modelsErr } = await query;
 
       if (!modelsErr && modelsData && modelsData.length > 0) {
         const { data: variantsData } = await supabase
@@ -378,7 +387,7 @@ export class CatalogService {
           const modelVariants = allVariants.filter((v: any) => v.model_name === m.model_name);
           const firstVar = modelVariants[0];
 
-          // Unique variants (e.g. 1 Seater, 2 Seater, 3 Seater, Left Sectional, Right Sectional, Corner)
+          // Unique variants (e.g. 1 Seater, 2 Seater, 3 Seater, Left Sectional, Right Sectional, Corner / King, Queen, Single)
           const uniqueVariants = Array.from(new Set(modelVariants.map((v: any) => v.variant))).map(v => ({
             label: v,
             code: v
@@ -440,14 +449,42 @@ export class CatalogService {
             dimensions: v.variant
           }));
 
+          // Determine itemCategory intelligently
+          let itemCategory: SofaCategory = mode === 'bed' ? 'platform' : 'minimalist';
+          const descAndStyle = `${m.style || ''} ${m.description || ''} ${firstVar?.fabric || ''} ${firstVar?.variant || ''}`.toLowerCase();
+
+          if (mode === 'bed') {
+            if (descAndStyle.includes('storage') || descAndStyle.includes('hydraulic') || descAndStyle.includes('box')) {
+              itemCategory = 'storage';
+            } else if (descAndStyle.includes('leather')) {
+              itemCategory = 'leather';
+            } else if (descAndStyle.includes('boucle') || descAndStyle.includes('bouclé')) {
+              itemCategory = 'boucle';
+            } else if (descAndStyle.includes('minimal')) {
+              itemCategory = 'minimalist';
+            } else {
+              itemCategory = 'platform';
+            }
+          } else {
+            if (descAndStyle.includes('sectional') || descAndStyle.includes('corner') || descAndStyle.includes('chaise')) {
+              itemCategory = 'sectional';
+            } else if (descAndStyle.includes('leather')) {
+              itemCategory = 'leather';
+            } else if (descAndStyle.includes('boucle') || descAndStyle.includes('bouclé')) {
+              itemCategory = 'boucle';
+            } else {
+              itemCategory = 'minimalist';
+            }
+          }
+
           return {
             id: `model-${m.model_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
             name: m.model_name,
-            category: mode === 'bed' ? 'platform' : 'minimalist',
+            category: itemCategory,
             style: m.style,
             dimensions: firstVar?.variant || 'Standard Scale',
             fabric: firstVar?.fabric || 'Various Fabrics',
-            colors: Array.from(colorMap.values()),
+            colors: Array.from(colorMap.values()).length > 0 ? Array.from(colorMap.values()) : ['#b5875f'],
             price: firstVar ? `₹${Number(firstVar.price).toLocaleString('en-IN')}` : '₹19,999',
             imageUrl: normalizeImageUrl(m.hero_image || firstVar?.image_url || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80'),
             tag: m.tag || 'Best Seller',
