@@ -86,8 +86,8 @@ export const SofaSelector: React.FC = () => {
     }
   }, [selectedSofa?.id]);
 
-  const filteredItems = activeCategory === 'all' 
-    ? catalogItems 
+  const filteredItems = activeCategory === 'all'
+    ? catalogItems
     : catalogItems.filter((s) => s.category === activeCategory);
 
   const handleCustomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,9 +246,8 @@ export const SofaSelector: React.FC = () => {
               <button
                 key={cat.value}
                 onClick={() => setActiveCategory(cat.value)}
-                className={`btn-category-pill whitespace-nowrap text-xs ${
-                  activeCategory === cat.value ? 'active' : ''
-                }`}
+                className={`btn-category-pill whitespace-nowrap text-xs ${activeCategory === cat.value ? 'active' : ''
+                  }`}
               >
                 {label}
               </button>
@@ -343,11 +342,10 @@ export const SofaSelector: React.FC = () => {
                             onClick={() => handleOptionChange(option.name, val.code)}
                             title={`${val.label} (${hexColor})${colorPrice ? ` • ${colorPrice}` : ''}`}
                             style={{ backgroundColor: hexColor }}
-                            className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs ${
-                              isOptionActive
+                            className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs ${isOptionActive
                                 ? 'border-[#171717] ring-2 ring-black/20 scale-110'
                                 : 'border-white hover:scale-105'
-                            }`}
+                              }`}
                           >
                             {isOptionActive && (
                               <Check className="w-3.5 h-3.5 text-white drop-shadow-md stroke-[3]" />
@@ -368,20 +366,18 @@ export const SofaSelector: React.FC = () => {
                             key={val.code}
                             type="button"
                             onClick={() => handleOptionChange(option.name, val.code)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
-                              isOptionActive
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${isOptionActive
                                 ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                                 : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
-                            }`}
+                              }`}
                           >
                             <span>{val.label}</span>
                             {optionPrice && (
                               <span
-                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                                  isOptionActive
+                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isOptionActive
                                     ? 'bg-white/20 text-white'
                                     : 'bg-white text-[#171717] border border-[#ebebeb]'
-                                }`}
+                                  }`}
                               >
                                 {optionPrice}
                               </span>
@@ -403,11 +399,10 @@ export const SofaSelector: React.FC = () => {
         {/* Custom Upload Tile */}
         <div
           onClick={() => customFileInputRef.current?.click()}
-          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer min-h-[230px] transition-all group ${
-            customSofaImage
+          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer min-h-[230px] transition-all group ${customSofaImage
               ? 'border-[#171717] bg-[#fcfcfc] shadow-xs'
               : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
-          }`}
+            }`}
         >
           {customSofaImage ? (
             <div className="w-full h-full flex flex-col items-center relative">
@@ -466,9 +461,8 @@ export const SofaSelector: React.FC = () => {
                 setCustomSofaImage(null);
                 setSelectedSofa(item);
               }}
-              className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative group ${
-                isSelected ? 'hairline-card-active' : ''
-              }`}
+              className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative group ${isSelected ? 'hairline-card-active' : ''
+                }`}
             >
               <div>
                 {/* Image & Tag */}
