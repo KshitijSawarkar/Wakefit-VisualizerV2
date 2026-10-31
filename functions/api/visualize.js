@@ -258,12 +258,14 @@ Return only the final edited image.`;
     }
 
     const b64 = resJson.data?.[0]?.b64_json;
-    if (!b64) {
+    const directUrl = resJson.data?.[0]?.url;
+    const resultImageUrl = b64 ? `data:image/png;base64,${b64}` : directUrl;
+    if (!resultImageUrl) {
       return json({ success: false, error: 'OpenAI returned no image.' }, 500);
     }
     return json({
       success: true,
-      resultImageUrl: `data:image/png;base64,${b64}`,
+      resultImageUrl,
       promptUsed,
       executionTimeMs: Date.now() - startTime,
       isMock: false

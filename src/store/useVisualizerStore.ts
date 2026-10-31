@@ -192,7 +192,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         const mockService = new MockVisualizerService();
         data = await mockService.visualize(requestPayload);
       } else {
-        const response = await fetch('/api/visualize', {
+        const apiEndpoint = (typeof window !== 'undefined' && window.location.port === '3000')
+          ? 'http://127.0.0.1:8788/api/visualize'
+          : '/api/visualize';
+
+        const response = await fetch(apiEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(requestPayload)
@@ -205,7 +209,12 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
           const text = await response.text();
           if (response.status === 404) {
             throw new Error(
-              `Server returned 404 from /api/visualize. You are on the Next.js dev port. The full-stack app runs with Cloudflare Functions at http://localhost:8788 (npm run local). Or enable 'Mock Mode' in Settings (gear icon) for instant local testing.`
+              `Server returned 404 from /api/visualize. The full-stack app runs with Cloudflare Functions at http://localhost:8788 (npm run local). Or enable 'Mock Mode' in Settings (gear icon) for instant local testing.`
+            );
+          }
+          if (response.status === 500 && (text.includes('Internal Server Error') || text.includes('ECONNRESET'))) {
+            throw new Error(
+              `The dev proxy timed out while waiting for OpenAI. Please open the app directly at http://localhost:8788 (where requests do not time out), or enable 'Mock Mode' in Settings.`
             );
           }
           throw new Error(`Server returned error (${response.status}): ${text.slice(0, 250) || response.statusText}`);
