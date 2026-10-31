@@ -234,8 +234,12 @@ Return only the final edited image.`;
     const form = new FormData();
     form.append('model', model);
     form.append('prompt', promptUsed);
-    form.append('image[]', roomBlob, 'room.jpg');
-    form.append('image[]', sofaBlob, isBed ? 'bed.jpg' : 'sofa.jpg');
+
+    const roomExt = roomBlob.type === 'image/png' ? 'png' : (roomBlob.type === 'image/webp' ? 'webp' : 'jpg');
+    const sofaExt = sofaBlob.type === 'image/png' ? 'png' : (sofaBlob.type === 'image/webp' ? 'webp' : 'jpg');
+    form.append('image[]', roomBlob, `room.${roomExt}`);
+    form.append('image[]', sofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
+
     form.append('size', matchSize(body.roomWidth, body.roomHeight));
     form.append('quality', env.OPENAI_IMAGE_QUALITY || 'high');
     // input_fidelity only exists on gpt-image-1.x; 2.x models are high-fidelity by default
@@ -289,30 +293,24 @@ function json(obj, status = 200) {
 
 // Output size with the room photo's exact aspect ratio (~1536x1024 worth of pixels, edges multiple of 16),
 // so the result lines up 1:1 with the original. gpt-image-2.x accepts custom WIDTHxHEIGHT.
-// ponytail: no 1:3..3:1 aspect clamp; ultra-wide panoramas will be rejected by the API
 function matchSize(w, h) {
   if (!w || !h) return 'auto';
+  const ratio = w / h;
+  if (ratio < 0.33 || ratio > 3.0) return 'auto';
   const scale = Math.sqrt((1536 * 1024) / (w * h));
   const r16 = (n) => Math.max(16, Math.round((n * scale) / 16) * 16);
-  return `${r16(w)}x${r16(h)}`;
+  const targetW = r16(w);
+  const targetH = r16(h);
+  if (targetW < 512 || targetW > 2048 || targetH < 512 || targetH > 2048) return 'auto';
+  return `${targetW}x${targetH}`;
 }
 
-function normalizeImageUrl(url) {
-  if (!url || typeof url !== 'string') return url;
-  const trimmed = url.trim();
-
-  // 1. Google Drive: convert /file/d/ID/view or id=ID into direct download link
-  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (driveMatch && driveMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
-  }
-
-  // 2. Dropbox: convert dl=0 to raw=1
-  if (trimmed.includes('dropbox.com')) {
-    return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
-  }
-
-  return trimmed;
+function extractGoogleDriveFileId(url) {
+  if (!url || typeof url !== 'string') return null;
+  const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+                url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+                url.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : null;
 }
 
 function detectImageMime(bytes, headerMime) {
@@ -326,7 +324,7 @@ function detectImageMime(bytes, headerMime) {
         bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
   }
 
-  // Sanitize header mime
+  // Check header mime if bytes didn't cleanly match but header is valid
   if (headerMime) {
     const clean = headerMime.split(';')[0].trim().toLowerCase();
     if (clean === 'image/jpeg' || clean === 'image/jpg') return 'image/jpeg';
@@ -334,47 +332,117 @@ function detectImageMime(bytes, headerMime) {
     if (clean === 'image/webp') return 'image/webp';
   }
 
-  // OpenAI strictly supports only image/jpeg, image/png, image/webp
-  return 'image/jpeg';
+  return null;
 }
 
 async function toBlob(src, label = 'furniture') {
   if (!src) throw new Error(`Missing ${label} image source.`);
-  const normalizedSrc = normalizeImageUrl(src);
+  const trimmed = src.trim();
 
-  if (normalizedSrc.startsWith('data:')) {
-    const [meta, b64] = normalizedSrc.split(',');
+  // 1. Data URL (Base64)
+  if (trimmed.startsWith('data:')) {
+    const commaIdx = trimmed.indexOf(',');
+    if (commaIdx === -1) throw new Error(`Corrupted base64 data URL for ${label}.`);
+    const meta = trimmed.slice(0, commaIdx);
+    const b64 = trimmed.slice(commaIdx + 1).replace(/\s+/g, '');
     const rawType = meta.slice(5, meta.indexOf(';'));
-    const binary = atob(b64);
+
+    let binary;
+    try {
+      binary = atob(b64);
+    } catch (e) {
+      throw new Error(`Failed to decode base64 ${label} image: invalid base64 string.`);
+    }
+
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i);
     }
-    const safeType = detectImageMime(bytes, rawType);
+
+    const safeType = detectImageMime(bytes, rawType) || 'image/jpeg';
     return new Blob([bytes], { type: safeType });
   }
 
-  const res = await fetch(normalizedSrc, {
+  // 2. Google Drive Link: Use direct, non-redirecting Google high-speed CDN
+  const fileId = extractGoogleDriveFileId(trimmed);
+  if (fileId) {
+    // Attempt 1: lh3.googleusercontent.com/d/ID (Direct raw JPEG, zero 303 redirects, status 200, fast CDN)
+    try {
+      const lh3Url = `https://lh3.googleusercontent.com/d/${fileId}`;
+      const res = await fetch(lh3Url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
+          'Accept': 'image/jpeg,image/png,image/webp,*/*'
+        }
+      });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength > 1000) {
+          const bytes = new Uint8Array(buf);
+          const mime = detectImageMime(bytes) || 'image/jpeg';
+          return new Blob([bytes], { type: mime });
+        }
+      }
+    } catch (e) {
+      console.warn('lh3 fetch error:', e);
+    }
+
+    // Attempt 2: drive.usercontent.google.com direct download
+    try {
+      const directUrl = `https://drive.usercontent.google.com/download?id=${fileId}&export=download`;
+      const res = await fetch(directUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
+          'Accept': 'image/jpeg,image/png,image/webp,*/*'
+        }
+      });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength > 1000) {
+          const bytes = new Uint8Array(buf);
+          const mime = detectImageMime(bytes) || 'image/jpeg';
+          return new Blob([bytes], { type: mime });
+        }
+      }
+    } catch (e) {
+      console.warn('drive.usercontent fetch error:', e);
+    }
+
+    throw new Error(`Could not download image from Google Drive for ${label}. Please verify that the Google Drive file is shared with "Anyone with the link can view".`);
+  }
+
+  // 3. Regular HTTP/HTTPS URL (Unsplash, Cloudinary, Dropbox, etc.)
+  let fetchUrl = trimmed;
+  if (fetchUrl.includes('dropbox.com')) {
+    fetchUrl = fetchUrl.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+  }
+
+  const res = await fetch(fetchUrl, {
+    redirect: 'follow',
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       'Accept': 'image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.8'
     }
   });
 
-  if (!res.ok) throw new Error(`Could not download ${label} image from URL (HTTP ${res.status})`);
-
-  const buf = await res.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-
-  // Check if server returned an HTML error page instead of image (e.g. private Google Drive link)
-  const headerMime = res.headers.get('content-type') || '';
-  if (headerMime.includes('text/html')) {
-    if (normalizedSrc.includes('google.com')) {
-      throw new Error(`Google Drive returned a webpage instead of the image. Please make sure your Google Drive file is set to: "Anyone with the link can view".`);
-    }
-    throw new Error(`The ${label} image URL returned an HTML page instead of raw image data.`);
+  if (!res.ok) {
+    throw new Error(`Could not download ${label} image from URL (HTTP ${res.status})`);
   }
 
-  const safeType = detectImageMime(bytes, headerMime);
-  return new Blob([buf], { type: safeType });
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength < 500) {
+    throw new Error(`The ${label} image returned from "${fetchUrl.slice(0, 60)}..." was empty or too small (${buf.byteLength} bytes).`);
+  }
+
+  const bytes = new Uint8Array(buf);
+  const safeType = detectImageMime(bytes, res.headers.get('content-type'));
+  if (!safeType) {
+    const isHtml = (res.headers.get('content-type') || '').includes('html');
+    if (isHtml) {
+      throw new Error(`The ${label} URL returned a web page (HTML) instead of a direct image file.`);
+    }
+    throw new Error(`The ${label} image is not a supported image format. Supported formats: JPEG, PNG, WEBP.`);
+  }
+
+  return new Blob([bytes], { type: safeType });
 }
