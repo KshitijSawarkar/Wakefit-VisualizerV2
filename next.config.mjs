@@ -1,7 +1,9 @@
+const isProd = process.env.NODE_ENV === 'production';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  output: 'export',
+  ...(isProd ? { output: 'export' } : {}),
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -11,6 +13,18 @@ const nextConfig = {
       },
     ],
   },
+  ...(isProd
+    ? {}
+    : {
+        async rewrites() {
+          return [
+            {
+              source: '/api/:path*',
+              destination: 'http://127.0.0.1:8788/api/:path*',
+            },
+          ];
+        },
+      }),
 };
 
 export default nextConfig;

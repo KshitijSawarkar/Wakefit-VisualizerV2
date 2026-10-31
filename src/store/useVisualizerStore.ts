@@ -9,6 +9,7 @@ import {
   VisualizerMode
 } from '@/types/visualizer';
 import { SOFA_CATALOG, BED_CATALOG } from '@/services/catalog/catalogService';
+import { MockVisualizerService } from '@/services/ai/MockVisualizerService';
 
 interface VisualizerState {
   // Mode: Sofa Visualizer vs Bed Visualizer
@@ -185,23 +186,34 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         mode
       };
 
-      const response = await fetch('/api/visualize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestPayload)
-      });
-
       let data: VisualizerResponse;
-      const contentType = response.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        data = await response.json();
-      } else {
-        const text = await response.text();
-        throw new Error(`Server returned error (${response.status}): ${text.slice(0, 250) || response.statusText}`);
-      }
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || `Failed to complete visualization (HTTP ${response.status})`);
+      if (get().isMockMode) {
+        const mockService = new MockVisualizerService();
+        data = await mockService.visualize(requestPayload);
+      } else {
+        const response = await fetch('/api/visualize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestPayload)
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          data = await response.json();
+        } else {
+          const text = await response.text();
+          if (response.status === 404) {
+            throw new Error(
+              `Server returned 404 from /api/visualize. You are on the Next.js dev port. The full-stack app runs with Cloudflare Functions at http://localhost:8788 (npm run local). Or enable 'Mock Mode' in Settings (gear icon) for instant local testing.`
+            );
+          }
+          throw new Error(`Server returned error (${response.status}): ${text.slice(0, 250) || response.statusText}`);
+        }
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || `Failed to complete visualization (HTTP ${response.status})`);
+        }
       }
 
       clearTimers();

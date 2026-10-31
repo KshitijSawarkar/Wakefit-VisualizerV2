@@ -25,6 +25,28 @@ export async function onRequestPost(context) {
       return json({ success: false, error: isBed ? 'A bed selection is required.' : 'A sofa selection is required.' }, 400);
     }
 
+    // Simulation / Mock Mode
+    if (body.forceMock) {
+      const mockBedImages = [
+        'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85',
+        'https://images.unsplash.com/photo-1540518614846-7ede433c4ef4?auto=format&fit=crop&w=1200&q=85',
+        'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85'
+      ];
+      const mockSofaImages = [
+        'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1200&q=85',
+        'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85',
+        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85'
+      ];
+      const imgList = isBed ? mockBedImages : mockSofaImages;
+      return json({
+        success: true,
+        resultImageUrl: imgList[Math.floor(Math.random() * imgList.length)],
+        promptUsed: isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization',
+        executionTimeMs: 1500,
+        isMock: true
+      });
+    }
+
     // Live OpenAI Mode: Ensure API key exists
     if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openai_api_key_here') {
       return json({
