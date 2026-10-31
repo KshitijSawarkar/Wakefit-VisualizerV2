@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { CatalogService, SOFA_CATALOG, BED_CATALOG } from '@/services/catalog/catalogService';
+import { CatalogService, SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
 import { Check, Plus, Upload, Sparkles, X, Layers, Tag } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -345,9 +345,12 @@ export const SofaSelector: React.FC = () => {
                 {/* Image & Tag */}
                 <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-2.5">
                   <img
-                    src={item.imageUrl}
+                    src={normalizeImageUrl(item.imageUrl)}
                     alt={item.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80';
+                    }}
                   />
                   {item.tag && (
                     <span className="absolute top-2 left-2 bg-black/75 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium border border-white/10">

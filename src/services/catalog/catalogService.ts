@@ -304,10 +304,13 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
 
-  // 1. Google Drive: auto-convert share links to direct downloadable/displayable URLs
-  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  // 1. Google Drive: auto-convert share links to direct inline-displayable CDN image URLs
+  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || 
+                     trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+                     trimmed.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   if (driveMatch && driveMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
+    // lh3.googleusercontent.com/d/ID serves pure image/jpeg with inline disposition, perfect for <img src>
+    return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
   }
 
   // 2. Dropbox: convert dl=0 to raw=1

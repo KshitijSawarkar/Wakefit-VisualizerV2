@@ -199,13 +199,15 @@ export default function AdminPage() {
       return `WF-${m}-${s}-${f}-${c}`;
     };
 
-    // Auto-normalize Google Drive & Dropbox image links into direct downloadable URLs
+    // Auto-normalize Google Drive & Dropbox image links into direct inline-displayable URLs
     const normalizeInputImageUrl = (rawUrl: string): string => {
       if (!rawUrl) return '';
       const trimmed = rawUrl.trim();
-      const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || 
+                         trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+                         trimmed.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
       if (driveMatch && driveMatch[1]) {
-        return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
+        return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
       }
       if (trimmed.includes('dropbox.com')) {
         return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
