@@ -55,7 +55,7 @@ export const SofaSelector: React.FC = () => {
     setActiveCategory('all');
   }, [mode]);
 
-  // Sync selected attributes when model changes
+  // Sync selected attributes & variant when model changes
   useEffect(() => {
     if (selectedSofa?.options && selectedSofa.options.length > 0) {
       const initialAttrs: Record<string, string> = {};
@@ -63,6 +63,24 @@ export const SofaSelector: React.FC = () => {
         initialAttrs[opt.name] = opt.values[0]?.code || '';
       });
       setSelectedAttributes(initialAttrs);
+
+      if (selectedSofa.variants && selectedSofa.variants.length > 0) {
+        const matched = selectedSofa.variants.find((v) =>
+          Object.entries(initialAttrs).every(([k, val]) => v.attributes[k] === val)
+        ) || selectedSofa.variants[0];
+
+        if (matched && (!selectedSofa.selectedVariant || selectedSofa.selectedVariant.sku !== matched.sku)) {
+          setSelectedSofa({
+            ...selectedSofa,
+            sku: matched.sku,
+            price: matched.price,
+            dimensions: matched.dimensions || selectedSofa.dimensions,
+            fabric: matched.attributes['Fabric'] || selectedSofa.fabric,
+            imageUrl: matched.cutoutImage || selectedSofa.imageUrl,
+            selectedVariant: matched
+          });
+        }
+      }
     } else {
       setSelectedAttributes({});
     }
@@ -128,6 +146,48 @@ export const SofaSelector: React.FC = () => {
     }
   };
 
+  // Helper to get price for an option (e.g. Variant, Size, Fabric)
+  const getOptionPrice = (optName: string, valCode: string): string | null => {
+    if (!selectedSofa?.variants || selectedSofa.variants.length === 0) return null;
+
+    // Build hypothetical attributes if this option is chosen
+    const hypotheticalAttrs = {
+      ...selectedAttributes,
+      [optName]: valCode
+    };
+
+    // 1. Try exact match across all attributes
+    let matched = selectedSofa.variants.find((v) =>
+      Object.entries(hypotheticalAttrs).every(([k, val]) => v.attributes[k] === val)
+    );
+
+    // 2. If no exact match, try matching this option and Seating/Variant
+    if (!matched) {
+      const primaryKey = optName === 'Variant' || optName === 'Size' ? 'Fabric' : (selectedSofa.options?.[0]?.name || 'Variant');
+      matched = selectedSofa.variants.find(
+        (v) => v.attributes[optName] === valCode && v.attributes[primaryKey] === selectedAttributes[primaryKey]
+      );
+    }
+
+    // 3. Fallback to any variant with this option code
+    if (!matched) {
+      matched = selectedSofa.variants.find((v) => v.attributes[optName] === valCode);
+    }
+
+    return matched ? matched.price : null;
+  };
+
+  // Helper to calculate discount percentage
+  const getDiscountInfo = (priceStr?: string, mrpStr?: string) => {
+    if (!priceStr || !mrpStr) return null;
+    const p = parseInt(priceStr.replace(/[^0-9]/g, ''), 10);
+    const m = parseInt(mrpStr.replace(/[^0-9]/g, ''), 10);
+    if (!p || !m || m <= p) return null;
+    const pct = Math.round(((m - p) / m) * 100);
+    const savings = m - p;
+    return { pct, savings: `₹${savings.toLocaleString('en-IN')}` };
+  };
+
   // When user toggles any variant option (Seating, Fabric, Color)
   const handleOptionChange = (optionName: string, valueCode: string) => {
     if (!selectedSofa) return;
@@ -140,9 +200,15 @@ export const SofaSelector: React.FC = () => {
 
     // Find matching SKU variant if available
     if (selectedSofa.variants && selectedSofa.variants.length > 0) {
-      const matchedVariant = selectedSofa.variants.find((v) => {
+      // 1. Exact match across all attributes
+      let matchedVariant = selectedSofa.variants.find((v) => {
         return Object.entries(newAttributes).every(([k, val]) => v.attributes[k] === val);
       });
+
+      // 2. If no exact match, fallback to variant matching the changed option
+      if (!matchedVariant) {
+        matchedVariant = selectedSofa.variants.find((v) => v.attributes[optionName] === valueCode);
+      }
 
       if (matchedVariant) {
         setSelectedSofa({
@@ -150,12 +216,11 @@ export const SofaSelector: React.FC = () => {
           sku: matchedVariant.sku,
           price: matchedVariant.price,
           dimensions: matchedVariant.dimensions || selectedSofa.dimensions,
-          fabric: (newAttributes['Fabric'] as string) || selectedSofa.fabric,
+          fabric: matchedVariant.attributes['Fabric'] || (newAttributes['Fabric'] as string) || selectedSofa.fabric,
           imageUrl: matchedVariant.cutoutImage || selectedSofa.imageUrl,
           selectedVariant: matchedVariant
         });
       } else {
-        // Fallback update display attributes
         setSelectedSofa({
           ...selectedSofa,
           fabric: (newAttributes['Fabric'] as string) || selectedSofa.fabric
@@ -190,81 +255,136 @@ export const SofaSelector: React.FC = () => {
 
       {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
       {selectedSofa && !customSofaImage && selectedSofa.options && selectedSofa.options.length > 0 && (
-        <div className="p-4 rounded-xl border border-[#171717] bg-[#fafafa] shadow-xs space-y-3.5 animate-in fade-in duration-300">
-          <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2.5">
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#0070f3]" />
-              <span className="text-xs font-semibold text-[#171717]">
-                Configure Variants for: {selectedSofa.name}
-              </span>
+        <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-white shadow-sm space-y-4 animate-in fade-in duration-300">
+          {/* Bar Header with Dynamic Pricing */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
+            <div>
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#171717]" />
+                <span className="text-sm font-semibold text-[#171717]">
+                  Configure {selectedSofa.name}
+                </span>
+                {selectedSofa.sku && (
+                  <span className="font-mono text-[10px] bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                    SKU: <strong>{selectedSofa.sku}</strong>
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[#8f8f8f] mt-0.5">
+                Select your preferred seating layout, fabric upholstery, and color
+              </p>
             </div>
 
-            {selectedSofa.sku && (
-              <span className="font-mono text-[10px] bg-white px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
-                SKU: <strong className="text-[#171717]">{selectedSofa.sku}</strong>
-              </span>
-            )}
+            {/* Prominent Live Price & MRP */}
+            <div className="flex items-center gap-3 bg-[#fafafa] border border-[#ebebeb] px-3.5 py-1.5 rounded-xl">
+              <div className="flex flex-col items-end">
+                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
+                  Configured Price
+                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-lg sm:text-xl font-bold text-[#171717] font-mono">
+                    {selectedSofa.price}
+                  </span>
+                  {selectedSofa.selectedVariant?.mrp && (
+                    <span className="text-xs text-[#8f8f8f] line-through font-mono">
+                      {selectedSofa.selectedVariant.mrp}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {(() => {
+                const disc = getDiscountInfo(selectedSofa.price, selectedSofa.selectedVariant?.mrp);
+                return disc ? (
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2 py-1 rounded-md">
+                    {disc.pct}% OFF
+                  </span>
+                ) : null;
+              })()}
+            </div>
           </div>
 
           {/* Render Dynamic Options (Seating, Fabric, Colors) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {selectedSofa.options.map((option) => (
-              <div key={option.name} className="space-y-1.5">
-                <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
-                  {option.name}
-                </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            {selectedSofa.options.map((option) => {
+              const isSeatingOrSize = option.name === 'Variant' || option.name === 'Size';
 
-                {option.type === 'color_swatch' ? (
-                  /* Color Swatch Circles */
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {option.values.map((val) => {
-                      const isOptionActive = selectedAttributes[option.name] === val.code;
-                      const hexColor = val.metadata?.hex || '#999999';
+              return (
+                <div key={option.name} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
+                      {option.name}
+                    </span>
+                    <span className="text-[11px] text-[#171717] font-medium font-mono">
+                      {selectedAttributes[option.name] || ''}
+                    </span>
+                  </div>
 
-                      return (
-                        <button
-                          key={val.code}
-                          type="button"
-                          onClick={() => handleOptionChange(option.name, val.code)}
-                          title={`${val.label} (${hexColor})`}
-                          style={{ backgroundColor: hexColor }}
-                          className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs ${
-                            isOptionActive
-                              ? 'border-[#171717] ring-2 ring-black/20 scale-110'
-                              : 'border-white hover:scale-105'
-                          }`}
-                        >
-                          {isOptionActive && (
-                            <Check className="w-3.5 h-3.5 text-white drop-shadow-md stroke-[3]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  /* Standard Option Pills (Seating, Fabric, Size) */
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {option.values.map((val) => {
-                      const isOptionActive = selectedAttributes[option.name] === val.code;
-                      return (
-                        <button
-                          key={val.code}
-                          type="button"
-                          onClick={() => handleOptionChange(option.name, val.code)}
-                          className={`btn-square-sm text-[11px] py-1 px-2.5 transition-all ${
-                            isOptionActive
-                              ? 'bg-[#171717] text-white border-[#171717]'
-                              : 'bg-white text-[#4d4d4d] hover:bg-neutral-50'
-                          }`}
-                        >
-                          {val.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))}
+                  {option.type === 'color_swatch' ? (
+                    /* Color Swatch Circles with price preview in tooltip */
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {option.values.map((val) => {
+                        const isOptionActive = selectedAttributes[option.name] === val.code;
+                        const hexColor = val.metadata?.hex || '#999999';
+                        const colorPrice = getOptionPrice(option.name, val.code);
+
+                        return (
+                          <button
+                            key={val.code}
+                            type="button"
+                            onClick={() => handleOptionChange(option.name, val.code)}
+                            title={`${val.label} (${hexColor})${colorPrice ? ` • ${colorPrice}` : ''}`}
+                            style={{ backgroundColor: hexColor }}
+                            className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs ${
+                              isOptionActive
+                                ? 'border-[#171717] ring-2 ring-black/20 scale-110'
+                                : 'border-white hover:scale-105'
+                            }`}
+                          >
+                            {isOptionActive && (
+                              <Check className="w-3.5 h-3.5 text-white drop-shadow-md stroke-[3]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* Standard Option Pills with live prices */
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {option.values.map((val) => {
+                        const isOptionActive = selectedAttributes[option.name] === val.code;
+                        const optionPrice = getOptionPrice(option.name, val.code);
+
+                        return (
+                          <button
+                            key={val.code}
+                            type="button"
+                            onClick={() => handleOptionChange(option.name, val.code)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                              isOptionActive
+                                ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                                : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                            }`}
+                          >
+                            <span>{val.label}</span>
+                            {optionPrice && (
+                              <span
+                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                                  isOptionActive
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-white text-[#171717] border border-[#ebebeb]'
+                                }`}
+                              >
+                                {optionPrice}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

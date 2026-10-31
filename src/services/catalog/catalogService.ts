@@ -305,9 +305,9 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   const trimmed = url.trim();
 
   // 1. Google Drive: auto-convert share links to direct inline-displayable CDN image URLs
-  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || 
-                     trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
-                     trimmed.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    trimmed.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   if (driveMatch && driveMatch[1]) {
     // lh3.googleusercontent.com/d/ID serves pure image/jpeg with inline disposition, perfect for <img src>
     return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
@@ -605,26 +605,26 @@ export class CatalogService {
         const localFallback = (mode === 'bed' ? BED_CATALOG : SOFA_CATALOG).find(item => item.id === p.id);
         const options = (p.product_options && p.product_options.length > 0)
           ? p.product_options.map((opt: any) => ({
-              name: opt.name,
-              type: opt.display_type,
-              values: opt.product_option_values?.map((v: any) => ({
-                label: v.label,
-                code: v.value_code,
-                metadata: v.metadata
-              }))
+            name: opt.name,
+            type: opt.display_type,
+            values: opt.product_option_values?.map((v: any) => ({
+              label: v.label,
+              code: v.value_code,
+              metadata: v.metadata
             }))
+          }))
           : localFallback?.options;
 
         const variants = (p.product_variants && p.product_variants.length > 0)
           ? p.product_variants.map((v: any) => ({
-              sku: v.sku,
-              attributes: v.attributes,
-              price: `₹${Number(v.price).toLocaleString('en-IN')}`,
-              mrp: v.mrp ? `₹${Number(v.mrp).toLocaleString('en-IN')}` : undefined,
-              cutoutImage: v.cutout_image_url,
-              aiPromptTag: v.ai_prompt_tag,
-              dimensions: v.dimensions
-            }))
+            sku: v.sku,
+            attributes: v.attributes,
+            price: `₹${Number(v.price).toLocaleString('en-IN')}`,
+            mrp: v.mrp ? `₹${Number(v.mrp).toLocaleString('en-IN')}` : undefined,
+            cutoutImage: v.cutout_image_url,
+            aiPromptTag: v.ai_prompt_tag,
+            dimensions: v.dimensions
+          }))
           : localFallback?.variants;
 
         const firstVariant = variants?.[0];
