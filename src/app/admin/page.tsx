@@ -199,6 +199,20 @@ export default function AdminPage() {
       return `WF-${m}-${s}-${f}-${c}`;
     };
 
+    // Auto-normalize Google Drive & Dropbox image links into direct downloadable URLs
+    const normalizeInputImageUrl = (rawUrl: string): string => {
+      if (!rawUrl) return '';
+      const trimmed = rawUrl.trim();
+      const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (driveMatch && driveMatch[1]) {
+        return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
+      }
+      if (trimmed.includes('dropbox.com')) {
+        return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+      }
+      return trimmed;
+    };
+
     // Filtered variants
     const filteredVariants = useMemo(() => {
       return variants.filter((v) => {
@@ -1064,10 +1078,11 @@ export default function AdminPage() {
                   <input
                     type="url"
                     value={variantFormData.image_url}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, image_url: e.target.value }))
-                    }
-                    placeholder="https://images.unsplash.com/... or your CDN image link"
+                    onChange={(e) => {
+                      const directUrl = normalizeInputImageUrl(e.target.value);
+                      setVariantFormData((prev) => ({ ...prev, image_url: directUrl }));
+                    }}
+                    placeholder="Paste image link, CDN URL, or Google Drive share link"
                     className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
                     required
                   />
@@ -1227,9 +1242,11 @@ export default function AdminPage() {
                   <input
                     type="url"
                     value={modelFormData.hero_image}
-                    onChange={(e) =>
-                      setModelFormData((prev) => ({ ...prev, hero_image: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const directUrl = normalizeInputImageUrl(e.target.value);
+                      setModelFormData((prev) => ({ ...prev, hero_image: directUrl }));
+                    }}
+                    placeholder="Paste image link or Google Drive share link"
                     className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
                     required
                   />

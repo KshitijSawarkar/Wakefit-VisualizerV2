@@ -297,13 +297,84 @@ function matchSize(w, h) {
   return `${r16(w)}x${r16(h)}`;
 }
 
-async function toBlob(src, label = 'furniture') {
-  if (src.startsWith('data:')) {
-    const [meta, b64] = src.split(',');
-    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    return new Blob([bytes], { type: meta.slice(5, meta.indexOf(';')) });
+function normalizeImageUrl(url) {
+  if (!url || typeof url !== 'string') return url;
+  const trimmed = url.trim();
+
+  // 1. Google Drive: convert /file/d/ID/view or id=ID into direct download link
+  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
   }
-  const res = await fetch(src);
-  if (!res.ok) throw new Error(`Could not download ${label} image (HTTP ${res.status})`);
-  return new Blob([await res.arrayBuffer()], { type: res.headers.get('content-type') || 'image/jpeg' });
+
+  // 2. Dropbox: convert dl=0 to raw=1
+  if (trimmed.includes('dropbox.com')) {
+    return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+  }
+
+  return trimmed;
+}
+
+function detectImageMime(bytes, headerMime) {
+  if (bytes && bytes.length >= 12) {
+    // JPEG magic bytes: FF D8 FF
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8) return 'image/jpeg';
+    // PNG magic bytes: 89 50 4E 47
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
+    // WEBP magic bytes: RIFF .... WEBP
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+  }
+
+  // Sanitize header mime
+  if (headerMime) {
+    const clean = headerMime.split(';')[0].trim().toLowerCase();
+    if (clean === 'image/jpeg' || clean === 'image/jpg') return 'image/jpeg';
+    if (clean === 'image/png') return 'image/png';
+    if (clean === 'image/webp') return 'image/webp';
+  }
+
+  // OpenAI strictly supports only image/jpeg, image/png, image/webp
+  return 'image/jpeg';
+}
+
+async function toBlob(src, label = 'furniture') {
+  if (!src) throw new Error(`Missing ${label} image source.`);
+  const normalizedSrc = normalizeImageUrl(src);
+
+  if (normalizedSrc.startsWith('data:')) {
+    const [meta, b64] = normalizedSrc.split(',');
+    const rawType = meta.slice(5, meta.indexOf(';'));
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const safeType = detectImageMime(bytes, rawType);
+    return new Blob([bytes], { type: safeType });
+  }
+
+  const res = await fetch(normalizedSrc, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      'Accept': 'image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.8'
+    }
+  });
+
+  if (!res.ok) throw new Error(`Could not download ${label} image from URL (HTTP ${res.status})`);
+
+  const buf = await res.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+
+  // Check if server returned an HTML error page instead of image (e.g. private Google Drive link)
+  const headerMime = res.headers.get('content-type') || '';
+  if (headerMime.includes('text/html')) {
+    if (normalizedSrc.includes('google.com')) {
+      throw new Error(`Google Drive returned a webpage instead of the image. Please make sure your Google Drive file is set to: "Anyone with the link can view".`);
+    }
+    throw new Error(`The ${label} image URL returned an HTML page instead of raw image data.`);
+  }
+
+  const safeType = detectImageMime(bytes, headerMime);
+  return new Blob([buf], { type: safeType });
 }

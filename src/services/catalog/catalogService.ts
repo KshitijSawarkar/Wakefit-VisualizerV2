@@ -300,6 +300,24 @@ export const BED_CATALOG: SofaItem[] = [
   }
 ];
 
+export function normalizeImageUrl(url: string | null | undefined): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+
+  // 1. Google Drive: auto-convert share links to direct downloadable/displayable URLs
+  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
+  }
+
+  // 2. Dropbox: convert dl=0 to raw=1
+  if (trimmed.includes('dropbox.com')) {
+    return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+  }
+
+  return trimmed;
+}
+
 export class CatalogService {
   static getSofaCatalog(category: string = 'all'): SofaItem[] {
     if (category === 'all') return SOFA_CATALOG;
@@ -414,7 +432,7 @@ export class CatalogService {
             },
             price: `₹${Number(v.price).toLocaleString('en-IN')}`,
             mrp: v.mrp ? `₹${Number(v.mrp).toLocaleString('en-IN')}` : undefined,
-            cutoutImage: v.image_url,
+            cutoutImage: normalizeImageUrl(v.image_url),
             aiPromptTag: `${m.model_name} ${v.variant} in ${v.color} ${v.fabric}`,
             dimensions: v.variant
           }));
@@ -428,7 +446,7 @@ export class CatalogService {
             fabric: firstVar?.fabric || 'Various Fabrics',
             colors: Array.from(colorMap.values()),
             price: firstVar ? `₹${Number(firstVar.price).toLocaleString('en-IN')}` : '₹19,999',
-            imageUrl: m.hero_image || firstVar?.image_url || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
+            imageUrl: normalizeImageUrl(m.hero_image || firstVar?.image_url || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80'),
             tag: m.tag || 'Best Seller',
             description: m.description,
             sku: firstVar?.sku,
