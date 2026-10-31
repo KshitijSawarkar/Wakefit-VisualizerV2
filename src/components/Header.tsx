@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Settings, Sparkles, CheckCircle2, Armchair, Bed, Cpu } from 'lucide-react';
+import { Settings, Sparkles, CheckCircle2, Armchair, Bed, Cpu, Database } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const { mode, setMode, setSettingsOpen, userApiKey } = useVisualizerStore();
@@ -72,6 +73,16 @@ export const Header: React.FC = () => {
 
         {/* Status pill & Quick Controls */}
         <div className="flex items-center gap-2.5">
+          {/* Catalog Admin Link */}
+          <Link
+            href="/admin"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-xs text-[#4d4d4d] hover:text-[#171717] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-[6px] transition-colors shadow-2xs"
+            title="Manage 11 Sofa Models, SKUs & Variants in Supabase"
+          >
+            <Database className="w-3.5 h-3.5 text-[#171717]" />
+            <span className="font-medium">Catalog Admin</span>
+          </Link>
+
           {/* Engine Status Badge */}
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 px-2.5 sm:px-3 py-1 rounded-[6px]">
             <span className="relative flex h-2 w-2">
@@ -100,4 +111,3 @@ export const Header: React.FC = () => {
     </header>
   );
 };
-

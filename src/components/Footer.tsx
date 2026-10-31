@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
+import { Database } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
@@ -23,11 +25,18 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        <div className="text-xs text-[#8f8f8f]">
+        <div className="flex items-center gap-4 text-xs text-[#8f8f8f]">
+          <Link
+            href="/admin"
+            className="flex items-center gap-1.5 hover:text-[#171717] transition-colors py-1 px-2.5 rounded-md hover:bg-[#f2f2f2]"
+          >
+            <Database className="w-3.5 h-3.5 text-[#171717]" />
+            <span>Catalog Admin Dashboard</span>
+          </Link>
+          <span>•</span>
           <span>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</span>
         </div>
       </div>
     </footer>
   );
 };
-

@@ -8,7 +8,6 @@ import {
   RefreshCw,
   Sparkles,
   Camera,
-  CameraOff,
   X,
   RotateCcw,
   AlertCircle
@@ -169,7 +168,6 @@ export const RoomUploader: React.FC = () => {
   const capturePhoto = () => {
     if (!videoRef.current) return;
 
-    // Trigger visual shutter flash feedback
     setIsShutterFlashing(true);
     setTimeout(() => setIsShutterFlashing(false), 200);
 
@@ -197,7 +195,6 @@ export const RoomUploader: React.FC = () => {
     const ctx = canvas.getContext('2d');
 
     if (ctx) {
-      // Mirror image horizontally if front/webcam was used for intuitive orientation
       if (facingMode === 'user') {
         ctx.translate(targetWidth, 0);
         ctx.scale(-1, 1);
@@ -309,13 +306,13 @@ export const RoomUploader: React.FC = () => {
 
   return (
     <div className="w-full space-y-5">
-        {/* Hidden File Inputs */ }
-        < input
+      {/* Hidden File Inputs */}
+      <input
         ref={fileInputRef}
-      type="file"
-      accept="image/jpeg,image/png,image/webp"
-      onChange={handleFileChange}
-      className="hidden"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handleFileChange}
+        className="hidden"
       />
       {/* Native Mobile Camera Fallback */}
       <input
@@ -336,7 +333,7 @@ export const RoomUploader: React.FC = () => {
           </div>
           <button
             onClick={() => setCameraError(null)}
-            className="text-amber-700 hover:text-amber-900 font-medium"
+            className="text-amber-700 hover:text-amber-900 font-medium cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -347,7 +344,6 @@ export const RoomUploader: React.FC = () => {
       {isCameraActive ? (
         <div className="relative rounded-xl overflow-hidden border border-[#171717] bg-black shadow-lg">
           <div className="relative aspect-video sm:aspect-16/10 w-full overflow-hidden flex items-center justify-center bg-black">
-            {/* Live Video Element */}
             <video
               ref={videoRef}
               autoPlay
@@ -356,12 +352,10 @@ export const RoomUploader: React.FC = () => {
               className="w-full h-full object-cover"
             />
 
-            {/* Shutter Click Flash Overlay */}
             {isShutterFlashing && (
               <div className="absolute inset-0 bg-white opacity-80 pointer-events-none transition-opacity duration-150" />
             )}
 
-            {/* Loading Indicator while camera powers up */}
             {isCameraLoading && (
               <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white gap-2">
                 <RefreshCw className="w-6 h-6 animate-spin text-[#0070f3]" />
@@ -382,7 +376,7 @@ export const RoomUploader: React.FC = () => {
                     onClick={toggleCameraFacing}
                     type="button"
                     title="Flip Camera (Front/Rear)"
-                    className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90"
+                    className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
@@ -391,7 +385,7 @@ export const RoomUploader: React.FC = () => {
                   onClick={stopCamera}
                   type="button"
                   title="Close Camera"
-                  className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90"
+                  className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -414,12 +408,11 @@ export const RoomUploader: React.FC = () => {
               <button
                 type="button"
                 onClick={stopCamera}
-                className="text-white/80 hover:text-white text-xs font-medium px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10"
+                className="text-white/80 hover:text-white text-xs font-medium px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 cursor-pointer"
               >
                 Cancel
               </button>
 
-              {/* Shutter Button */}
               <button
                 type="button"
                 onClick={capturePhoto}
@@ -436,7 +429,7 @@ export const RoomUploader: React.FC = () => {
                 type="button"
                 onClick={() => mobileCameraInputRef.current?.click()}
                 title="Use phone native camera app"
-                className="text-white/80 hover:text-white text-xs font-medium px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 hidden sm:block"
+                className="text-white/80 hover:text-white text-xs font-medium px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 hidden sm:block cursor-pointer"
               >
                 Native App
               </button>
@@ -453,52 +446,51 @@ export const RoomUploader: React.FC = () => {
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
             />
 
-            {/* Top info badge */}
             <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-[6px] flex items-center gap-1.5 border border-white/10 shadow-sm">
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span className="font-medium">{roomImage.name}</span>
-                  {roomImage.isSample ? (
-                    <span className="text-[10px] text-white/70 ml-1 font-mono uppercase bg-white/10 px-1.5 py-0.5 rounded">
-                      Curated Room
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-emerald-400 ml-1 font-mono uppercase bg-emerald-950/40 border border-emerald-500/20 px-1.5 py-0.5 rounded">
-                      Your Room
-                    </span>
-                  )}
-                </div>
+              {roomImage.isSample ? (
+                <span className="text-[10px] text-white/70 ml-1 font-mono uppercase bg-white/10 px-1.5 py-0.5 rounded">
+                  Curated Room
+                </span>
+              ) : (
+                <span className="text-[10px] text-emerald-400 ml-1 font-mono uppercase bg-emerald-950/40 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                  Your Room
+                </span>
+              )}
+            </div>
 
-              {/* Action Buttons Overlay: Take Camera Photo or Upload File */}
-              <div className="absolute bottom-3 right-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => startCamera('environment')}
-                  className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium"
-                >
-                  <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
-                  <span>Take Live Photo</span>
-                </button>
+            <div className="absolute bottom-3 right-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => startCamera('environment')}
+                className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium"
+              >
+                <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
+                <span>Take Live Photo</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Photo</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload Photo</span>
+              </button>
             </div>
           </div>
-          ) : (
-          /* MODE 3: EMPTY DROPZONE WITH CAMERA & UPLOAD OPTIONS */
-          <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-                  ? 'border-[#0070f3] bg-[#0070f3]/5'
+        </div>
+      ) : (
+        /* MODE 3: EMPTY DROPZONE WITH CAMERA & UPLOAD OPTIONS */
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`border-2 border-dashed rounded-xl p-6 sm:p-10 text-center transition-all flex flex-col items-center justify-center min-h-[240px] ${isDragging
+              ? 'border-[#0070f3] bg-[#0070f3]/5'
               : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-[#ffffff]'
-          }`}
+            }`}
         >
           <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-3">
             {isProcessing ? (
@@ -511,34 +503,33 @@ export const RoomUploader: React.FC = () => {
           <p className="text-sm font-semibold text-[#171717] mb-1">
             {isProcessing ? 'Optimizing room image...' : `Add your ${roomTypeLabel} photo`}
           </p>
-            <p className="text-xs text-[#8f8f8f] max-w-sm mb-5">
-              Take a live photo of your room with your camera, or upload an existing photo from your device.
-            </p>
+          <p className="text-xs text-[#8f8f8f] max-w-sm mb-5">
+            Take a live photo of your room with your camera, or upload an existing photo from your device.
+          </p>
 
-            {/* Dual Action CTAs: Live Camera & Browse Files */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => startCamera('environment')}
-                className="btn-pill-primary text-xs shadow-xs hover:shadow-md"
-              >
-                <Camera className="w-3.5 h-3.5 text-white" />
-                <span>Take Live Room Photo</span>
-              </button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => startCamera('environment')}
+              className="btn-pill-primary text-xs shadow-xs hover:shadow-md cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5 text-white" />
+              <span>Take Live Room Photo</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="btn-pill-secondary text-xs"
-              >
-                <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" />
-                <span>Browse Photos</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="btn-pill-secondary text-xs cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" />
+              <span>Browse Photos</span>
+            </button>
+          </div>
 
-            <span className="text-[11px] text-[#a1a1a1] mt-3">
-              Supports JPEG, PNG, or WebP. Drag & drop supported.
-            </span>
+          <span className="text-[11px] text-[#a1a1a1] mt-3">
+            Supports JPEG, PNG, or WebP. Drag & drop supported.
+          </span>
         </div>
       )}
 

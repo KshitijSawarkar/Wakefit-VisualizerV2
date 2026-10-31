@@ -12,6 +12,32 @@ export type SofaCategory =
   | 'storage'
   | 'canopy';
 
+export interface ProductOptionValue {
+  label: string;
+  code: string;
+  metadata?: {
+    hex?: string;
+    swatchUrl?: string;
+  };
+}
+
+export interface ProductOption {
+  name: string;
+  type: 'pills' | 'color_swatch' | 'dropdown';
+  values: ProductOptionValue[];
+}
+
+export interface ProductVariant {
+  sku: string;
+  attributes: Record<string, string>; // e.g. { seating: '3s', fabric: 'boucle', color: 'oatmeal' }
+  price: string;
+  mrp?: string;
+  cutoutImage: string;
+  aiPromptTag: string;
+  dimensions?: string;
+  stock?: number;
+}
+
 export interface SofaItem {
   id: string;
   name: string;
@@ -24,6 +50,10 @@ export interface SofaItem {
   imageUrl: string;
   tag?: string;
   description: string;
+  sku?: string;
+  options?: ProductOption[];
+  variants?: ProductVariant[];
+  selectedVariant?: ProductVariant;
 }
 
 export interface RoomImage {
@@ -58,10 +88,9 @@ export interface VisualizerResponse {
   success: boolean;
   resultImageUrl: string;
   promptUsed: string;
-  executionTimeMs: number;
-  isMock: boolean;
-  modelUsed?: string;
+  executionTimeMs?: number;
   error?: string;
+  isMock?: boolean;
 }
 
 export type VisualizerStage = 
@@ -73,15 +102,3 @@ export type VisualizerStage =
   | 'finalizing' 
   | 'success' 
   | 'error';
-
-export interface VisualizerSession {
-  id: string;
-  originalRoomUrl: string;
-  sofaItem: SofaItem;
-  resultImageUrl: string;
-  placementHint: PlacementOption;
-  promptUsed: string;
-  createdAt: string;
-  isMock: boolean;
-  mode?: VisualizerMode;
-}
