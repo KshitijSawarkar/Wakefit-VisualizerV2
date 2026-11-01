@@ -6,6 +6,7 @@ import { BeforeAfterSlider } from './BeforeAfterSlider';
 import { 
   Download, 
   RefreshCw, 
+  Code2, 
   Sparkles, 
   Check, 
   ArrowLeft, 
@@ -24,6 +25,8 @@ import { normalizeImageUrl } from '@/services/catalog/catalogService';
 
 export const ResultViewer: React.FC = () => {
   const { mode, roomImage, selectedSofa, result, resetVisualizer, setViewResultDirectly } = useVisualizerStore();
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
 
   if (!result || !roomImage || !selectedSofa) return null;
@@ -55,6 +58,12 @@ export const ResultViewer: React.FC = () => {
   );
 
   const buyUrl = `https://www.wakefit.co/search?q=${encodeURIComponent(selectedSofa.name)}`;
+
+  const handleCopyPrompt = () => {
+    navigator.clipboard.writeText(result.promptUsed);
+    setCopiedPrompt(true);
+    setTimeout(() => setCopiedPrompt(false), 2000);
+  };
 
   const handleDownload = () => {
     const link = document.createElement('a');

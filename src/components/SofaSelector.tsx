@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { CatalogService, SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
-import { Check, Plus, Upload, Sparkles, X, Layers, Tag } from 'lucide-react';
+import { Check, Plus, Upload, Sparkles, X, Layers, Tag, Camera, RotateCcw, AlertCircle } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
@@ -29,10 +29,163 @@ export const SofaSelector: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<SofaCategory>('all');
   const [catalogItems, setCatalogItems] = useState<SofaItem[]>(mode === 'bed' ? BED_CATALOG : SOFA_CATALOG);
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
+  
+  // Custom file & camera refs
   const customFileInputRef = useRef<HTMLInputElement>(null);
+  const mobileCameraInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  // Live Camera states
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [isCameraLoading, setIsCameraLoading] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
+  const [isShutterFlashing, setIsShutterFlashing] = useState(false);
 
   const isBed = mode === 'bed';
   const categories = isBed ? BED_CATEGORIES : SOFA_CATEGORIES;
+
+  // Stop camera media stream helper
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    setIsCameraLoading(false);
+  }, []);
+
+  // Clean up camera stream on unmount
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, [stopCamera]);
+
+  // Launch live camera viewfinder
+  const startCamera = async (facing: 'environment' | 'user' = facingMode) => {
+    stopCamera();
+    setCameraError(null);
+    setIsCameraLoading(true);
+    setIsCameraActive(true);
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera access is not supported by your current browser.');
+      }
+
+      // Check available cameras
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter((d) => d.kind === 'videoinput');
+        setHasMultipleCameras(videoDevices.length > 1);
+      } catch {
+        setHasMultipleCameras(false);
+      }
+
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      streamRef.current = stream;
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setIsCameraLoading(false);
+    } catch (err: unknown) {
+      stopCamera();
+      const message = err instanceof Error ? err.message : 'Unable to access camera';
+      setCameraError(
+        message.includes('Permission') || message.includes('NotAllowedError')
+          ? 'Camera permission denied. Please allow camera permissions in your browser address bar, or upload a photo directly.'
+          : 'Could not connect to camera hardware. You can upload a photo or use your phone camera.'
+      );
+    }
+  };
+
+  // Flip between rear (environment) and front (user/webcam) camera
+  const toggleCameraFacing = () => {
+    const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextFacing);
+    startCamera(nextFacing);
+  };
+
+  // Set custom item in visualizer store
+  const applyCustomPhoto = (customDataUrl: string, source: 'camera' | 'upload') => {
+    setCustomSofaImage(customDataUrl);
+    setSelectedSofa({
+      id: `custom-${Date.now()}`,
+      name: source === 'camera' ? `Custom ${isBed ? 'Bed' : 'Sofa'} (Live Photo)` : `Custom ${isBed ? 'Bed' : 'Sofa'} Reference`,
+      category: 'all',
+      style: source === 'camera' ? 'Live Camera Capture' : 'Custom Reference',
+      colors: ['Original Reference'],
+      imageUrl: customDataUrl,
+      price: 'Custom Quote',
+      dimensions: 'Adaptive Scale',
+      fabric: source === 'camera' ? 'Camera Reference Photo' : 'Uploaded Reference Photo',
+      description: `Custom ${isBed ? 'bed' : 'sofa'} reference photo captured for spatial room visualization.`
+    });
+  };
+
+  // Capture instant photo from live video stream
+  const capturePhoto = () => {
+    if (!videoRef.current) return;
+
+    setIsShutterFlashing(true);
+    setTimeout(() => setIsShutterFlashing(false), 200);
+
+    const video = videoRef.current;
+    const videoWidth = video.videoWidth || 1280;
+    const videoHeight = video.videoHeight || 720;
+
+    const maxDimension = 1024;
+    let targetWidth = videoWidth;
+    let targetHeight = videoHeight;
+
+    if (targetWidth > maxDimension || targetHeight > maxDimension) {
+      if (targetWidth > targetHeight) {
+        targetHeight = Math.round((targetHeight * maxDimension) / targetWidth);
+        targetWidth = maxDimension;
+      } else {
+        targetWidth = Math.round((targetWidth * maxDimension) / targetHeight);
+        targetHeight = maxDimension;
+      }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d');
+
+    if (ctx) {
+      if (facingMode === 'user') {
+        ctx.translate(targetWidth, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+      const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+
+      stopCamera();
+      applyCustomPhoto(sanitizedDataUrl, 'camera');
+    }
+  };
 
   // Load items (fetches from Supabase if configured, or falls back to master local list)
   useEffect(() => {
@@ -116,19 +269,7 @@ export const SofaSelector: React.FC = () => {
             if (ctx) {
               ctx.drawImage(img, 0, 0, width, height);
               const customDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-              setCustomSofaImage(customDataUrl);
-              setSelectedSofa({
-                id: `custom-${Date.now()}`,
-                name: `Custom ${isBed ? 'Bed' : 'Sofa'} Reference`,
-                category: 'all',
-                style: 'Custom Reference',
-                colors: ['Original Reference'],
-                imageUrl: customDataUrl,
-                price: 'Custom',
-                dimensions: 'Adaptive Scale',
-                fabric: 'Uploaded Reference Photo',
-                description: `Custom customer reference image uploaded for spatial replacement.`
-              });
+              applyCustomPhoto(customDataUrl, 'upload');
             }
           };
           img.src = event.target.result as string;
@@ -255,10 +396,23 @@ export const SofaSelector: React.FC = () => {
           })}
         </div>
 
-        {/* Cloud database sync indicator */}
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-[#ebebeb] bg-[#fafafa] text-[#8f8f8f] shrink-0">
-          {isSupabaseConfigured ? '🟢 Supabase Cloud DB' : '⚡ Local Catalog Mode'}
-        </span>
+        {/* Right side controls: Live camera quick action & Cloud DB status */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => startCamera('environment')}
+            className="btn-square-sm text-xs flex items-center gap-1.5 text-[#171717] hover:border-[#171717] bg-white cursor-pointer shadow-2xs"
+            title={`Snap live photo of any ${isBed ? 'bed' : 'sofa'}`}
+          >
+            <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
+            <span className="hidden sm:inline">Camera</span>
+          </button>
+
+          {/* Cloud database sync indicator */}
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-[#ebebeb] bg-[#fafafa] text-[#8f8f8f] shrink-0">
+            {isSupabaseConfigured ? '🟢 Supabase Cloud DB' : '⚡ Local Catalog Mode'}
+          </span>
+        </div>
       </div>
 
       {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
@@ -396,19 +550,19 @@ export const SofaSelector: React.FC = () => {
 
       {/* Furniture Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Custom Upload Tile */}
+        {/* Custom Upload & Camera Tile */}
         <div
-          onClick={() => customFileInputRef.current?.click()}
-          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer min-h-[230px] transition-all group ${customSofaImage
+          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-between text-center min-h-[230px] transition-all group ${
+            customSofaImage
               ? 'border-[#171717] bg-[#fcfcfc] shadow-xs'
               : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
-            }`}
+          }`}
         >
           {customSofaImage ? (
-            <div className="w-full h-full flex flex-col items-center relative">
+            <div className="w-full h-full flex flex-col items-center justify-between relative">
               <button
                 onClick={handleClearCustom}
-                className="absolute top-0 right-0 p-1 rounded-full bg-black/60 text-white hover:bg-black transition-colors"
+                className="absolute top-0 right-0 p-1 rounded-full bg-black/60 text-white hover:bg-black transition-colors z-10"
                 title="Remove custom photo"
               >
                 <X className="w-3.5 h-3.5" />
@@ -421,30 +575,85 @@ export const SofaSelector: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171717]">
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{isBed ? 'Custom Bed Reference' : 'Custom Sofa Reference'}</span>
+
+              <div className="space-y-2 w-full">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#171717]">
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{isBed ? 'Custom Bed Reference' : 'Custom Sofa Reference'}</span>
+                </div>
+
+                <div className="flex items-center justify-center gap-2 pt-1 border-t border-[#ebebeb]">
+                  <button
+                    type="button"
+                    onClick={() => startCamera('environment')}
+                    className="btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 text-[#171717] cursor-pointer"
+                  >
+                    <Camera className="w-3 h-3 text-[#0070f3]" />
+                    <span>Retake</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => customFileInputRef.current?.click()}
+                    className="btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 text-[#4d4d4d] cursor-pointer"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Change</span>
+                  </button>
+                </div>
               </div>
-              <span className="text-[11px] text-[#8f8f8f] mt-0.5">Click to change photo</span>
             </div>
           ) : (
-            <>
-              <div className="w-11 h-11 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                <Plus className="w-4 h-4 text-[#4d4d4d]" />
+            <div className="w-full h-full flex flex-col items-center justify-between py-1">
+              <div className="w-full flex flex-col items-center">
+                <div className="w-11 h-11 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                  <Camera className="w-5 h-5 text-[#171717]" />
+                </div>
+                <p className="text-xs font-semibold text-[#171717] mb-0.5">
+                  {isBed ? 'Add Any Custom Bed' : 'Add Any Custom Sofa'}
+                </p>
+                <p className="text-[11px] text-[#8f8f8f] max-w-[170px] leading-relaxed mb-3">
+                  Snap a live photo with your camera or upload a reference image
+                </p>
               </div>
-              <p className="text-xs font-semibold text-[#171717] mb-1">
-                {isBed ? 'Upload Any Custom Bed' : 'Upload Any Custom Sofa'}
-              </p>
-              <p className="text-[11px] text-[#8f8f8f] max-w-[160px] leading-relaxed">
-                Add your own photo from Pinterest, photoshoot, or phone camera
-              </p>
-            </>
+
+              {/* Action Buttons: Camera & Upload */}
+              <div className="flex flex-col sm:flex-row items-center gap-2 w-full max-w-[210px]">
+                <button
+                  type="button"
+                  onClick={() => startCamera('environment')}
+                  className="w-full py-1.5 px-3 rounded-lg bg-[#171717] hover:bg-black text-white text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Take Photo</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => customFileInputRef.current?.click()}
+                  className="w-full py-1.5 px-3 rounded-lg bg-[#fafafa] hover:bg-neutral-100 text-[#4d4d4d] hover:text-[#171717] border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload</span>
+                </button>
+              </div>
+            </div>
           )}
 
+          {/* Standard file picker */}
           <input
             ref={customFileInputRef}
             type="file"
             accept="image/*"
+            onChange={handleCustomUpload}
+            className="hidden"
+          />
+
+          {/* Mobile direct camera capture fallback */}
+          <input
+            ref={mobileCameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
             onChange={handleCustomUpload}
             className="hidden"
           />
@@ -513,6 +722,141 @@ export const SofaSelector: React.FC = () => {
           );
         })}
       </div>
+
+      {/* LIVE CAMERA VIEWFINDER MODAL */}
+      {isCameraActive && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-2xl bg-neutral-900 rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex flex-col">
+            {/* Video stream container */}
+            <div className="relative aspect-4/3 sm:aspect-16/10 w-full overflow-hidden bg-black flex items-center justify-center">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`w-full h-full object-cover transition-transform duration-200 ${
+                  facingMode === 'user' ? 'scale-x-[-1]' : ''
+                }`}
+              />
+
+              {/* Shutter flash animation */}
+              {isShutterFlashing && (
+                <div className="absolute inset-0 bg-white z-20 animate-out fade-out duration-200 pointer-events-none" />
+              )}
+
+              {/* Camera loading indicator */}
+              {isCameraLoading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 z-10 text-white space-y-3">
+                  <div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                  <p className="text-xs font-medium font-mono text-white/80">Connecting camera sensor...</p>
+                </div>
+              )}
+
+              {/* Camera error message */}
+              {cameraError && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-10 text-white p-6 text-center space-y-4">
+                  <AlertCircle className="w-8 h-8 text-rose-400" />
+                  <p className="text-sm font-medium text-white max-w-md">{cameraError}</p>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopCamera();
+                        mobileCameraInputRef.current?.click();
+                      }}
+                      className="btn-pill-primary text-xs"
+                    >
+                      Use Phone Camera App
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="btn-pill-secondary text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Header toolbar */}
+              <div className="absolute top-3 inset-x-3 flex items-center justify-between z-10 pointer-events-auto">
+                <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-white text-xs">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                  <span className="font-medium">Live {isBed ? 'Bed' : 'Sofa'} Camera</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {hasMultipleCameras && (
+                    <button
+                      onClick={toggleCameraFacing}
+                      type="button"
+                      title="Switch Camera (Front/Rear)"
+                      className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  )}
+                  <button
+                    onClick={stopCamera}
+                    type="button"
+                    title="Close Camera"
+                    className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Framing Guides Overlay */}
+              <div className="absolute inset-8 border border-white/20 rounded-xl pointer-events-none flex flex-col justify-between p-3 z-10">
+                <div className="flex justify-between text-[10px] text-white/60 font-mono">
+                  <span>[ {isBed ? 'BED' : 'SOFA'} LEVEL GUIDE ]</span>
+                  <span>{facingMode === 'environment' ? 'REAR SENSOR' : 'FRONT SENSOR'}</span>
+                </div>
+                <div className="text-center text-[11px] text-white/80 font-medium bg-black/50 backdrop-blur-xs py-1 px-3.5 rounded-full mx-auto">
+                  Position {isBed ? 'bed' : 'sofa'} horizontally in frame
+                </div>
+              </div>
+
+              {/* Bottom Shutter Controls */}
+              <div className="absolute bottom-4 inset-x-0 flex items-center justify-center gap-6 z-10 pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  className="text-white/80 hover:text-white text-xs font-medium px-4 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 cursor-pointer"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={capturePhoto}
+                  disabled={isCameraLoading}
+                  aria-label="Capture Photo"
+                  className="w-16 h-16 rounded-full bg-white border-4 border-neutral-300 shadow-xl flex items-center justify-center group hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer"
+                >
+                  <div className="w-12 h-12 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
+                    <Camera className="w-6 h-6 text-white" />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopCamera();
+                    mobileCameraInputRef.current?.click();
+                  }}
+                  title="Use phone native camera app"
+                  className="text-white/80 hover:text-white text-xs font-medium px-3.5 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 cursor-pointer"
+                >
+                  Native App
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
