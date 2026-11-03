@@ -22,20 +22,24 @@ export class OpenAIVisualizerService implements IVisualizerService {
 
     const openai = new OpenAI({ apiKey: effectiveKey });
 
-    const placementDescriptions: Record<string, string> = {
-      center: 'positioned as the central anchor of the room facing the primary focal plane',
-      left_wall: 'aligned neatly along the left wall with proportionate floor spacing',
-      right_wall: 'anchored against the right wall, keeping walkways clear',
-      near_window: 'positioned next to the natural daylight window with realistic morning sunlight illumination',
-      under_light: 'aligned underneath the ceiling lighting with warm illumination'
-    };
+    const alignment = (request.alignment || request.placementHint || 'center').toLowerCase();
+    let alignmentPrompt = 'align the sofa or bed with respect to center position';
+    let alignmentClause = 'positioned in the center area of the room as the primary focal point';
 
-    const placement = placementDescriptions[request.placementHint] || placementDescriptions.center;
+    if (alignment.includes('left')) {
+      alignmentPrompt = 'align the sofa or bed  with respect to the left side';
+      alignmentClause = 'aligned along or against the left side / left wall of the room';
+    } else if (alignment.includes('right')) {
+      alignmentPrompt = 'align the sofa or bed with respect to right wall';
+      alignmentClause = 'aligned along or against the right side / right wall of the room';
+    }
 
     const isBed = request.mode === 'bed';
-    const enhancedPrompt = isBed
-      ? `Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placement}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.${request.customPrompt ? ` ${request.customPrompt}` : ''}`
-      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placement}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
+    let enhancedPrompt = isBed
+      ? `Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${alignmentClause}. Remove any previous bed, seamlessly restoring the area behind it. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.${request.customPrompt ? ` ${request.customPrompt}` : ''}`
+      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${alignmentClause}. Remove any previous sofa, seamlessly restoring the area behind it. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${request.customPrompt ? ` ${request.customPrompt}` : ''}`;
+
+    enhancedPrompt += `\n\n${alignmentPrompt}`;
 
     try {
       const response = await openai.images.generate({

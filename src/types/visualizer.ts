@@ -66,6 +66,7 @@ export interface RoomImage {
 }
 
 export type PlacementOption = 'center' | 'left_wall' | 'right_wall' | 'near_window' | 'under_light';
+export type AlignmentOption = 'left' | 'center' | 'right';
 
 export interface VisualizerRequest {
   roomImage: string; // Base64 or URL
@@ -74,6 +75,7 @@ export interface VisualizerRequest {
   sofaItem: SofaItem;
   customSofaImage?: string; // Optional custom reference image
   placementHint: PlacementOption;
+  alignment?: AlignmentOption;
   customPrompt?: string;
   userApiKey?: string;
   forceMock?: boolean;

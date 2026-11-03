@@ -3,6 +3,7 @@ import {
   SofaItem, 
   RoomImage, 
   PlacementOption, 
+  AlignmentOption,
   VisualizerStage, 
   VisualizerResponse,
   VisualizerRequest,
@@ -21,6 +22,7 @@ interface VisualizerState {
   selectedSofa: SofaItem | null;
   customSofaImage: string | null;
   placementHint: PlacementOption;
+  alignment: AlignmentOption;
   customPrompt: string;
 
   // Processing state
@@ -42,6 +44,7 @@ interface VisualizerState {
   setSelectedSofa: (sofa: SofaItem | null) => void;
   setCustomSofaImage: (dataUrl: string | null) => void;
   setPlacementHint: (hint: PlacementOption) => void;
+  setAlignment: (alignment: AlignmentOption) => void;
   setCustomPrompt: (prompt: string) => void;
   setUserApiKey: (key: string) => void;
   setMockMode: (mock: boolean) => void;
@@ -76,6 +79,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   selectedSofa: null,
   customSofaImage: null,
   placementHint: 'center',
+  alignment: 'center',
   customPrompt: '',
 
   stage: 'idle',
@@ -113,7 +117,22 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     };
     set({ customSofaImage: dataUrl, selectedSofa: customItem, result: null });
   },
-  setPlacementHint: (hint) => set({ placementHint: hint }),
+  setPlacementHint: (hint) => {
+    const alignmentMap: Record<string, AlignmentOption> = {
+      left_wall: 'left',
+      center: 'center',
+      right_wall: 'right'
+    };
+    set({ placementHint: hint, alignment: alignmentMap[hint] || get().alignment });
+  },
+  setAlignment: (alignment) => {
+    const hintMap: Record<AlignmentOption, PlacementOption> = {
+      left: 'left_wall',
+      center: 'center',
+      right: 'right_wall'
+    };
+    set({ alignment, placementHint: hintMap[alignment] || 'center' });
+  },
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
   setUserApiKey: (key) => set({ userApiKey: key }),
   setMockMode: (mock) => set({ isMockMode: mock }),
@@ -122,7 +141,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
 
   runVisualizer: async () => {
-    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, customPrompt, userApiKey } = get();
+    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, alignment, customPrompt, userApiKey } = get();
     const itemLabel = mode === 'bed' ? 'bed' : 'sofa';
 
     if (!roomImage) {
@@ -145,7 +164,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     const timer2 = setTimeout(() => {
       const current = get().stage;
       if (current === 'uploading' || current === 'analyzing_room') {
-        set({ stage: 'positioning_sofa', statusMessage: `Aligning ${selectedSofa.name} to room perspective (${placementHint})...` });
+        set({ stage: 'positioning_sofa', statusMessage: `Aligning ${selectedSofa.name} to room perspective (${alignment})...` });
       }
     }, 6000);
 
@@ -180,6 +199,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         sofaItem: selectedSofa,
         customSofaImage: customSofaImage || undefined,
         placementHint: placementHint || 'center',
+        alignment: alignment || 'center',
         customPrompt: customPrompt ? customPrompt.trim() : undefined,
         userApiKey: userApiKey ? userApiKey.trim() : undefined,
         forceMock: get().isMockMode,

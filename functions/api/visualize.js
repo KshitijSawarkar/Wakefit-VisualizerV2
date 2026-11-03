@@ -25,23 +25,60 @@ export async function onRequestPost(context) {
       return json({ success: false, error: isBed ? 'A bed selection is required.' : 'A sofa selection is required.' }, 400);
     }
 
+    // Alignment prompt and position variables:
+    // when center: "align the sofa or bed with respect to center position"
+    // when left: "align the sofa or bed  with respect to the left side"
+    // when right: "align the sofa or bed with respect to right wall"
+    const alignment = (body.alignment || body.placementHint || 'center').toLowerCase();
+    let alignmentPrompt = 'align the sofa or bed with respect to center position';
+    let alignmentPlacementClause = 'positioned in the central area of the room floor as the primary focal point';
+    let alignmentRule3 = `Place and anchor the ${isBed ? 'Bed' : 'sofa'} in the CENTER of the room, facing forward into the room space. If the room previously had furniture elsewhere, remove it and repaint the background floor/wall behind it, then position the new ${isBed ? 'Bed' : 'sofa'} centered with realistic floor contact and perspective.`;
+    let alignmentSummary = 'centered in the room';
+
+    if (alignment.includes('left')) {
+      alignmentPrompt = 'align the sofa or bed  with respect to the left side';
+      alignmentPlacementClause = 'positioned along the left side / left wall of the room';
+      alignmentRule3 = `Place and anchor the ${isBed ? 'Bed' : 'sofa'} on the LEFT side of the room along or near the left wall. Do NOT place it in the center or right. If the room previously had furniture in the center or right, completely remove it and repaint the background floor/wall behind it, then position the new ${isBed ? 'Bed' : 'sofa'} on the left side with realistic floor contact and perspective.`;
+      alignmentSummary = 'on the left side of the room / left wall';
+    } else if (alignment.includes('right')) {
+      alignmentPrompt = 'align the sofa or bed with respect to right wall';
+      alignmentPlacementClause = 'positioned along the right side / right wall of the room';
+      alignmentRule3 = `Place and anchor the ${isBed ? 'Bed' : 'sofa'} on the RIGHT side of the room along or near the right wall. Do NOT place it in the center or left. If the room previously had furniture in the center or left, completely remove it and repaint the background floor/wall behind it, then position the new ${isBed ? 'Bed' : 'sofa'} on the right side with realistic floor contact and perspective.`;
+      alignmentSummary = 'on the right side of the room / right wall';
+    }
+
     // Simulation / Mock Mode
     if (body.forceMock) {
-      const mockBedImages = [
-        'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85',
-        'https://images.unsplash.com/photo-1540518614846-7ede433c4ef4?auto=format&fit=crop&w=1200&q=85',
-        'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85'
-      ];
-      const mockSofaImages = [
-        'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1200&q=85',
-        'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85',
-        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85'
-      ];
-      const imgList = isBed ? mockBedImages : mockSofaImages;
+      const mockBedImages = {
+        left: [
+          'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85'
+        ],
+        center: [
+          'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85'
+        ],
+        right: [
+          'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=1200&q=85'
+        ]
+      };
+      const mockSofaImages = {
+        left: [
+          'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85'
+        ],
+        center: [
+          'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=85'
+        ],
+        right: [
+          'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85'
+        ]
+      };
+      const alignKey = alignment.includes('left') ? 'left' : (alignment.includes('right') ? 'right' : 'center');
+      const imgMap = isBed ? mockBedImages : mockSofaImages;
+      const candidates = imgMap[alignKey] || imgMap.center;
+
       return json({
         success: true,
-        resultImageUrl: imgList[Math.floor(Math.random() * imgList.length)],
-        promptUsed: isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization',
+        resultImageUrl: candidates[Math.floor(Math.random() * candidates.length)],
+        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}\n\n${alignmentPrompt}`,
         executionTimeMs: 1500,
         isMock: true
       });
@@ -60,21 +97,21 @@ export async function onRequestPost(context) {
     // Exact Master Prompt for Sofa Visualizer
     const sofaPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 
-Your task is to replace the existing sofa in the room shown in Image 1 with the exact sofa from Image 2. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.
+Your task is to place the exact sofa from Image 2 into the room shown in Image 1, specifically ${alignmentPlacementClause}. Remove any existing sofa in Image 1 and seamlessly restore the wall and floor where it was. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.
 
 ### INPUT IMAGES
-- Image 1: The original room photograph. This is the base image and must remain unchanged except for the sofa and tasteful aesthetic decor additions.
-- Image 2: The reference photograph of the new sofa. It replaces the existing sofa in Image 1.
+- Image 1: The original room photograph. This is the base image and must remain unchanged except for removing any old sofa, placing the new sofa, and tasteful aesthetic decor additions.
+- Image 2: The reference photograph of the new sofa. It must be placed in Image 1.
 
 ### PRIMARY OBJECTIVE
-Remove the existing sofa from Image 1 (including its cushions and throws) and put the sofa from Image 2 in the same spot, facing the same way. If Image 1 has no sofa, place the new sofa on the floor in the most natural spot. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa. The result must look like the actual sofa has been physically placed inside the original room and photographed there.
+Remove any existing sofa from Image 1 (including its cushions and throws, seamlessly repainting the uncovered floor and wall). Place the sofa from Image 2 in the room, ${alignmentPlacementClause}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa. The result must look like the actual sofa has been physically placed inside the original room and photographed there.
 
 ### RULE 1: PRESERVE THE ORIGINAL ROOM
 Image 1 is the authoritative source for the entire room.
 Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, reinterpret, or radically restyle the room.
 Do not change:
 - Wall colors, wall textures, wallpaper, or paint.
-- Flooring, carpets, tiles, or wooden floors.
+- Flooring, carpets, tiles, or wooden floors (except repainting where the old sofa was removed and under the new sofa).
 - Windows, doors, curtains, or blinds.
 - Ceiling, lighting fixtures, or architectural details.
 - Existing furniture other than the old sofa: tables, chairs, shelves, or cabinets.
@@ -83,8 +120,7 @@ Do not change:
 - Room layout, proportions, perspective, or camera angle.
 - Brightness, exposure, white balance, saturation, or overall color grading of the original room.
 - Any other existing element in the room.
-Do not remove, move, replace, add, or modify any existing room element, except for removing the old sofa and the minimum necessary overlap where the inserted sofa naturally appears in front of an existing object. Where the old sofa was larger than the new one, fill the uncovered area with the wall and floor that continue around it.
-Everything outside the area required to replace the sofa must remain visually identical to Image 1.
+Where the old sofa was removed, cleanly reconstruct and blend the wall and floor texture that continues around it. Integrate the new sofa seamlessly onto the floor at its assigned alignment position.
 
 ### RULE 2: PRESERVE THE EXACT SOFA
 Image 2 is the authoritative reference for the sofa's identity and appearance.
@@ -103,71 +139,67 @@ Do not recolor, beautify, stylize, smooth, redesign, or replace any part of the 
 Do not add or remove cushions, pillows, buttons, seams, or other sofa components.
 The sofa must remain faithful to Image 2, even if its original color or texture differs from the room's existing color scheme.
 
-### RULE 3: POSITION THE SOFA NATURALLY
-Place the sofa where the old sofa stood, in the same orientation.
-- Position it on the existing floor.
-- Match the room's camera perspective and apparent scale.
-- Ensure the sofa's feet or base make realistic contact with the floor.
+### RULE 3: POSITION AND ALIGN THE SOFA (CRITICAL)
+${alignmentRule3}
+- Position it realistically on the existing floor plane matching the room perspective.
+- Match the room's camera perspective, depth, and apparent scale.
+- Ensure the sofa's feet or base make realistic contact with the floor with appropriate contact shadows.
 - Preserve the sofa's original geometry and proportions.
 - Do not stretch, squash, warp, or distort the sofa.
-- Respect natural foreground-background relationships when the sofa overlaps existing furniture or objects.
+- Respect natural foreground-background relationships and spatial occlusion.
 
 ### RULE 4: REALISTIC INTEGRATION
 Adjust only the visual integration necessary to make the sofa appear physically present in the room.
 Permitted adjustments are limited to:
-- Resizing the sofa proportionally.
-- Positioning and translating the sofa.
+- Resizing the sofa proportionally to match room scale.
+- Positioning and translating the sofa to the required alignment position (${alignmentSummary}).
 - Applying the perspective transformation necessary to align it with the room's viewpoint, provided its geometry and design are preserved.
 - Creating realistic contact shadows beneath the sofa.
-- Adding subtle, physically plausible shadows immediately around the sofa.
+- Adding subtle, physically plausible shadows immediately around the sofa matching room light sources.
 - Accounting for occlusion where the sofa naturally passes behind or in front of existing objects.
 - Matching the room's light direction, color temperature, and shading on the sofa so it does not look pasted in, without changing its actual color or material.
 Do not apply filters that change its original appearance.
 
-### RULE 5: STRICT EDITING BOUNDARIES
+### RULE 5: EDITING BOUNDARIES
 The room image is the base layer. The sofa image is the source object.
-Modify only the pixels necessary to remove the old sofa, place and integrate the new one, and enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa. Preserve all other original pixels wherever technically possible.
-Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with a visually similar background.
-If a realistic result requires compromising between perfect integration and preserving the original sofa or room, prioritize preserving the original room and the sofa's defining visual characteristics.
+Remove any previous sofa and fill the cleared area with matching floor and wall. Place the new sofa at the specified alignment position (${alignmentSummary}). Enhance the aesthetics by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.
+Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with an unrelated room.
 
 ### FINAL OUTPUT
-Return one high-quality, photorealistic image showing the exact sofa from Image 2 in place of the old sofa in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.
+Return one high-quality, photorealistic image showing the exact sofa from Image 2 placed ${alignmentPlacementClause} in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change. Cleanly remove any old sofa.
 The final image must satisfy these conditions:
-1. The room remains faithful to Image 1.
+1. The room remains faithful to Image 1 with the old sofa removed and wall/floor cleanly restored.
 2. The sofa remains faithful to Image 2.
-3. The sofa's original color, upholstery, texture, design, and distinctive features are preserved.
-4. Only the sofa replacement, tasteful aesthetic styling elements, and the minimum necessary integration effects are introduced.
+3. The sofa is clearly aligned ${alignmentSummary}.
+4. The sofa's original color, upholstery, texture, design, and distinctive features are preserved.
 5. The image looks realistic rather than like an obvious cut-and-paste collage.
 Return only the final edited image.`;
 
-    // Master Prompt for Bed Visualizer (Copied from sofaPrompt with "sofa"/"Sofa" replaced with "Bed")
+    // Master Prompt for Bed Visualizer
     const bedPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 
-Your task is to replace the existing Bed in the room shown in Image 1 with the exact Bed from Image 2. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
+Your task is to place the exact Bed from Image 2 into the room shown in Image 1, specifically ${alignmentPlacementClause}. Remove any existing Bed in Image 1 and seamlessly restore the wall and floor where it was. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
 
 ### INPUT IMAGES
-- Image 1: The original room photograph. This is the base image and must remain unchanged except for the Bed and tasteful aesthetic decor additions.
-- Image 2: The reference photograph of the new Bed. It replaces the existing Bed in Image 1.
+- Image 1: The original room photograph. This is the base image and must remain unchanged except for removing any old Bed, placing the new Bed, and tasteful aesthetic decor additions.
+- Image 2: The reference photograph of the new Bed. It must be placed in Image 1.
 
 ### PRIMARY OBJECTIVE
-Remove the existing Bed from Image 1 (including its cushions and throws) and put the Bed from Image 2 in the same spot, facing the same way. If Image 1 has no Bed, place the new Bed on the floor in the most natural spot. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
+Remove any existing Bed from Image 1 (including cushions, pillows, and throws, seamlessly repainting the uncovered floor and wall). Place the Bed from Image 2 in the room, ${alignmentPlacementClause}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
 
 ### RULE 1: PRESERVE THE ORIGINAL ROOM
 Image 1 is the authoritative source for the entire room.
 Preserve the original room photograph as faithfully as possible. Do not redesign, regenerate, reinterpret, or radically restyle the room.
 Do not change:
 - Wall colors, wall textures, wallpaper, or paint.
-- Flooring, carpets, tiles, or wooden floors.
+- Flooring, carpets, tiles, or wooden floors (except repainting where the old Bed was removed and under the new Bed).
 - Windows, doors, curtains, or blinds.
 - Ceiling, lighting fixtures, or architectural details.
 - Existing furniture other than the old Bed: tables, chairs, shelves, or cabinets.
 - Paintings, wall art, photographs, mirrors, or decorative objects.
-- Plants, lamps, rugs, or other accessories.
 - Room layout, proportions, perspective, or camera angle.
 - Brightness, exposure, white balance, saturation, or overall color grading of the original room.
-- Any other existing element in the room.
-Do not remove, move, replace, add, or modify any existing room element, except for removing the old Bed and the minimum necessary overlap where the inserted Bed naturally appears in front of an existing object. Where the old Bed was larger than the new one, fill the uncovered area with the wall and floor that continue around it.
-Everything outside the area required to replace the Bed must remain visually identical to Image 1.
+Where the old Bed was removed, cleanly reconstruct and blend the wall and floor texture that continues around it. Integrate the new Bed seamlessly onto the floor at its assigned alignment position.
 
 ### RULE 2: PRESERVE THE EXACT BED
 Image 2 is the authoritative reference for the Bed's identity and appearance.
@@ -177,53 +209,53 @@ Preserve the Bed's:
 - Upholstery material and fabric texture.
 - Leather grain, fabric weave, or other surface characteristics.
 - Shape, silhouette, dimensions, and proportions.
-- Armrests, backrests, seat cushions, and individual cushion shapes.
-- Stitching, seams, piping, buttons, tufting, and decorative details.
-- Legs, feet, base, frame, and visible structural components.
-- Patterns, prints, and material finishes.
-- Number of seats and all distinctive design features.
+- Headboard, frame, mattress base, and structural components.
+- Stitching, seams, piping, tufting, and decorative details.
+- Legs, feet, and visible hardware.
 Do not recolor, beautify, stylize, smooth, redesign, or replace any part of the Bed.
-Do not add or remove cushions, pillows, buttons, seams, or other Bed components.
 The Bed must remain faithful to Image 2, even if its original color or texture differs from the room's existing color scheme.
 
-### RULE 3: POSITION THE BED NATURALLY
-Place the Bed where the old Bed stood, in the same orientation.
-- Position it on the existing floor.
-- Match the room's camera perspective and apparent scale.
-- Ensure the Bed's feet or base make realistic contact with the floor.
+### RULE 3: POSITION AND ALIGN THE BED (CRITICAL)
+${alignmentRule3}
+- Position it realistically on the existing floor plane matching the room perspective.
+- Match the room's camera perspective, depth, and apparent scale.
+- Ensure the Bed's base and feet make realistic contact with the floor with appropriate contact shadows.
 - Preserve the Bed's original geometry and proportions.
 - Do not stretch, squash, warp, or distort the Bed.
-- Respect natural foreground-background relationships when the Bed overlaps existing furniture or objects.
+- Respect natural foreground-background relationships and spatial occlusion.
 
 ### RULE 4: REALISTIC INTEGRATION
 Adjust only the visual integration necessary to make the Bed appear physically present in the room.
 Permitted adjustments are limited to:
-- Resizing the Bed proportionally.
-- Positioning and translating the Bed.
+- Resizing the Bed proportionally to match room scale.
+- Positioning and translating the Bed to the required alignment position (${alignmentSummary}).
 - Applying the perspective transformation necessary to align it with the room's viewpoint, provided its geometry and design are preserved.
 - Creating realistic contact shadows beneath the Bed.
-- Adding subtle, physically plausible shadows immediately around the Bed.
+- Adding subtle, physically plausible shadows immediately around the Bed matching room light sources.
 - Accounting for occlusion where the Bed naturally passes behind or in front of existing objects.
 - Matching the room's light direction, color temperature, and shading on the Bed so it does not look pasted in, without changing its actual color or material.
 Do not apply filters that change its original appearance.
 
-### RULE 5: STRICT EDITING BOUNDARIES
+### RULE 5: EDITING BOUNDARIES
 The room image is the base layer. The Bed image is the source object.
-Modify only the pixels necessary to remove the old Bed, place and integrate the new one, and enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. Preserve all other original pixels wherever technically possible.
-Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with a visually similar background.
-If a realistic result requires compromising between perfect integration and preserving the original Bed or room, prioritize preserving the original room and the Bed's defining visual characteristics.
+Remove any previous Bed and fill the cleared area with matching floor and wall. Place the new Bed at the specified alignment position (${alignmentSummary}). Enhance the aesthetics by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
+Do not generate a new room from scratch. Do not recreate the room using AI. Do not replace the original background with an unrelated room.
 
 ### FINAL OUTPUT
-Return one high-quality, photorealistic image showing the exact Bed from Image 2 in place of the old Bed in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
+Return one high-quality, photorealistic image showing the exact Bed from Image 2 placed ${alignmentPlacementClause} in the original room from Image 1. Keep the exact framing of Image 1: no zoom, crop, or camera change. Cleanly remove any old Bed.
 The final image must satisfy these conditions:
-1. The room remains faithful to Image 1.
+1. The room remains faithful to Image 1 with the old Bed removed and wall/floor cleanly restored.
 2. The Bed remains faithful to Image 2.
-3. The Bed's original color, upholstery, texture, design, and distinctive features are preserved.
-4. Only the Bed replacement, tasteful aesthetic styling elements, and the minimum necessary integration effects are introduced.
+3. The Bed is clearly aligned ${alignmentSummary}.
+4. The Bed's original color, upholstery, texture, design, and distinctive features are preserved.
 5. The image looks realistic rather than like an obvious cut-and-paste collage.
 Return only the final edited image.`;
 
-    const promptUsed = isBed ? bedPrompt : sofaPrompt;
+    let promptUsed = isBed ? bedPrompt : sofaPrompt;
+    if (body.customPrompt && body.customPrompt.trim()) {
+      promptUsed += `\n\n${body.customPrompt.trim()}`;
+    }
+    promptUsed += `\n\n${alignmentPrompt}`;
 
     const [roomBlob, sofaBlob] = await Promise.all([
       toBlob(body.roomImage, 'room'),

@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { CatalogService, SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
-import { Check, Plus, Upload, Sparkles, X, Layers, Tag, Camera, RotateCcw, AlertCircle } from 'lucide-react';
+import { Check, Plus, Upload, Sparkles, X, Layers, Tag, Camera, RotateCcw, AlertCircle, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
@@ -25,7 +25,7 @@ const BED_CATEGORIES: { label: string; value: SofaCategory }[] = [
 ];
 
 export const SofaSelector: React.FC = () => {
-  const { mode, selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage } = useVisualizerStore();
+  const { mode, selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage, alignment, setAlignment } = useVisualizerStore();
   const [activeCategory, setActiveCategory] = useState<SofaCategory>('all');
   const [catalogItems, setCatalogItems] = useState<SofaItem[]>(mode === 'bed' ? BED_CATALOG : SOFA_CATALOG);
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
@@ -465,8 +465,8 @@ export const SofaSelector: React.FC = () => {
             </div>
           </div>
 
-          {/* Render Dynamic Options (Seating, Fabric, Colors) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          {/* Render Dynamic Options (Seating, Fabric, Colors) + Room Alignment */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {selectedSofa.options.map((option) => {
               const isSeatingOrSize = option.name === 'Variant' || option.name === 'Size';
 
@@ -544,6 +544,222 @@ export const SofaSelector: React.FC = () => {
                 </div>
               );
             })}
+
+            {/* Room Alignment Option */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
+                  Alignment
+                </span>
+                <span className="text-[11px] text-[#171717] font-medium font-mono capitalize">
+                  {alignment}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setAlignment('left')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                    alignment === 'left'
+                      ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                  }`}
+                  title="Align the sofa or bed with respect to the left side"
+                >
+                  <AlignLeft className="w-3.5 h-3.5" />
+                  <span>Left</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAlignment('center')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                    alignment === 'center'
+                      ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                  }`}
+                  title="Align the sofa or bed with respect to center position"
+                >
+                  <AlignCenter className="w-3.5 h-3.5" />
+                  <span>Center</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAlignment('right')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                    alignment === 'right'
+                      ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                  }`}
+                  title="Align the sofa or bed with respect to right wall"
+                >
+                  <AlignRight className="w-3.5 h-3.5" />
+                  <span>Right</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* If selected sofa has no complex variants, still render header & alignment option */}
+      {selectedSofa && !customSofaImage && (!selectedSofa.options || selectedSofa.options.length === 0) && (
+        <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-white shadow-sm space-y-4 animate-in fade-in duration-300">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
+            <div>
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#171717]" />
+                <span className="text-sm font-semibold text-[#171717]">
+                  Selected: {selectedSofa.name}
+                </span>
+                {selectedSofa.sku && (
+                  <span className="font-mono text-[10px] bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                    SKU: <strong>{selectedSofa.sku}</strong>
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[#8f8f8f] mt-0.5">
+                {selectedSofa.fabric || selectedSofa.style} • {selectedSofa.dimensions}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 bg-[#fafafa] border border-[#ebebeb] px-3.5 py-1.5 rounded-xl">
+              <div className="flex flex-col items-end">
+                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
+                  Price
+                </span>
+                <span className="text-lg sm:text-xl font-bold text-[#171717] font-mono">
+                  {selectedSofa.price}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
+                Room Alignment
+              </span>
+              <p className="text-[11px] text-[#8f8f8f]">
+                Position the {isBed ? 'bed' : 'sofa'} relative to room walls
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setAlignment('left')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  alignment === 'left'
+                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                }`}
+                title="Align the sofa or bed with respect to the left side"
+              >
+                <AlignLeft className="w-3.5 h-3.5" />
+                <span>Left</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAlignment('center')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  alignment === 'center'
+                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                }`}
+                title="Align the sofa or bed with respect to center position"
+              >
+                <AlignCenter className="w-3.5 h-3.5" />
+                <span>Center</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAlignment('right')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  alignment === 'right'
+                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                }`}
+                title="Align the sofa or bed with respect to right wall"
+              >
+                <AlignRight className="w-3.5 h-3.5" />
+                <span>Right</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* If custom photo is active, show custom status bar with Alignment */}
+      {customSofaImage && (
+        <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-[#fcfcfc] shadow-sm flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-200 border border-[#ebebeb] shrink-0">
+              <img src={customSofaImage} alt="Custom reference" className="w-full h-full object-cover" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#171717]" />
+                <span className="text-sm font-semibold text-[#171717]">
+                  Custom {isBed ? 'Bed' : 'Sofa'} Reference Active
+                </span>
+              </div>
+              <p className="text-[11px] text-[#8f8f8f]">
+                Using your uploaded/snapped photo as reference for AI generation
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider">
+              Alignment:
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAlignment('left')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  alignment === 'left'
+                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                }`}
+                title="Align the sofa or bed with respect to the left side"
+              >
+                <AlignLeft className="w-3.5 h-3.5" />
+                <span>Left</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAlignment('center')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  alignment === 'center'
+                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                }`}
+                title="Align the sofa or bed with respect to center position"
+              >
+                <AlignCenter className="w-3.5 h-3.5" />
+                <span>Center</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAlignment('right')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  alignment === 'right'
+                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                }`}
+                title="Align the sofa or bed with respect to right wall"
+              >
+                <AlignRight className="w-3.5 h-3.5" />
+                <span>Right</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
