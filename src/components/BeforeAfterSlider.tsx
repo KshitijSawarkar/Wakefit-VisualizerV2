@@ -18,7 +18,35 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
 }) => {
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Tablet & responsive resize observer for flawless image alignment across orientations
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    const updateDimensions = () => {
+      if (containerRef.current) {
+        setContainerWidth(containerRef.current.offsetWidth);
+      }
+    };
+
+    updateDimensions();
+
+    const resizeObserver = new ResizeObserver(() => {
+      updateDimensions();
+    });
+    resizeObserver.observe(containerRef.current);
+
+    window.addEventListener('resize', updateDimensions);
+    window.addEventListener('orientationchange', updateDimensions);
+
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', updateDimensions);
+      window.removeEventListener('orientationchange', updateDimensions);
+    };
+  }, []);
 
   const handleMove = useCallback((clientX: number) => {
     if (!containerRef.current) return;
@@ -30,7 +58,9 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
 
   const handleTouchMove = useCallback((e: TouchEvent) => {
     if (!isDragging) return;
-    handleMove(e.touches[0].clientX);
+    if (e.touches.length > 0) {
+      handleMove(e.touches[0].clientX);
+    }
   }, [isDragging, handleMove]);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
@@ -46,14 +76,16 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
     if (isDragging) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
-      window.addEventListener('touchmove', handleTouchMove);
+      window.addEventListener('touchmove', handleTouchMove, { passive: false });
       window.addEventListener('touchend', handleMouseUp);
+      window.addEventListener('touchcancel', handleMouseUp);
     }
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchend', handleMouseUp);
+      window.removeEventListener('touchcancel', handleMouseUp);
     };
   }, [isDragging, handleMouseMove, handleMouseUp, handleTouchMove]);
 
@@ -72,29 +104,37 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
         ref={containerRef}
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        onMouseDown={() => setIsDragging(true)}
-        onTouchStart={() => setIsDragging(true)}
-        className="relative w-full aspect-16/10 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#ebebeb] shadow-md bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#171717]"
+        onMouseDown={(e) => {
+          setIsDragging(true);
+          handleMove(e.clientX);
+        }}
+        onTouchStart={(e) => {
+          setIsDragging(true);
+          if (e.touches.length > 0) {
+            handleMove(e.touches[0].clientX);
+          }
+        }}
+        className="relative w-full aspect-16/10 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#ebebeb] shadow-md bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#171717] touch-none"
       >
         {/* After Image (Background layer - 100% width) */}
         <img
           src={afterImage}
           alt={afterLabel}
-          className="absolute inset-0 w-full h-full object-cover"
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
           draggable={false}
         />
 
         {/* Before Image (Foreground layer clipped by slider position) */}
         <div
-          className="absolute inset-0 overflow-hidden"
+          className="absolute inset-0 overflow-hidden pointer-events-none"
           style={{ width: `${sliderPosition}%` }}
         >
           <img
             src={beforeImage}
             alt={beforeLabel}
-            className="absolute inset-0 w-full h-full object-cover max-w-none"
+            className="absolute inset-0 w-full h-full object-cover max-w-none pointer-events-none"
             style={{
-              width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%',
+              width: containerWidth ? `${containerWidth}px` : (containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%'),
               height: '100%'
             }}
             draggable={false}
@@ -102,14 +142,14 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
         </div>
 
         {/* Floating Labels */}
-        <div className="absolute top-4 left-4 z-20 pointer-events-none">
-          <span className="bg-black/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-[6px] border border-white/10 font-medium shadow-sm">
+        <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-20 pointer-events-none">
+          <span className="bg-black/80 backdrop-blur-md text-white text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[6px] border border-white/10 font-medium shadow-sm">
             {beforeLabel}
           </span>
         </div>
 
-        <div className="absolute top-4 right-4 z-20 pointer-events-none">
-          <span className="bg-[#171717]/90 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-[6px] border border-white/10 font-medium flex items-center gap-1.5 shadow-sm">
+        <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 pointer-events-none">
+          <span className="bg-[#171717]/90 backdrop-blur-md text-white text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[6px] border border-white/10 font-medium flex items-center gap-1.5 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             {afterLabel}
           </span>
@@ -123,36 +163,39 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
           {/* Vertical line */}
           <div className="w-[2px] h-full bg-white shadow-[0_0_12px_rgba(0,0,0,0.6)]" />
 
-          {/* Center Circular Grab Knob */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white text-[#171717] shadow-2xl flex items-center justify-center border border-neutral-300">
+          {/* Center Circular Grab Knob with enhanced touch target */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white text-[#171717] shadow-2xl flex items-center justify-center border-2 border-white ring-2 ring-black/10 transition-transform active:scale-110">
             <ChevronsLeftRight className="w-4 h-4 text-[#171717]" />
           </div>
         </div>
       </div>
 
       {/* Snap quick-controls & indicator bar */}
-      <div className="flex items-center justify-between px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-1.5 text-xs text-[#8f8f8f]">
           <Split className="w-3.5 h-3.5" />
           <span>Divider: {Math.round(sliderPosition)}%</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
+            type="button"
             onClick={() => setSliderPosition(0)}
-            className="btn-square-sm text-[11px] py-1 px-2 text-[#4d4d4d]"
+            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#4d4d4d] touch-manipulation"
           >
             Show After
           </button>
           <button
+            type="button"
             onClick={() => setSliderPosition(50)}
-            className="btn-square-sm text-[11px] py-1 px-2 text-[#171717] font-semibold"
+            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#171717] font-semibold bg-white border-[#171717]/30 touch-manipulation"
           >
             50/50 Split
           </button>
           <button
+            type="button"
             onClick={() => setSliderPosition(100)}
-            className="btn-square-sm text-[11px] py-1 px-2 text-[#4d4d4d]"
+            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#4d4d4d] touch-manipulation"
           >
             Show Before
           </button>
@@ -161,4 +204,3 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
     </div>
   );
 };
-

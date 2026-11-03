@@ -343,7 +343,7 @@ export const RoomUploader: React.FC = () => {
       {/* MODE 1: LIVE CAMERA VIEWFINDER */}
       {isCameraActive ? (
         <div className="relative rounded-xl overflow-hidden border border-[#171717] bg-black shadow-lg">
-          <div className="relative aspect-video sm:aspect-16/10 w-full overflow-hidden flex items-center justify-center bg-black">
+          <div className="relative aspect-4/3 sm:aspect-16/10 md:aspect-16/10 w-full overflow-hidden flex items-center justify-center bg-black">
             <video
               ref={videoRef}
               autoPlay
@@ -545,7 +545,7 @@ export const RoomUploader: React.FC = () => {
           <span className="text-[11px] text-[#8f8f8f]">1-click test</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {relevantSamples.map((sample) => {
             const isSelected = roomImage?.id === sample.id;
             return (

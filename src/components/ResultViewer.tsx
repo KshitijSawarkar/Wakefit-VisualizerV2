@@ -158,7 +158,7 @@ export const ResultViewer: React.FC = () => {
 
       {/* CONFIGURATED FURNITURE & LIVE PRICING CARD */}
       <div className="w-full rounded-2xl border border-[#ebebeb] bg-[#fafafa] p-5 sm:p-6 transition-all shadow-xs">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           {/* Left: Product Thumbnail & Details */}
           <div className="flex items-start sm:items-center gap-4 sm:gap-5 flex-1 min-w-0">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-white border border-[#ebebeb] shrink-0 shadow-xs">
@@ -242,8 +242,8 @@ export const ResultViewer: React.FC = () => {
           </div>
 
           {/* Right: Live Pricing & CTA */}
-          <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between w-full lg:w-auto gap-4 border-t lg:border-t-0 border-[#ebebeb] pt-4 lg:pt-0 shrink-0">
-            <div className="text-left lg:text-right">
+          <div className="flex flex-row md:flex-col items-center md:items-end justify-between w-full md:w-auto gap-4 border-t md:border-t-0 border-[#ebebeb] pt-4 md:pt-0 shrink-0">
+            <div className="text-left md:text-right">
               <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider block">
                 Total Price (Inc. Taxes)
               </span>

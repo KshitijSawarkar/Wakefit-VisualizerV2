@@ -496,7 +496,7 @@ export const SofaSelector: React.FC = () => {
                             onClick={() => handleOptionChange(option.name, val.code)}
                             title={`${val.label} (${hexColor})${colorPrice ? ` • ${colorPrice}` : ''}`}
                             style={{ backgroundColor: hexColor }}
-                            className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs ${isOptionActive
+                            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs touch-manipulation active:scale-95 ${isOptionActive
                                 ? 'border-[#171717] ring-2 ring-black/20 scale-110'
                                 : 'border-white hover:scale-105'
                               }`}
@@ -520,7 +520,7 @@ export const SofaSelector: React.FC = () => {
                             key={val.code}
                             type="button"
                             onClick={() => handleOptionChange(option.name, val.code)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${isOptionActive
+                            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${isOptionActive
                                 ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                                 : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
                               }`}
@@ -560,7 +560,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlignment('left')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'left'
                       ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                       : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -574,7 +574,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlignment('center')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'center'
                       ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                       : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -588,7 +588,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlignment('right')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'right'
                       ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                       : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -650,7 +650,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('left')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'left'
                     ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -664,7 +664,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('center')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'center'
                     ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -678,7 +678,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('right')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'right'
                     ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -721,7 +721,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('left')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'left'
                     ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -735,7 +735,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('center')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'center'
                     ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -749,7 +749,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('right')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'right'
                     ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
@@ -765,7 +765,7 @@ export const SofaSelector: React.FC = () => {
       )}
 
       {/* Furniture Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
         {/* Custom Upload & Camera Tile */}
         <div
           className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-between text-center min-h-[230px] transition-all group ${
