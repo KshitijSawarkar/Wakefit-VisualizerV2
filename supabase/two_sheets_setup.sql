@@ -29,6 +29,11 @@ CREATE TABLE models (
     description TEXT,                                 -- Description of the model
     hero_image TEXT NOT NULL,                         -- Main studio display image
     tag VARCHAR(50) DEFAULT 'Best Seller',            -- 'Best Seller', 'Trend', 'Heritage'
+    product_url TEXT,                                 -- Link to product page on Wakefit.co
+    product_link TEXT,                                -- Link to product page on Wakefit.co
+    length VARCHAR(50),                               -- e.g. '88 in' or '223 cm'
+    width VARCHAR(50),                                -- e.g. '38 in' or '96 cm'
+    height VARCHAR(50),                               -- e.g. '29 in' or '73 cm'
     sort_order INT DEFAULT 0,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -47,6 +52,11 @@ CREATE TABLE variants (
     image_url TEXT NOT NULL,                          -- Main cutout image (used by website & visualizer)
     gallery_images TEXT,                              -- Additional image URLs (comma-separated)
     swatch_image TEXT,                                -- Close-up fabric texture image URL
+    product_url TEXT,                                 -- Link to product page on Wakefit.co
+    product_link TEXT,                                -- Link to product page on Wakefit.co
+    length VARCHAR(50),                               -- e.g. '88 in' or '223 cm'
+    width VARCHAR(50),                                -- e.g. '38 in' or '96 cm'
+    height VARCHAR(50),                               -- e.g. '29 in' or '73 cm'
     is_available BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );

@@ -43,6 +43,11 @@ interface VariantRow {
   swatch_image?: string;
   is_available: boolean;
   created_at?: string;
+  product_url?: string;
+  product_link?: string;
+  length?: string;
+  width?: string;
+  height?: string;
 }
 
 interface ModelRow {
@@ -54,6 +59,12 @@ interface ModelRow {
   tag: string;
   sort_order: number;
   is_active: boolean;
+  created_at?: string;
+  product_url?: string;
+  product_link?: string;
+  length?: string;
+  width?: string;
+  height?: string;
 }
 
 export default function AdminPage() {
@@ -91,7 +102,11 @@ export default function AdminPage() {
     price: 24999,
     mrp: 32999,
     image_url: '',
-    is_available: true
+    is_available: true,
+    product_url: '',
+    length: '',
+    width: '',
+    height: ''
   });
 
   // Modal states for Model Edit/Add
@@ -105,7 +120,11 @@ export default function AdminPage() {
     hero_image: '',
     tag: 'Popular',
     sort_order: 1,
-    is_active: true
+    is_active: true,
+    product_url: '',
+    length: '',
+    width: '',
+    height: ''
   });
 
   // Delete confirmation
@@ -249,7 +268,11 @@ export default function AdminPage() {
       price: 24999,
       mrp: 32999,
       image_url: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
-      is_available: true
+      is_available: true,
+      product_url: '',
+      length: '88"',
+      width: '38"',
+      height: '29"'
     };
     setVariantFormData(initial);
     setIsVariantModalOpen(true);
@@ -322,7 +345,7 @@ export default function AdminPage() {
       alert('No variants to export.');
       return;
     }
-    const headers = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'is_available'];
+    const headers = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'product_url', 'length', 'width', 'height', 'is_available'];
     const rows = variants.map((v) => [
       `"${v.sku}"`,
       `"${v.model_name}"`,
@@ -333,6 +356,10 @@ export default function AdminPage() {
       v.price,
       v.mrp || '',
       `"${v.image_url}"`,
+      `"${v.product_url || v.product_link || ''}"`,
+      `"${v.length || ''}"`,
+      `"${v.width || ''}"`,
+      `"${v.height || ''}"`,
       v.is_available ? 'true' : 'false'
     ]);
 
@@ -650,9 +677,11 @@ export default function AdminPage() {
                       <th className="px-4 py-3">SKU ID</th>
                       <th className="px-4 py-3">Model</th>
                       <th className="px-4 py-3">Seating</th>
+                      <th className="px-4 py-3">Dimensions (L × W × H)</th>
                       <th className="px-4 py-3">Fabric</th>
                       <th className="px-4 py-3">Color</th>
                       <th className="px-4 py-3">Selling Price</th>
+                      <th className="px-4 py-3">Product Link</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
@@ -660,14 +689,14 @@ export default function AdminPage() {
                   <tbody className="divide-y divide-[#ebebeb]">
                     {loading && variants.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="px-4 py-12 text-center text-[#8f8f8f]">
+                        <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#171717]" />
                           Loading variants from Supabase...
                         </td>
                       </tr>
                     ) : filteredVariants.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="px-4 py-12 text-center text-[#8f8f8f]">
+                        <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
                           No variants found matching your filters.
                         </td>
                       </tr>
@@ -720,6 +749,17 @@ export default function AdminPage() {
                             </span>
                           </td>
 
+                          {/* Dimensions */}
+                          <td className="px-4 py-3 text-[#4d4d4d] font-mono text-[11px]">
+                            {[v.length, v.width, v.height].filter(Boolean).length > 0 ? (
+                              <span className="bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb]">
+                                {v.length || '-'} × {v.width || '-'} × {v.height || '-'}
+                              </span>
+                            ) : (
+                              <span className="text-[#a1a1a1] italic text-[10px]">Standard</span>
+                            )}
+                          </td>
+
                           {/* Fabric */}
                           <td className="px-4 py-3 text-[#4d4d4d]">
                             {v.fabric}
@@ -748,6 +788,24 @@ export default function AdminPage() {
                                 </span>
                               )}
                             </div>
+                          </td>
+
+                          {/* Product Link */}
+                          <td className="px-4 py-3">
+                            {(v.product_url || v.product_link) ? (
+                              <a
+                                href={v.product_url || v.product_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                                title={v.product_url || v.product_link}
+                              >
+                                <span>Wakefit</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            ) : (
+                              <span className="text-[11px] text-[#a1a1a1] italic">-</span>
+                            )}
                           </td>
 
                           {/* Status */}
@@ -1151,7 +1209,89 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Row 6: Image URL with Preview */}
+              {/* Row 6: Dimensions (Length, Width, Height) */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Length
+                  </label>
+                  <input
+                    type="text"
+                    value={variantFormData.length || ''}
+                    onChange={(e) =>
+                      setVariantFormData((prev) => ({ ...prev, length: e.target.value }))
+                    }
+                    placeholder='e.g. 88" or 223 cm'
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Width / Depth
+                  </label>
+                  <input
+                    type="text"
+                    value={variantFormData.width || ''}
+                    onChange={(e) =>
+                      setVariantFormData((prev) => ({ ...prev, width: e.target.value }))
+                    }
+                    placeholder='e.g. 38" or 96 cm'
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Height
+                  </label>
+                  <input
+                    type="text"
+                    value={variantFormData.height || ''}
+                    onChange={(e) =>
+                      setVariantFormData((prev) => ({ ...prev, height: e.target.value }))
+                    }
+                    placeholder='e.g. 29" or 73 cm'
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+              </div>
+
+              {/* Row 7: Product URL / Link */}
+              <div>
+                <label className="block font-medium text-[#4d4d4d] mb-1">
+                  Product URL / Wakefit Link
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={variantFormData.product_url || variantFormData.product_link || ''}
+                    onChange={(e) =>
+                      setVariantFormData((prev) => ({
+                        ...prev,
+                        product_url: e.target.value,
+                        product_link: e.target.value
+                      }))
+                    }
+                    placeholder="https://www.wakefit.co/sofa/..."
+                    className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                  {(variantFormData.product_url || variantFormData.product_link) && (
+                    <a
+                      href={variantFormData.product_url || variantFormData.product_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-2 bg-[#fafafa] hover:bg-[#f2f2f2] border border-[#ebebeb] rounded-lg text-xs text-[#0070f3] flex items-center gap-1 shrink-0"
+                      title="Test URL"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Test</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 8: Image URL with Preview */}
               <div>
                 <label className="block font-medium text-[#4d4d4d] mb-1">
                   Product Image URL (Visualizer Cutout / Reference)
@@ -1348,6 +1488,88 @@ export default function AdminPage() {
                   className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
                   required
                 />
+              </div>
+
+              {/* Dimensions (Length, Width, Height) */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Default Length
+                  </label>
+                  <input
+                    type="text"
+                    value={modelFormData.length || ''}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, length: e.target.value }))
+                    }
+                    placeholder='e.g. 88" or 223 cm'
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Default Width
+                  </label>
+                  <input
+                    type="text"
+                    value={modelFormData.width || ''}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, width: e.target.value }))
+                    }
+                    placeholder='e.g. 38" or 96 cm'
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Default Height
+                  </label>
+                  <input
+                    type="text"
+                    value={modelFormData.height || ''}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, height: e.target.value }))
+                    }
+                    placeholder='e.g. 29" or 73 cm'
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+              </div>
+
+              {/* Product URL / Link */}
+              <div>
+                <label className="block font-medium text-[#4d4d4d] mb-1">
+                  Product URL / Wakefit Link
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={modelFormData.product_url || modelFormData.product_link || ''}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({
+                        ...prev,
+                        product_url: e.target.value,
+                        product_link: e.target.value
+                      }))
+                    }
+                    placeholder="https://www.wakefit.co/sofa/..."
+                    className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                  {(modelFormData.product_url || modelFormData.product_link) && (
+                    <a
+                      href={modelFormData.product_url || modelFormData.product_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-2 bg-[#fafafa] hover:bg-[#f2f2f2] border border-[#ebebeb] rounded-lg text-xs text-[#0070f3] flex items-center gap-1 shrink-0"
+                      title="Test URL"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Test</span>
+                    </a>
+                  )}
+                </div>
               </div>
 
               <div className="pt-4 border-t border-[#ebebeb] flex items-center justify-end gap-2">

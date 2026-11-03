@@ -36,6 +36,11 @@ export interface ProductVariant {
   aiPromptTag: string;
   dimensions?: string;
   stock?: number;
+  product_url?: string;
+  product_link?: string;
+  length?: string;
+  width?: string;
+  height?: string;
 }
 
 export interface SofaItem {
@@ -54,6 +59,11 @@ export interface SofaItem {
   options?: ProductOption[];
   variants?: ProductVariant[];
   selectedVariant?: ProductVariant;
+  product_url?: string;
+  product_link?: string;
+  length?: string;
+  width?: string;
+  height?: string;
 }
 
 export interface RoomImage {

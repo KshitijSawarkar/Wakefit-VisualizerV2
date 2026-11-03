@@ -435,19 +435,28 @@ export class CatalogService {
             });
           }
 
-          const variantsList: ProductVariant[] = modelVariants.map((v: any) => ({
-            sku: v.sku,
-            attributes: {
-              [mode === 'bed' ? 'Size' : 'Variant']: v.variant,
-              Fabric: v.fabric,
-              Color: v.color
-            },
-            price: `₹${Number(v.price).toLocaleString('en-IN')}`,
-            mrp: v.mrp ? `₹${Number(v.mrp).toLocaleString('en-IN')}` : undefined,
-            cutoutImage: normalizeImageUrl(v.image_url),
-            aiPromptTag: `${m.model_name} ${v.variant} in ${v.color} ${v.fabric}`,
-            dimensions: v.variant
-          }));
+          const variantsList: ProductVariant[] = modelVariants.map((v: any) => {
+            const dimParts = [v.length, v.width, v.height].filter(Boolean);
+            const formattedDim = dimParts.length > 0 ? dimParts.join(' × ') : v.variant;
+            return {
+              sku: v.sku,
+              attributes: {
+                [mode === 'bed' ? 'Size' : 'Variant']: v.variant,
+                Fabric: v.fabric,
+                Color: v.color
+              },
+              price: `₹${Number(v.price).toLocaleString('en-IN')}`,
+              mrp: v.mrp ? `₹${Number(v.mrp).toLocaleString('en-IN')}` : undefined,
+              cutoutImage: normalizeImageUrl(v.image_url),
+              aiPromptTag: `${m.model_name} ${v.variant} in ${v.color} ${v.fabric}`,
+              dimensions: formattedDim,
+              product_url: v.product_url || v.product_link || m.product_url || m.product_link,
+              product_link: v.product_link || v.product_url || m.product_link || m.product_url,
+              length: v.length || m.length,
+              width: v.width || m.width,
+              height: v.height || m.height
+            };
+          });
 
           // Determine itemCategory intelligently
           let itemCategory: SofaCategory = mode === 'bed' ? 'platform' : 'minimalist';
@@ -477,12 +486,15 @@ export class CatalogService {
             }
           }
 
+          const modelDimParts = [firstVar?.length || m.length, firstVar?.width || m.width, firstVar?.height || m.height].filter(Boolean);
+          const modelDimensions = modelDimParts.length > 0 ? modelDimParts.join(' × ') : (firstVar?.variant || 'Standard Scale');
+
           return {
             id: `model-${m.model_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
             name: m.model_name,
             category: itemCategory,
             style: m.style,
-            dimensions: firstVar?.variant || 'Standard Scale',
+            dimensions: modelDimensions,
             fabric: firstVar?.fabric || 'Various Fabrics',
             colors: Array.from(colorMap.values()).length > 0 ? Array.from(colorMap.values()) : ['#b5875f'],
             price: firstVar ? `₹${Number(firstVar.price).toLocaleString('en-IN')}` : '₹19,999',
@@ -491,7 +503,12 @@ export class CatalogService {
             description: m.description,
             sku: firstVar?.sku,
             options,
-            variants: variantsList
+            variants: variantsList,
+            product_url: firstVar?.product_url || firstVar?.product_link || m.product_url || m.product_link,
+            product_link: firstVar?.product_link || firstVar?.product_url || m.product_link || m.product_url,
+            length: firstVar?.length || m.length,
+            width: firstVar?.width || m.width,
+            height: firstVar?.height || m.height
           };
         });
       }
@@ -566,26 +583,38 @@ export class CatalogService {
           }
 
           // Build SKU variant matrix
-          const variants: ProductVariant[] = rows.map(r => ({
-            sku: r.sku,
-            attributes: {
-              [mode === 'bed' ? 'Size' : 'Variant']: r.variant,
-              Fabric: r.fabric,
-              Color: r.color
-            },
-            price: `₹${Number(r.price).toLocaleString('en-IN')}`,
-            mrp: r.mrp ? `₹${Number(r.mrp).toLocaleString('en-IN')}` : undefined,
-            cutoutImage: r.image_url,
-            aiPromptTag: `${r.product_name} ${r.variant} in ${r.color} ${r.fabric}`,
-            dimensions: r.variant
-          }));
+          const variants: ProductVariant[] = rows.map(r => {
+            const dimParts = [r.length, r.width, r.height].filter(Boolean);
+            const formattedDim = dimParts.length > 0 ? dimParts.join(' × ') : r.variant;
+            return {
+              sku: r.sku,
+              attributes: {
+                [mode === 'bed' ? 'Size' : 'Variant']: r.variant,
+                Fabric: r.fabric,
+                Color: r.color
+              },
+              price: `₹${Number(r.price).toLocaleString('en-IN')}`,
+              mrp: r.mrp ? `₹${Number(r.mrp).toLocaleString('en-IN')}` : undefined,
+              cutoutImage: r.image_url,
+              aiPromptTag: `${r.product_name} ${r.variant} in ${r.color} ${r.fabric}`,
+              dimensions: formattedDim,
+              product_url: r.product_url || r.product_link,
+              product_link: r.product_link || r.product_url,
+              length: r.length,
+              width: r.width,
+              height: r.height
+            };
+          });
+
+          const flatDimParts = [firstRow.length, firstRow.width, firstRow.height].filter(Boolean);
+          const flatDimensions = flatDimParts.length > 0 ? flatDimParts.join(' × ') : firstRow.variant;
 
           items.push({
             id: `sheet-${productName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
             name: productName,
             category: firstRow.category || (mode === 'bed' ? 'platform' : 'minimalist'),
             style: 'Contemporary Design',
-            dimensions: firstRow.variant,
+            dimensions: flatDimensions,
             fabric: firstRow.fabric,
             colors: Array.from(colorMap.values()),
             price: `₹${Number(firstRow.price).toLocaleString('en-IN')}`,
@@ -594,7 +623,12 @@ export class CatalogService {
             description: firstRow.description || `${productName} with customizable seating configurations and premium fabrics.`,
             sku: firstRow.sku,
             options,
-            variants
+            variants,
+            product_url: firstRow.product_url || firstRow.product_link,
+            product_link: firstRow.product_link || firstRow.product_url,
+            length: firstRow.length,
+            width: firstRow.width,
+            height: firstRow.height
           });
         });
 

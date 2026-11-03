@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { CatalogService, SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
-import { Check, Plus, Upload, Sparkles, X, Layers, Tag, Camera, RotateCcw, AlertCircle, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
+import { Check, Plus, Upload, Sparkles, X, Layers, Tag, Camera, RotateCcw, AlertCircle, AlignLeft, AlignCenter, AlignRight, ExternalLink } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
@@ -609,7 +609,7 @@ export const SofaSelector: React.FC = () => {
         <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-white shadow-sm space-y-4 animate-in fade-in duration-300">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Layers className="w-4 h-4 text-[#171717]" />
                 <span className="text-sm font-semibold text-[#171717]">
                   Selected: {selectedSofa.name}
@@ -619,9 +619,21 @@ export const SofaSelector: React.FC = () => {
                     SKU: <strong>{selectedSofa.sku}</strong>
                   </span>
                 )}
+                {(selectedSofa.selectedVariant?.product_url || selectedSofa.selectedVariant?.product_link || selectedSofa.product_url || selectedSofa.product_link) && (
+                  <a
+                    href={selectedSofa.selectedVariant?.product_url || selectedSofa.selectedVariant?.product_link || selectedSofa.product_url || selectedSofa.product_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[10px] font-medium text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                    title="View official product page on Wakefit"
+                  >
+                    <span>View Product</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
               </div>
               <p className="text-[11px] text-[#8f8f8f] mt-0.5">
-                {selectedSofa.fabric || selectedSofa.style} • {selectedSofa.dimensions}
+                {selectedSofa.fabric || selectedSofa.style} • {[selectedSofa.length, selectedSofa.width, selectedSofa.height].filter(Boolean).length > 0 ? `Dim: ${selectedSofa.length} L × ${selectedSofa.width} W × ${selectedSofa.height} H` : selectedSofa.dimensions}
               </p>
             </div>
 

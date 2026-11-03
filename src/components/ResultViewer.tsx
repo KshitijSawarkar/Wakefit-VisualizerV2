@@ -57,7 +57,12 @@ export const ResultViewer: React.FC = () => {
     selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl
   );
 
-  const buyUrl = `https://www.wakefit.co/search?q=${encodeURIComponent(selectedSofa.name)}`;
+  const buyUrl =
+    selectedSofa.selectedVariant?.product_url ||
+    selectedSofa.selectedVariant?.product_link ||
+    selectedSofa.product_url ||
+    selectedSofa.product_link ||
+    `https://www.wakefit.co/search?q=${encodeURIComponent(selectedSofa.name)}`;
 
   const handleCopyPrompt = () => {
     navigator.clipboard.writeText(result.promptUsed);
@@ -217,6 +222,12 @@ export const ResultViewer: React.FC = () => {
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-[#ebebeb] text-[#171717]">
                         <span className="text-[#8f8f8f]">Fabric:</span>
                         <span>{selectedSofa.fabric}</span>
+                      </span>
+                    )}
+                    {[selectedSofa.length, selectedSofa.width, selectedSofa.height].filter(Boolean).length > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-[#ebebeb] text-[#171717]">
+                        <span className="text-[#8f8f8f]">Dim:</span>
+                        <span>{selectedSofa.length} × {selectedSofa.width} × {selectedSofa.height}</span>
                       </span>
                     )}
                   </>
