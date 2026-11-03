@@ -1,10 +1,30 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { CatalogService, SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
-import { Check, Plus, Upload, Sparkles, X, Layers, Tag, Camera, RotateCcw, AlertCircle, AlignLeft, AlignCenter, AlignRight, ExternalLink } from 'lucide-react';
+import {
+  Check,
+  Plus,
+  Upload,
+  Sparkles,
+  X,
+  Layers,
+  Tag,
+  Camera,
+  RotateCcw,
+  AlertCircle,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  ExternalLink,
+  SlidersHorizontal,
+  Search,
+  ChevronDown,
+  Palette,
+  Armchair
+} from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
@@ -29,6 +49,14 @@ export const SofaSelector: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<SofaCategory>('all');
   const [catalogItems, setCatalogItems] = useState<SofaItem[]>(mode === 'bed' ? BED_CATALOG : SOFA_CATALOG);
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
+
+  // Advanced Filter states
+  const [filterModel, setFilterModel] = useState<string>('all');
+  const [filterVariant, setFilterVariant] = useState<string>('all');
+  const [filterFabric, setFilterFabric] = useState<string>('all');
+  const [filterColor, setFilterColor] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isFilterExpanded, setIsFilterExpanded] = useState<boolean>(false);
   
   // Custom file & camera refs
   const customFileInputRef = useRef<HTMLInputElement>(null);
@@ -206,6 +234,11 @@ export const SofaSelector: React.FC = () => {
   // Reset category filter when mode switches
   useEffect(() => {
     setActiveCategory('all');
+    setFilterModel('all');
+    setFilterVariant('all');
+    setFilterFabric('all');
+    setFilterColor('all');
+    setSearchQuery('');
   }, [mode]);
 
   // Sync selected attributes & variant when model changes
@@ -239,9 +272,198 @@ export const SofaSelector: React.FC = () => {
     }
   }, [selectedSofa?.id]);
 
-  const filteredItems = activeCategory === 'all'
-    ? catalogItems
-    : catalogItems.filter((s) => s.category === activeCategory);
+  // 1. Available Models for current catalog
+  const availableModels = useMemo(() => {
+    const list = catalogItems.map((i) => i.name).filter(Boolean);
+    return Array.from(new Set(list)).sort();
+  }, [catalogItems]);
+
+  // 2. Available Seater Variants / Sizes
+  const availableVariants = useMemo(() => {
+    const set = new Set<string>();
+    catalogItems.forEach((item) => {
+      if (item.variants && item.variants.length > 0) {
+        item.variants.forEach((v) => {
+          const val = v.attributes['Variant'] || v.attributes['Size'];
+          if (val) set.add(val);
+        });
+      } else if (item.options) {
+        const opt = item.options.find((o) => o.name === 'Variant' || o.name === 'Size');
+        opt?.values.forEach((v) => set.add(v.label || v.code));
+      }
+    });
+
+    const order = [
+      '1 Seater',
+      '2 Seater',
+      '3 Seater',
+      'Set (3+2)',
+      'Left Sectional',
+      'Right Sectional',
+      'Corner',
+      'Single',
+      'Queen',
+      'King'
+    ];
+    return Array.from(set).sort((a, b) => {
+      const aIdx = order.indexOf(a);
+      const bIdx = order.indexOf(b);
+      if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+      if (aIdx !== -1) return -1;
+      if (bIdx !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [catalogItems]);
+
+  // 3. Available Fabrics
+  const availableFabrics = useMemo(() => {
+    const set = new Set<string>();
+    catalogItems.forEach((item) => {
+      if (item.variants && item.variants.length > 0) {
+        item.variants.forEach((v) => {
+          const val = v.attributes['Fabric'];
+          if (val) set.add(val);
+        });
+      } else if (item.options) {
+        const opt = item.options.find((o) => o.name === 'Fabric');
+        opt?.values.forEach((v) => set.add(v.label || v.code));
+      } else if (item.fabric) {
+        set.add(item.fabric);
+      }
+    });
+    return Array.from(set).sort();
+  }, [catalogItems]);
+
+  // 4. Available Colors with Hex codes
+  const availableColors = useMemo(() => {
+    const colorMap = new Map<string, string>();
+    catalogItems.forEach((item) => {
+      if (item.variants && item.variants.length > 0) {
+        item.variants.forEach((v) => {
+          const colorName = v.attributes['Color'];
+          if (colorName && !colorMap.has(colorName)) {
+            const colorOpt = item.options?.find((o) => o.name === 'Color');
+            const foundVal = colorOpt?.values.find((cv) => cv.code === colorName || cv.label === colorName);
+            const hex = foundVal?.metadata?.hex || '#999999';
+            colorMap.set(colorName, hex);
+          }
+        });
+      } else if (item.options) {
+        const colorOpt = item.options.find((o) => o.name === 'Color');
+        colorOpt?.values.forEach((v) => {
+          const name = v.label || v.code;
+          if (name && !colorMap.has(name)) {
+            colorMap.set(name, v.metadata?.hex || '#999999');
+          }
+        });
+      }
+    });
+    return Array.from(colorMap.entries())
+      .map(([name, hex]) => ({ name, hex }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [catalogItems]);
+
+  const activeFilterCount =
+    (filterModel !== 'all' ? 1 : 0) +
+    (filterVariant !== 'all' ? 1 : 0) +
+    (filterFabric !== 'all' ? 1 : 0) +
+    (filterColor !== 'all' ? 1 : 0) +
+    (searchQuery.trim() !== '' ? 1 : 0);
+
+  const resetAllFilters = () => {
+    setFilterModel('all');
+    setFilterVariant('all');
+    setFilterFabric('all');
+    setFilterColor('all');
+    setSearchQuery('');
+    setActiveCategory('all');
+  };
+
+  const filteredItems = useMemo(() => {
+    return catalogItems.filter((item) => {
+      // 1. Category filter
+      if (activeCategory !== 'all' && item.category !== activeCategory) {
+        return false;
+      }
+
+      // 2. Model filter
+      if (filterModel !== 'all' && item.name !== filterModel) {
+        return false;
+      }
+
+      // 3. Search query filter
+      if (searchQuery.trim() !== '') {
+        const q = searchQuery.toLowerCase().trim();
+        const nameMatch = item.name.toLowerCase().includes(q);
+        const styleMatch = item.style.toLowerCase().includes(q);
+        const descMatch = (item.description || '').toLowerCase().includes(q);
+        const skuMatch = (item.sku || '').toLowerCase().includes(q);
+        const fabricMatch = (item.fabric || '').toLowerCase().includes(q);
+        const variantMatch = item.variants?.some((v) =>
+          Object.values(v.attributes).some((attr) => attr.toLowerCase().includes(q)) ||
+          v.sku.toLowerCase().includes(q)
+        );
+        if (!nameMatch && !styleMatch && !descMatch && !skuMatch && !fabricMatch && !variantMatch) {
+          return false;
+        }
+      }
+
+      // 4. Seater Variant / Bed Size filter
+      if (filterVariant !== 'all') {
+        const hasVariant = item.variants && item.variants.length > 0
+          ? item.variants.some((v) => v.attributes['Variant'] === filterVariant || v.attributes['Size'] === filterVariant)
+          : item.options?.some((o) => (o.name === 'Variant' || o.name === 'Size') && o.values.some((val) => val.code === filterVariant || val.label === filterVariant));
+        if (!hasVariant) return false;
+      }
+
+      // 5. Fabric filter
+      if (filterFabric !== 'all') {
+        const hasFabric = item.variants && item.variants.length > 0
+          ? item.variants.some((v) => v.attributes['Fabric'] === filterFabric)
+          : (item.options?.some((o) => o.name === 'Fabric' && o.values.some((val) => val.code === filterFabric || val.label === filterFabric)) || item.fabric === filterFabric);
+        if (!hasFabric) return false;
+      }
+
+      // 6. Color filter
+      if (filterColor !== 'all') {
+        const hasColor = item.variants && item.variants.length > 0
+          ? item.variants.some((v) => v.attributes['Color'] === filterColor)
+          : (item.options?.some((o) => o.name === 'Color' && o.values.some((val) => val.code === filterColor || val.label === filterColor)) || item.colors?.includes(filterColor));
+        if (!hasColor) return false;
+      }
+
+      return true;
+    });
+  }, [catalogItems, activeCategory, filterModel, filterVariant, filterFabric, filterColor, searchQuery]);
+
+  const handleSelectItem = (item: SofaItem) => {
+    setCustomSofaImage(null);
+    let itemToSelect = item;
+
+    // If active filters match a specific variant, pre-select that matching variant
+    if (item.variants && item.variants.length > 0) {
+      const matched = item.variants.find((v) => {
+        const matchV = filterVariant === 'all' || v.attributes['Variant'] === filterVariant || v.attributes['Size'] === filterVariant;
+        const matchF = filterFabric === 'all' || v.attributes['Fabric'] === filterFabric;
+        const matchC = filterColor === 'all' || v.attributes['Color'] === filterColor;
+        return matchV && matchF && matchC;
+      });
+
+      if (matched) {
+        itemToSelect = {
+          ...item,
+          sku: matched.sku,
+          price: matched.price,
+          dimensions: matched.dimensions || item.dimensions,
+          fabric: matched.attributes['Fabric'] || item.fabric,
+          imageUrl: matched.cutoutImage || item.imageUrl,
+          selectedVariant: matched
+        };
+      }
+    }
+
+    setSelectedSofa(itemToSelect);
+  };
 
   const handleCustomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -413,6 +635,309 @@ export const SofaSelector: React.FC = () => {
             {isSupabaseConfigured ? '🟢 Supabase Cloud DB' : '⚡ Local Catalog Mode'}
           </span>
         </div>
+      </div>
+
+      {/* SEARCH & ADVANCED FILTERS BAR (COLOR, FABRIC, MODEL, SEATER VARIANT) */}
+      <div className="bg-white border border-[#ebebeb] rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+        {/* Top Control Bar: Search Input, Quick Filter Toggle, Count, Reset */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          {/* Search Input */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search ${isBed ? 'beds' : 'sofas'} by model, fabric, color, or variant...`}
+              className="w-full pl-9 pr-8 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-xl text-xs text-[#171717] placeholder:text-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8f8f8f] hover:text-[#171717] p-0.5 cursor-pointer"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
+            {/* Filter Toggle Button */}
+            <button
+              type="button"
+              onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+              className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
+                isFilterExpanded || activeFilterCount > 0
+                  ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
+                  : 'bg-white text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="bg-white text-[#171717] text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono">
+                  {activeFilterCount}
+                </span>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isFilterExpanded ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Results Counter */}
+            <span className="text-[11px] font-medium text-[#8f8f8f] font-mono px-2.5 py-1.5 bg-[#fafafa] rounded-lg border border-[#ebebeb]">
+              {filteredItems.length} {filteredItems.length === 1 ? (isBed ? 'bed' : 'sofa') : (isBed ? 'beds' : 'sofas')}
+            </span>
+
+            {/* Reset All Filters button if active */}
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="text-xs text-[#ee0000] hover:underline font-medium px-2 py-1 cursor-pointer flex items-center gap-1"
+                title="Reset all filters"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Expandable Filter Controls Drawer */}
+        {(isFilterExpanded || activeFilterCount > 0) && (
+          <div className="pt-3 border-t border-[#ebebeb] space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* 1. Sofa / Bed Model Filter */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
+                  {isBed ? 'Bed Model' : 'Sofa Model'}
+                </label>
+                <select
+                  value={filterModel}
+                  onChange={(e) => setFilterModel(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                >
+                  <option value="all">All Models ({availableModels.length})</option>
+                  {availableModels.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 2. Seater Variant / Bed Size Filter */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
+                  {isBed ? 'Bed Size' : 'Seater Variant'}
+                </label>
+                <select
+                  value={filterVariant}
+                  onChange={(e) => setFilterVariant(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                >
+                  <option value="all">{isBed ? 'All Bed Sizes' : 'All Seaters'} ({availableVariants.length})</option>
+                  {availableVariants.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 3. Fabric Filter */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
+                  Fabric Upholstery
+                </label>
+                <select
+                  value={filterFabric}
+                  onChange={(e) => setFilterFabric(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                >
+                  <option value="all">All Fabrics ({availableFabrics.length})</option>
+                  {availableFabrics.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 4. Color Filter */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
+                  Color Scheme
+                </label>
+                <select
+                  value={filterColor}
+                  onChange={(e) => setFilterColor(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                >
+                  <option value="all">All Colors ({availableColors.length})</option>
+                  {availableColors.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Quick Seater Pills Bar */}
+            {availableVariants.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider mr-1">
+                  Quick {isBed ? 'Size' : 'Seater'}:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilterVariant('all')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
+                    filterVariant === 'all'
+                      ? 'bg-[#171717] text-white border-[#171717]'
+                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
+                  }`}
+                >
+                  All
+                </button>
+                {availableVariants.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setFilterVariant(filterVariant === v ? 'all' : v)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
+                      filterVariant === v
+                        ? 'bg-[#171717] text-white border-[#171717]'
+                        : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
+                    }`}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Quick Popular Color Swatches Bar */}
+            {availableColors.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider mr-1">
+                  Quick Color:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilterColor('all')}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
+                    filterColor === 'all'
+                      ? 'bg-[#171717] text-white border-[#171717]'
+                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
+                  }`}
+                >
+                  All
+                </button>
+                {availableColors.slice(0, 10).map((c) => {
+                  const isColorActive = filterColor === c.name;
+                  return (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => setFilterColor(isColorActive ? 'all' : c.name)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] transition-all cursor-pointer ${
+                        isColorActive
+                          ? 'border-[#171717] bg-[#171717] text-white'
+                          : 'border-[#ebebeb] bg-white text-[#4d4d4d] hover:border-[#171717]'
+                      }`}
+                      title={c.name}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: c.hex }}
+                      />
+                      <span className="truncate max-w-[90px]">{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Active Filter Chips Strip */}
+        {activeFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#ebebeb]">
+            <span className="text-[10px] font-semibold text-[#8f8f8f] uppercase tracking-wider mr-1">
+              Active Filters:
+            </span>
+
+            {filterModel !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterModel('all')}
+                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+              >
+                <span>Model: {filterModel}</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {filterVariant !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterVariant('all')}
+                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+              >
+                <span>{isBed ? 'Size' : 'Seater'}: {filterVariant}</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {filterFabric !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterFabric('all')}
+                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+              >
+                <span>Fabric: {filterFabric}</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {filterColor !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterColor('all')}
+                className="inline-flex items-center gap-1.5 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-white/40"
+                  style={{ backgroundColor: availableColors.find((c) => c.name === filterColor)?.hex || '#999999' }}
+                />
+                <span>Color: {filterColor}</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {searchQuery.trim() !== '' && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+              >
+                <span>&quot;{searchQuery}&quot;</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="text-[11px] text-[#0070f3] hover:underline font-medium px-1.5 py-0.5 cursor-pointer ml-auto"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
@@ -776,6 +1301,23 @@ export const SofaSelector: React.FC = () => {
         </div>
       )}
 
+      {/* Furniture Grid Header & Results Counter */}
+      <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center gap-2">
+          <h3 className="text-xs font-semibold text-[#171717] uppercase tracking-wider">
+            {isBed ? 'Wakefit Beds' : 'Wakefit Sofas'}
+          </h3>
+          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#f2f2f2] text-[#4d4d4d] border border-[#ebebeb]">
+            {filteredItems.length} {filteredItems.length === 1 ? 'model' : 'models'}
+          </span>
+        </div>
+        {activeFilterCount > 0 && (
+          <span className="text-[11px] text-[#8f8f8f]">
+            Filtered by {activeFilterCount} {activeFilterCount === 1 ? 'criteria' : 'criteria'}
+          </span>
+        )}
+      </div>
+
       {/* Furniture Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
         {/* Custom Upload & Camera Tile */}
@@ -894,10 +1436,7 @@ export const SofaSelector: React.FC = () => {
           return (
             <div
               key={item.id}
-              onClick={() => {
-                setCustomSofaImage(null);
-                setSelectedSofa(item);
-              }}
+              onClick={() => handleSelectItem(item)}
               className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative group ${isSelected ? 'hairline-card-active' : ''
                 }`}
             >
@@ -949,6 +1488,29 @@ export const SofaSelector: React.FC = () => {
             </div>
           );
         })}
+
+        {/* Empty State when no items match active filters */}
+        {filteredItems.length === 0 && (
+          <div className="col-span-full p-8 bg-white border border-[#ebebeb] rounded-2xl text-center space-y-3 my-2">
+            <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mx-auto text-[#8f8f8f]">
+              <SlidersHorizontal className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-semibold text-[#171717]">No {isBed ? 'beds' : 'sofas'} found</h4>
+              <p className="text-xs text-[#8f8f8f] mt-1 max-w-sm mx-auto">
+                No items match your active filter combination. Try clearing some filters to explore more Wakefit models.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset All Filters</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* LIVE CAMERA VIEWFINDER MODAL */}
