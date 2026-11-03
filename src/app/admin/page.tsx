@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { resolveDimensions, resolveProductUrl } from '@/services/catalog/catalogService';
 import {
   Armchair,
   Plus,
@@ -258,6 +259,8 @@ export default function AdminPage() {
   const openAddVariantModal = () => {
     setModalMode('add');
     const defaultModel = models[0]?.model_name || 'Tuvalu';
+    const resolvedDim = resolveDimensions('3 Seater', defaultModel, 'sofa');
+    const resolvedUrl = resolveProductUrl(defaultModel, 'sofa');
     const initial = {
       sku: generateSku(defaultModel, '3 Seater', 'Textured Bouclé', 'Oatmeal Cream'),
       model_name: defaultModel,
@@ -269,10 +272,11 @@ export default function AdminPage() {
       mrp: 32999,
       image_url: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
       is_available: true,
-      product_url: '',
-      length: '88"',
-      width: '38"',
-      height: '29"'
+      product_url: resolvedUrl,
+      product_link: resolvedUrl,
+      length: resolvedDim.length,
+      width: resolvedDim.width,
+      height: resolvedDim.height
     };
     setVariantFormData(initial);
     setIsVariantModalOpen(true);
@@ -281,7 +285,16 @@ export default function AdminPage() {
   // Open Edit Variant modal
   const openEditVariantModal = (row: VariantRow) => {
     setModalMode('edit');
-    setVariantFormData({ ...row });
+    const resolvedDim = resolveDimensions(row.variant, row.model_name, undefined, row.length, row.width, row.height);
+    const resolvedUrl = resolveProductUrl(row.model_name, undefined, row.product_url || row.product_link);
+    setVariantFormData({
+      ...row,
+      length: row.length || resolvedDim.length,
+      width: row.width || resolvedDim.width,
+      height: row.height || resolvedDim.height,
+      product_url: row.product_url || row.product_link || resolvedUrl,
+      product_link: row.product_link || row.product_url || resolvedUrl
+    });
     setIsVariantModalOpen(true);
   };
 
@@ -751,13 +764,14 @@ export default function AdminPage() {
 
                           {/* Dimensions */}
                           <td className="px-4 py-3 text-[#4d4d4d] font-mono text-[11px]">
-                            {[v.length, v.width, v.height].filter(Boolean).length > 0 ? (
-                              <span className="bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb]">
-                                {v.length || '-'} × {v.width || '-'} × {v.height || '-'}
-                              </span>
-                            ) : (
-                              <span className="text-[#a1a1a1] italic text-[10px]">Standard</span>
-                            )}
+                            {(() => {
+                              const dim = resolveDimensions(v.variant, v.model_name, undefined, v.length, v.width, v.height);
+                              return (
+                                <span className="bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb]">
+                                  {dim.formatted}
+                                </span>
+                              );
+                            })()}
                           </td>
 
                           {/* Fabric */}
@@ -792,20 +806,21 @@ export default function AdminPage() {
 
                           {/* Product Link */}
                           <td className="px-4 py-3">
-                            {(v.product_url || v.product_link) ? (
-                              <a
-                                href={v.product_url || v.product_link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
-                                title={v.product_url || v.product_link}
-                              >
-                                <span>Wakefit</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            ) : (
-                              <span className="text-[11px] text-[#a1a1a1] italic">-</span>
-                            )}
+                            {(() => {
+                              const url = resolveProductUrl(v.model_name, undefined, v.product_url || v.product_link);
+                              return (
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                                  title={url}
+                                >
+                                  <span>Wakefit</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              );
+                            })()}
                           </td>
 
                           {/* Status */}
@@ -944,7 +959,21 @@ export default function AdminPage() {
                         </div>
 
                         <p className="text-xs font-medium text-[#4d4d4d] mb-1">{m.style}</p>
-                        <p className="text-[11px] text-[#8f8f8f] line-clamp-2">{m.description}</p>
+                        <p className="text-[11px] text-[#8f8f8f] line-clamp-2 mb-2">{m.description}</p>
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#ebebeb]">
+                          <span className="text-[10px] font-mono bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                            📐 {resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height).formatted}
+                          </span>
+                          <a
+                            href={resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                          >
+                            <span>Wakefit Product</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        </div>
                       </div>
 
                       <div className="pt-3 mt-3 border-t border-[#ebebeb] flex items-center justify-between">
@@ -954,7 +983,16 @@ export default function AdminPage() {
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => {
-                              setModelFormData({ ...m });
+                              const resolvedDim = resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height);
+                              const resolvedUrl = resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link);
+                              setModelFormData({
+                                ...m,
+                                length: m.length || resolvedDim.length,
+                                width: m.width || resolvedDim.width,
+                                height: m.height || resolvedDim.height,
+                                product_url: m.product_url || m.product_link || resolvedUrl,
+                                product_link: m.product_link || m.product_url || resolvedUrl
+                              });
                               setIsModelModalOpen(true);
                             }}
                             className="p-1.5 text-[#4d4d4d] hover:text-[#171717] hover:bg-[#f2f2f2] rounded transition-colors cursor-pointer"

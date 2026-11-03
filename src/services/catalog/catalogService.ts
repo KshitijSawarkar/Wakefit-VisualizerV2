@@ -321,6 +321,88 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   return trimmed;
 }
 
+// ===================================================================
+// PRODUCT URL & DIMENSIONS RESOLUTION HELPERS
+// ===================================================================
+
+export function resolveProductUrl(modelName?: string, category?: string, explicitUrl?: string | null): string {
+  if (explicitUrl && explicitUrl.trim() !== '' && !explicitUrl.endsWith('/sofas') && !explicitUrl.endsWith('/sofa')) {
+    return explicitUrl;
+  }
+  const cleanName = (modelName || '').trim();
+  const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  if (category === 'bed') {
+    return `https://www.wakefit.co/beds/${slug}-upholstered-bed`;
+  }
+  if (cleanName === 'Virelia' || cleanName === 'Stargazer') {
+    return `https://www.wakefit.co/recliners/${slug}-recliner`;
+  }
+  return `https://www.wakefit.co/sofas/${slug}-sofa`;
+}
+
+export function resolveDimensions(
+  variantName?: string,
+  modelName?: string,
+  category?: string,
+  explicitLength?: string | null,
+  explicitWidth?: string | null,
+  explicitHeight?: string | null
+): { length: string; width: string; height: string; formatted: string } {
+  if (explicitLength || explicitWidth || explicitHeight) {
+    const l = explicitLength || '82 in';
+    const w = explicitWidth || '35 in';
+    const h = explicitHeight || '32 in';
+    return {
+      length: l,
+      width: w,
+      height: h,
+      formatted: `${l} × ${w} × ${h}`
+    };
+  }
+
+  const vLower = (variantName || '').toLowerCase();
+  const isBed = category === 'bed' || vLower.includes('king') || vLower.includes('queen');
+  const isRecliner = modelName === 'Virelia' || modelName === 'Stargazer';
+
+  if (isBed) {
+    if (vLower.includes('queen')) {
+      return { length: '85 in', width: '64 in', height: '48 in', formatted: '85 in × 64 in × 48 in' };
+    }
+    return { length: '85 in', width: '76 in', height: '48 in', formatted: '85 in × 76 in × 48 in' };
+  }
+
+  if (isRecliner) {
+    if (vLower.includes('1') || vLower.includes('single')) {
+      return { length: '38 in', width: '38 in', height: '40 in', formatted: '38 in × 38 in × 40 in' };
+    }
+    if (vLower.includes('2')) {
+      return { length: '62 in', width: '38 in', height: '40 in', formatted: '62 in × 38 in × 40 in' };
+    }
+    return { length: '84 in', width: '38 in', height: '40 in', formatted: '84 in × 38 in × 40 in' };
+  }
+
+  if (vLower.includes('1 seater') || vLower.includes('single')) {
+    return { length: '36 in', width: '35 in', height: '32 in', formatted: '36 in × 35 in × 32 in' };
+  }
+  if (vLower.includes('2 seater')) {
+    return { length: '60 in', width: '35 in', height: '32 in', formatted: '60 in × 35 in × 32 in' };
+  }
+  if (vLower.includes('3 seater')) {
+    return { length: '82 in', width: '35 in', height: '32 in', formatted: '82 in × 35 in × 32 in' };
+  }
+  if (vLower.includes('sectional') || vLower.includes('chaise')) {
+    return { length: '106 in', width: '63 in', height: '32 in', formatted: '106 in × 63 in × 32 in' };
+  }
+  if (vLower.includes('corner')) {
+    return { length: '95 in', width: '95 in', height: '32 in', formatted: '95 in × 95 in × 32 in' };
+  }
+  if (vLower.includes('set') || vLower.includes('3+2')) {
+    return { length: '82 in + 60 in', width: '35 in', height: '32 in', formatted: '82 in + 60 in × 35 in × 32 in' };
+  }
+
+  return { length: '82 in', width: '35 in', height: '32 in', formatted: '82 in × 35 in × 32 in' };
+}
+
 export class CatalogService {
   static getSofaCatalog(category: string = 'all'): SofaItem[] {
     if (category === 'all') return SOFA_CATALOG;
@@ -436,8 +518,8 @@ export class CatalogService {
           }
 
           const variantsList: ProductVariant[] = modelVariants.map((v: any) => {
-            const dimParts = [v.length, v.width, v.height].filter(Boolean);
-            const formattedDim = dimParts.length > 0 ? dimParts.join(' × ') : v.variant;
+            const resolvedDim = resolveDimensions(v.variant, m.model_name, m.category, v.length || m.length, v.width || m.width, v.height || m.height);
+            const resolvedUrl = resolveProductUrl(m.model_name, m.category, v.product_url || v.product_link || m.product_url || m.product_link);
             return {
               sku: v.sku,
               attributes: {
@@ -449,12 +531,12 @@ export class CatalogService {
               mrp: v.mrp ? `₹${Number(v.mrp).toLocaleString('en-IN')}` : undefined,
               cutoutImage: normalizeImageUrl(v.image_url),
               aiPromptTag: `${m.model_name} ${v.variant} in ${v.color} ${v.fabric}`,
-              dimensions: formattedDim,
-              product_url: v.product_url || v.product_link || m.product_url || m.product_link,
-              product_link: v.product_link || v.product_url || m.product_link || m.product_url,
-              length: v.length || m.length,
-              width: v.width || m.width,
-              height: v.height || m.height
+              dimensions: resolvedDim.formatted,
+              product_url: resolvedUrl,
+              product_link: resolvedUrl,
+              length: resolvedDim.length,
+              width: resolvedDim.width,
+              height: resolvedDim.height
             };
           });
 
@@ -486,15 +568,15 @@ export class CatalogService {
             }
           }
 
-          const modelDimParts = [firstVar?.length || m.length, firstVar?.width || m.width, firstVar?.height || m.height].filter(Boolean);
-          const modelDimensions = modelDimParts.length > 0 ? modelDimParts.join(' × ') : (firstVar?.variant || 'Standard Scale');
+          const modelDim = resolveDimensions(firstVar?.variant, m.model_name, m.category, firstVar?.length || m.length, firstVar?.width || m.width, firstVar?.height || m.height);
+          const modelUrl = resolveProductUrl(m.model_name, m.category, firstVar?.product_url || firstVar?.product_link || m.product_url || m.product_link);
 
           return {
             id: `model-${m.model_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
             name: m.model_name,
             category: itemCategory,
             style: m.style,
-            dimensions: modelDimensions,
+            dimensions: modelDim.formatted,
             fabric: firstVar?.fabric || 'Various Fabrics',
             colors: Array.from(colorMap.values()).length > 0 ? Array.from(colorMap.values()) : ['#b5875f'],
             price: firstVar ? `₹${Number(firstVar.price).toLocaleString('en-IN')}` : '₹19,999',
@@ -504,11 +586,11 @@ export class CatalogService {
             sku: firstVar?.sku,
             options,
             variants: variantsList,
-            product_url: firstVar?.product_url || firstVar?.product_link || m.product_url || m.product_link,
-            product_link: firstVar?.product_link || firstVar?.product_url || m.product_link || m.product_url,
-            length: firstVar?.length || m.length,
-            width: firstVar?.width || m.width,
-            height: firstVar?.height || m.height
+            product_url: modelUrl,
+            product_link: modelUrl,
+            length: modelDim.length,
+            width: modelDim.width,
+            height: modelDim.height
           };
         });
       }
@@ -584,8 +666,8 @@ export class CatalogService {
 
           // Build SKU variant matrix
           const variants: ProductVariant[] = rows.map(r => {
-            const dimParts = [r.length, r.width, r.height].filter(Boolean);
-            const formattedDim = dimParts.length > 0 ? dimParts.join(' × ') : r.variant;
+            const resolvedDim = resolveDimensions(r.variant, r.product_name, r.category, r.length, r.width, r.height);
+            const resolvedUrl = resolveProductUrl(r.product_name, r.category, r.product_url || r.product_link);
             return {
               sku: r.sku,
               attributes: {
@@ -597,24 +679,24 @@ export class CatalogService {
               mrp: r.mrp ? `₹${Number(r.mrp).toLocaleString('en-IN')}` : undefined,
               cutoutImage: r.image_url,
               aiPromptTag: `${r.product_name} ${r.variant} in ${r.color} ${r.fabric}`,
-              dimensions: formattedDim,
-              product_url: r.product_url || r.product_link,
-              product_link: r.product_link || r.product_url,
-              length: r.length,
-              width: r.width,
-              height: r.height
+              dimensions: resolvedDim.formatted,
+              product_url: resolvedUrl,
+              product_link: resolvedUrl,
+              length: resolvedDim.length,
+              width: resolvedDim.width,
+              height: resolvedDim.height
             };
           });
 
-          const flatDimParts = [firstRow.length, firstRow.width, firstRow.height].filter(Boolean);
-          const flatDimensions = flatDimParts.length > 0 ? flatDimParts.join(' × ') : firstRow.variant;
+          const flatDim = resolveDimensions(firstRow.variant, productName, firstRow.category, firstRow.length, firstRow.width, firstRow.height);
+          const flatUrl = resolveProductUrl(productName, firstRow.category, firstRow.product_url || firstRow.product_link);
 
           items.push({
             id: `sheet-${productName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
             name: productName,
             category: firstRow.category || (mode === 'bed' ? 'platform' : 'minimalist'),
             style: 'Contemporary Design',
-            dimensions: flatDimensions,
+            dimensions: flatDim.formatted,
             fabric: firstRow.fabric,
             colors: Array.from(colorMap.values()),
             price: `₹${Number(firstRow.price).toLocaleString('en-IN')}`,
@@ -624,11 +706,11 @@ export class CatalogService {
             sku: firstRow.sku,
             options,
             variants,
-            product_url: firstRow.product_url || firstRow.product_link,
-            product_link: firstRow.product_link || firstRow.product_url,
-            length: firstRow.length,
-            width: firstRow.width,
-            height: firstRow.height
+            product_url: flatUrl,
+            product_link: flatUrl,
+            length: flatDim.length,
+            width: flatDim.width,
+            height: flatDim.height
           });
         });
 
