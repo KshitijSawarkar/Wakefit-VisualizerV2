@@ -68,9 +68,11 @@ export class MockVisualizerService implements IVisualizerService {
       alignmentPrompt = 'align the sofa or bed with respect to right wall';
     }
 
+    const colorClause = request.roomColor ? ` Custom Wall Color: ${request.roomColor.name || request.roomColor.hex} (${request.roomColor.hex}).` : '';
+
     const promptUsed = isBed
-      ? `Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`
-      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`;
+      ?`Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}.${colorClause} Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`
+      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}.${colorClause} Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`;
 
     return {
       success: true,

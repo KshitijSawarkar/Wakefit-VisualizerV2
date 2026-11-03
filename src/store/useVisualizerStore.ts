@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import { 
-  SofaItem, 
-  RoomImage, 
-  PlacementOption, 
+import {
+  SofaItem,
+  RoomImage,
+  PlacementOption,
   AlignmentOption,
-  VisualizerStage, 
+  VisualizerStage,
   VisualizerResponse,
   VisualizerRequest,
   VisualizerMode
@@ -203,7 +203,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         customPrompt: customPrompt ? customPrompt.trim() : undefined,
         userApiKey: userApiKey ? userApiKey.trim() : undefined,
         forceMock: get().isMockMode,
-        mode
+        mode,
+        roomColor: roomImage.roomColor
       };
 
       let data: VisualizerResponse;

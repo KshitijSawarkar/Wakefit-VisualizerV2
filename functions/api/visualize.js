@@ -78,7 +78,7 @@ export async function onRequestPost(context) {
       return json({
         success: true,
         resultImageUrl: candidates[Math.floor(Math.random() * candidates.length)],
-        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}\n\n${alignmentPrompt}`,
+        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}\n\n${alignmentPrompt}`,
         executionTimeMs: 1500,
         isMock: true
       });
@@ -252,6 +252,10 @@ The final image must satisfy these conditions:
 Return only the final edited image.`;
 
     let promptUsed = isBed ? bedPrompt : sofaPrompt;
+    if (body.roomColor && body.roomColor.hex) {
+      const colorName = body.roomColor.name || body.roomColor.hex;
+      promptUsed += `\n\n### CUSTOM ROOM WALL COLOR:\nThe room has custom painted walls in color: ${colorName} (${body.roomColor.hex}). Ensure the walls are smoothly painted in this exact ${colorName} wall paint tone with natural ambient lighting, subtle wall corner depth, and realistic reflections.`;
+    }
     if (body.customPrompt && body.customPrompt.trim()) {
       promptUsed += `\n\n${body.customPrompt.trim()}`;
     }
@@ -340,8 +344,8 @@ function matchSize(w, h) {
 function extractGoogleDriveFileId(url) {
   if (!url || typeof url !== 'string') return null;
   const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
-                url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
-                url.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+    url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    url.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   return match ? match[1] : null;
 }
 
@@ -353,7 +357,7 @@ function detectImageMime(bytes, headerMime) {
     if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
     // WEBP magic bytes: RIFF .... WEBP
     if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
   }
 
   // Check header mime if bytes didn't cleanly match but header is valid

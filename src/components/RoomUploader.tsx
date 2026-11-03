@@ -10,8 +10,15 @@ import {
   Camera,
   X,
   RotateCcw,
-  AlertCircle
+  AlertCircle,
+  Palette
 } from 'lucide-react';
+import {
+  generateDummyRoomDataUrl,
+  DEFAULT_DUMMY_COLOR,
+  RoomColorPreset
+} from '@/utils/dummyRoomRenderer';
+import { WallColorPicker } from '@/components/WallColorPicker';
 
 interface SampleRoom {
   id: string;
@@ -79,9 +86,36 @@ export const RoomUploader: React.FC = () => {
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
 
+  // Dummy Room states
+  const [dummyColor, setDummyColor] = useState<RoomColorPreset>(DEFAULT_DUMMY_COLOR);
+  const [dummyRoomThumbnail, setDummyRoomThumbnail] = useState<string>('');
+
   const isBed = mode === 'bed';
   const roomTypeLabel = isBed ? 'bedroom' : 'living room';
   const relevantSamples = SAMPLE_ROOMS.filter(s => isBed ? s.category === 'bedroom' : s.category === 'living');
+
+  // Generate thumbnail preview for dummy room
+  useEffect(() => {
+    const thumb = generateDummyRoomDataUrl({
+      colorHex: dummyColor.hex,
+      mode: isBed ? 'bed' : 'sofa',
+      width: 480,
+      height: 320
+    });
+    setDummyRoomThumbnail(thumb);
+  }, [dummyColor.hex, isBed]);
+
+  // Synchronize dummyColor if roomImage has custom roomColor
+  useEffect(() => {
+    if (roomImage?.isDummyRoom && roomImage.roomColor) {
+      setDummyColor({
+        name: roomImage.roomColor.name,
+        hex: roomImage.roomColor.hex,
+        category: 'neutral',
+        description: 'Selected Room Color'
+      });
+    }
+  }, [roomImage?.id]);
 
   // Stop camera media stream helper
   const stopCamera = useCallback(() => {
@@ -115,7 +149,6 @@ export const RoomUploader: React.FC = () => {
         throw new Error('Camera access is not supported by your current browser.');
       }
 
-      // Check available cameras
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const videoDevices = devices.filter((d) => d.kind === 'videoinput');
@@ -135,7 +168,6 @@ export const RoomUploader: React.FC = () => {
           audio: false
         });
       } catch {
-        // Fallback to basic video constraint if ideal facingMode fails
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
 
@@ -157,7 +189,7 @@ export const RoomUploader: React.FC = () => {
     }
   };
 
-  // Flip between rear (environment) and front (user/webcam) camera
+  // Flip camera
   const toggleCameraFacing = () => {
     const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextFacing);
@@ -211,12 +243,13 @@ export const RoomUploader: React.FC = () => {
         dataUrl: sanitizedDataUrl,
         width: targetWidth,
         height: targetHeight,
-        isSample: false
+        isSample: false,
+        isDummyRoom: false
       });
     }
   };
 
-  // Client-side canvas preprocessing: resizes large photos to optimal dimensions & JPEG format
+  // File upload processor
   const processImageFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
       alert('Please upload a valid image file (JPEG, PNG, WebP).');
@@ -257,7 +290,8 @@ export const RoomUploader: React.FC = () => {
             dataUrl: sanitizedDataUrl,
             width,
             height,
-            isSample: false
+            isSample: false,
+            isDummyRoom: false
           });
         }
         setIsProcessing(false);
@@ -268,6 +302,7 @@ export const RoomUploader: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
+  // Handle Curated Sample Selection
   const handleSelectSample = (sample: SampleRoom) => {
     stopCamera();
     setRoomImage({
@@ -276,9 +311,57 @@ export const RoomUploader: React.FC = () => {
       dataUrl: sample.url,
       width: 1200,
       height: 800,
-      isSample: true
+      isSample: true,
+      isDummyRoom: false
     });
   };
+
+  // Apply Dummy Room with specific Wall Color
+  const applyDummyRoomColor = (colorHex: string, colorName: string) => {
+    setDummyColor({
+      name: colorName,
+      hex: colorHex,
+      category: 'neutral',
+      description: 'Custom Wall Color'
+    });
+
+    const highResUrl = generateDummyRoomDataUrl({
+      colorHex,
+      mode: isBed ? 'bed' : 'sofa',
+      width: 1200,
+      height: 800
+    });
+
+    setRoomImage({
+      id: `dummy-studio-room-${mode}`,
+      name: `Studio Room (${colorName})`,
+      dataUrl: highResUrl,
+      width: 1200,
+      height: 800,
+      isSample: false,
+      isDummyRoom: true,
+      roomColor: {
+        hex: colorHex,
+        name: colorName
+      }
+    });
+  };
+
+  // Select Dummy Room Handler
+  const handleSelectDummyRoom = () => {
+    stopCamera();
+    applyDummyRoomColor(dummyColor.hex, dummyColor.name);
+  };
+
+  // Re-generate Dummy Room if visualizer mode changes (sofa <-> bed)
+  useEffect(() => {
+    if (roomImage?.isDummyRoom) {
+      applyDummyRoomColor(
+        roomImage.roomColor?.hex || dummyColor.hex,
+        roomImage.roomColor?.name || dummyColor.name
+      );
+    }
+  }, [mode]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -303,6 +386,8 @@ export const RoomUploader: React.FC = () => {
       processImageFile(e.target.files[0]);
     }
   };
+
+  const isDummyActive = roomImage?.isDummyRoom === true;
 
   return (
     <div className="w-full space-y-5">
@@ -438,124 +523,206 @@ export const RoomUploader: React.FC = () => {
         </div>
       ) : roomImage ? (
         /* MODE 2: ROOM PHOTO ALREADY LOADED */
-        <div className="relative rounded-xl overflow-hidden border border-[#ebebeb] bg-[#ffffff] group shadow-xs">
-          <div className="relative aspect-video sm:aspect-16/10 w-full overflow-hidden bg-neutral-900">
-            <img
-              src={roomImage.dataUrl}
-              alt={roomImage.name}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
-            />
+            <div className="space-y-4">
+              <div className="relative rounded-xl overflow-hidden border border-[#ebebeb] bg-[#ffffff] group shadow-xs">
+                <div className="relative aspect-video sm:aspect-16/10 w-full overflow-hidden bg-neutral-900">
+                  <img
+                    src={roomImage.dataUrl}
+                    alt={roomImage.name}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
+                  />
 
-            <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-[6px] flex items-center gap-1.5 border border-white/10 shadow-sm">
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="font-medium">{roomImage.name}</span>
-              {roomImage.isSample ? (
-                <span className="text-[10px] text-white/70 ml-1 font-mono uppercase bg-white/10 px-1.5 py-0.5 rounded">
-                  Curated Room
-                </span>
+                  <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-[6px] flex items-center gap-1.5 border border-white/10 shadow-sm">
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="font-medium">{roomImage.name}</span>
+                    {roomImage.isDummyRoom ? (
+                      <span className="text-[10px] text-amber-300 ml-1 font-mono uppercase bg-amber-950/40 border border-amber-500/20 px-1.5 py-0.5 rounded flex items-center gap-1">
+                        <Palette className="w-2.5 h-2.5" />
+                        Custom Color Room
+                      </span>
+                    ) : roomImage.isSample ? (
+                      <span className="text-[10px] text-white/70 ml-1 font-mono uppercase bg-white/10 px-1.5 py-0.5 rounded">
+                        Curated Room
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-emerald-400 ml-1 font-mono uppercase bg-emerald-950/40 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                        Your Room
+                      </span>
+                    )}
+                  </div>
+
+                    <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startCamera('environment')}
+                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
+                        <span>Take Live Photo</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Photo</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* DUMMY ROOM WALL COLOR PICKER PANEL */}
+                {roomImage.isDummyRoom && (
+                  <WallColorPicker
+                    currentColorHex={roomImage.roomColor?.hex || dummyColor.hex}
+                    currentColorName={roomImage.roomColor?.name || dummyColor.name}
+                    onColorChange={applyDummyRoomColor}
+                  />
+                )}
+              </div>
               ) : (
-                <span className="text-[10px] text-emerald-400 ml-1 font-mono uppercase bg-emerald-950/40 border border-emerald-500/20 px-1.5 py-0.5 rounded">
-                  Your Room
-                </span>
-              )}
-            </div>
-
-            <div className="absolute bottom-3 right-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => startCamera('environment')}
-                className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium"
-              >
-                <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
-                <span>Take Live Photo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload Photo</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* MODE 3: EMPTY DROPZONE WITH CAMERA & UPLOAD OPTIONS */
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-xl p-6 sm:p-10 text-center transition-all flex flex-col items-center justify-center min-h-[240px] ${isDragging
-              ? 'border-[#0070f3] bg-[#0070f3]/5'
-              : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-[#ffffff]'
-            }`}
+              /* MODE 3: EMPTY DROPZONE WITH CAMERA, UPLOAD, & DUMMY ROOM OPTIONS */
+              <div
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+          className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center min-h-[240px] ${isDragging
+                    ? 'border-[#0070f3] bg-[#0070f3]/5'
+                    : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-[#ffffff]'
+          }`}
         >
-          <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-3">
-            {isProcessing ? (
-              <RefreshCw className="w-5 h-5 text-[#0070f3] animate-spin" />
-            ) : (
-              <Camera className="w-5 h-5 text-[#171717]" />
-            )}
-          </div>
+              <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-3">
+                {isProcessing ? (
+                  <RefreshCw className="w-5 h-5 text-[#0070f3] animate-spin" />
+                ) : (
+                  <Camera className="w-5 h-5 text-[#171717]" />
+                )}
+              </div>
 
-          <p className="text-sm font-semibold text-[#171717] mb-1">
-            {isProcessing ? 'Optimizing room image...' : `Add your ${roomTypeLabel} photo`}
-          </p>
-          <p className="text-xs text-[#8f8f8f] max-w-sm mb-5">
-            Take a live photo of your room with your camera, or upload an existing photo from your device.
-          </p>
+              <p className="text-sm font-semibold text-[#171717] mb-1">
+                {isProcessing ? 'Optimizing room image...' : `Add your ${roomTypeLabel} photo`}
+              </p>
+              <p className="text-xs text-[#8f8f8f] max-w-sm mb-5">
+                Take a live photo of your room, upload an image, or use our customizable studio dummy room.
+              </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => startCamera('environment')}
-              className="btn-pill-primary text-xs shadow-xs hover:shadow-md cursor-pointer"
-            >
-              <Camera className="w-3.5 h-3.5 text-white" />
-              <span>Take Live Room Photo</span>
-            </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleSelectDummyRoom}
+                  className="btn-pill-primary text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5"
+                >
+                  <Palette className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Use Custom Color Dummy Room</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="btn-pill-secondary text-xs cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" />
-              <span>Browse Photos</span>
-            </button>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => startCamera('environment')}
+                  className="btn-pill-secondary text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[#171717]" />
+                  <span>Take Live Room Photo</span>
+                </button>
 
-          <span className="text-[11px] text-[#a1a1a1] mt-3">
-            Supports JPEG, PNG, or WebP. Drag & drop supported.
-          </span>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="btn-pill-secondary text-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" />
+                  <span>Browse Photos</span>
+                </button>
+              </div>
+
+              <span className="text-[11px] text-[#a1a1a1] mt-3">
+                Supports JPEG, PNG, or WebP. Drag & drop supported.
+              </span>
+            </div>
       )}
 
-      {/* 1-Click Curated Sample Rooms */}
-      <div className="pt-2">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#0070f3]" />
-            <span className="font-mono-eyebrow text-[#171717] text-[11px]">
-              Or Try a Curated Sample {isBed ? 'Bedroom' : 'Living Room'}
-            </span>
-          </div>
-          <span className="text-[11px] text-[#8f8f8f]">1-click test</span>
-        </div>
+            {/* 1-Click Curated Sample Rooms & Dummy Room */}
+            <div className="pt-2">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#0070f3]" />
+                  <span className="font-mono-eyebrow text-[#171717] text-[11px]">
+                    Or Choose a Studio Dummy Room or Curated Sample {isBed ? 'Bedroom' : 'Living Room'}
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#8f8f8f]">1-click test</span>
+              </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {relevantSamples.map((sample) => {
-            const isSelected = roomImage?.id === sample.id;
-            return (
-              <div
-                key={sample.id}
-                onClick={() => handleSelectSample(sample)}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {/* Card 1: Dummy Studio Room with Live Color Swatch */}
+                  <div
+                    onClick={handleSelectDummyRoom}
+                    className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all ${isDummyActive
+                        ? 'border-[#171717] bg-neutral-50 ring-1 ring-[#171717] shadow-xs'
+                        : 'border-[#ebebeb] hover:border-[#171717] bg-white'
+                      }`}
+                  >
+                    <div className="aspect-16/10 rounded overflow-hidden relative mb-1.5 bg-neutral-100 border border-black/5">
+                      {dummyRoomThumbnail ? (
+                        <img
+                          src={dummyRoomThumbnail}
+                          alt="Dummy Studio Room"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div
+                          className="w-full h-full flex items-center justify-center"
+                          style={{ backgroundColor: dummyColor.hex }}
+                        >
+                          <Palette className="w-6 h-6 text-[#171717]/40" />
+                        </div>
+                      )}
+
+                      {/* Tag Badge */}
+                      <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/75 backdrop-blur-xs text-white rounded text-[9px] font-medium flex items-center gap-1">
+                        <Palette className="w-2.5 h-2.5 text-amber-300" />
+                        <span>Custom Color</span>
+                      </div>
+
+                      {isDummyActive && (
+                        <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#171717] text-white flex items-center justify-center shadow-xs">
+                          <Check className="w-2.5 h-2.5" />
+                        </div>
+                      )}
+
+                      {/* Active Color Pill */}
+                      <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1 bg-white/95 backdrop-blur-xs px-1.5 py-0.5 rounded text-[9px] font-mono border border-black/10 shadow-xs">
+                        <span
+                          className="w-2 h-2 rounded-full border border-black/15 shrink-0"
+                          style={{ backgroundColor: dummyColor.hex }}
+                        />
+                        <span className="truncate max-w-[80px]">{dummyColor.name}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between px-1">
+                      <p className="text-[11px] font-medium text-[#171717] truncate">
+                        🎨 Dummy Studio Room
+                      </p>
+                      <span className="text-[10px] text-[#0070f3] font-medium shrink-0">
+                        {isDummyActive ? 'Active' : 'Pick Color'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Cards 2, 3, 4: Real Curated Rooms */}
+                  {relevantSamples.map((sample) => {
+                    const isSelected = roomImage?.id === sample.id;
+                    return (
+                      <div
+                        key={sample.id}
+                        onClick={() => handleSelectSample(sample)}
                 className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all ${isSelected
-                    ? 'border-[#171717] bg-neutral-50 ring-1 ring-[#171717]'
-                    : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
-                  }`}
+                            ? 'border-[#171717] bg-neutral-50 ring-1 ring-[#171717]'
+                            : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
+                }`}
               >
                 <div className="aspect-16/10 rounded overflow-hidden relative mb-1.5 bg-neutral-100">
                   <img

@@ -63,6 +63,11 @@ export interface RoomImage {
   width?: number;
   height?: number;
   isSample?: boolean;
+  isDummyRoom?: boolean;
+  roomColor?: {
+    hex: string;
+    name: string;
+  };
 }
 
 export type PlacementOption = 'center' | 'left_wall' | 'right_wall' | 'near_window' | 'under_light';
@@ -84,6 +89,10 @@ export interface VisualizerRequest {
   preserveSofaDesign?: boolean; // Keep exact sofa color, fabric, and silhouette
   sofaScale?: number; // Relative scale multiplier (e.g. 1.0)
   mode?: VisualizerMode;
+  roomColor?: {
+    hex: string;
+    name: string;
+  };
 }
 
 export interface VisualizerResponse {

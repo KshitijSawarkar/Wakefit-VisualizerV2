@@ -5,30 +5,30 @@ import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { RoomUploader } from './RoomUploader';
 import { SofaSelector } from './SofaSelector';
 import { ResultViewer } from './ResultViewer';
-import { 
-  Home, 
-  Armchair, 
-  Bed, 
-  Sparkles, 
-  Loader2, 
-  AlertCircle, 
-  ShieldCheck, 
+import {
+  Home,
+  Armchair,
+  Bed,
+  Sparkles,
+  Loader2,
+  AlertCircle,
+  ShieldCheck,
   ArrowRight
 } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
-  const { 
-    mode, 
-    setMode, 
-    roomImage, 
-    selectedSofa, 
-    result, 
-    viewResultDirectly, 
-    activeStep, 
-    setActiveStep, 
-    runVisualizer, 
-    stage, 
-    statusMessage 
+  const {
+    mode,
+    setMode,
+    roomImage,
+    selectedSofa,
+    result,
+    viewResultDirectly,
+    activeStep,
+    setActiveStep,
+    runVisualizer,
+    stage,
+    statusMessage
   } = useVisualizerStore();
 
   const [fakeProgress, setFakeProgress] = useState(15);
@@ -72,19 +72,17 @@ export const VisualizerStudio: React.FC = () => {
               {/* Step 1 Tab */}
               <button
                 onClick={() => setActiveStep(1)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
-                  activeStep === 1
+                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${activeStep === 1
                     ? 'border-[#171717] text-[#171717]'
                     : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
-                }`}
+                  }`}
               >
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                  activeStep === 1 
-                    ? 'bg-[#171717] text-white' 
-                    : roomImage 
-                    ? 'bg-emerald-600 text-white' 
-                    : 'bg-[#ebebeb] text-[#4d4d4d]'
-                }`}>
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${activeStep === 1
+                    ? 'bg-[#171717] text-white'
+                    : roomImage
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#ebebeb] text-[#4d4d4d]'
+                  }`}>
                   {roomImage ? '✓' : '1'}
                 </div>
                 <span>1. Select Room</span>
@@ -96,19 +94,17 @@ export const VisualizerStudio: React.FC = () => {
               {/* Step 2 Tab */}
               <button
                 onClick={() => setActiveStep(2)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
-                  activeStep === 2
+                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${activeStep === 2
                     ? 'border-[#171717] text-[#171717]'
                     : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
-                }`}
+                  }`}
               >
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                  activeStep === 2 
-                    ? 'bg-[#171717] text-white' 
-                    : selectedSofa 
-                    ? 'bg-emerald-600 text-white' 
-                    : 'bg-[#ebebeb] text-[#4d4d4d]'
-                }`}>
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${activeStep === 2
+                    ? 'bg-[#171717] text-white'
+                    : selectedSofa
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#ebebeb] text-[#4d4d4d]'
+                  }`}>
                   {selectedSofa ? '✓' : '2'}
                 </div>
                 <span>2. Choose {itemLabel}</span>
@@ -123,22 +119,20 @@ export const VisualizerStudio: React.FC = () => {
               <div className="inline-flex p-1 bg-[#f2f2f2] rounded-full border border-[#ebebeb]">
                 <button
                   onClick={() => setMode('sofa')}
-                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
-                    mode === 'sofa'
+                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${mode === 'sofa'
                       ? 'bg-white text-[#171717] shadow-xs'
                       : 'text-[#8f8f8f] hover:text-[#171717]'
-                  }`}
+                    }`}
                 >
                   <Armchair className="w-3.5 h-3.5" />
                   <span>Sofa Studio</span>
                 </button>
                 <button
                   onClick={() => setMode('bed')}
-                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
-                    mode === 'bed'
+                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${mode === 'bed'
                       ? 'bg-white text-[#171717] shadow-xs'
                       : 'text-[#8f8f8f] hover:text-[#171717]'
-                  }`}
+                    }`}
                 >
                   <Bed className="w-3.5 h-3.5" />
                   <span>Bed Studio</span>
@@ -238,7 +232,7 @@ export const VisualizerStudio: React.FC = () => {
 
                       {/* Progress bar track */}
                       <div className="w-full h-1.5 bg-[#ebebeb] rounded-full overflow-hidden">
-                        <div 
+                        <div
                           className="h-full bg-[#171717] rounded-full transition-all duration-500 ease-out"
                           style={{ width: `${fakeProgress}%` }}
                         />
@@ -312,12 +306,16 @@ export const VisualizerStudio: React.FC = () => {
                           {roomImage.name}
                         </p>
                         <p className="text-[11px] text-[#8f8f8f]">
-                          {roomImage.isSample ? 'Curated Sample Room' : 'Custom Uploaded Photo'}
+                          {roomImage.isDummyRoom
+                            ? `Custom Color (${roomImage.roomColor?.name || 'Studio Room'})`
+                            : roomImage.isSample
+                              ? 'Curated Sample Room'
+                              : 'Custom Uploaded Photo'}
                         </p>
                       </div>
                     </div>
                   ) : (
-                    <div 
+                    <div
                       onClick={() => setActiveStep(1)}
                       className="p-3 rounded-lg bg-neutral-50 border border-dashed border-[#ebebeb] text-xs text-[#8f8f8f] text-center cursor-pointer hover:border-[#8f8f8f] touch-manipulation"
                     >
@@ -354,7 +352,7 @@ export const VisualizerStudio: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div 
+                    <div
                       onClick={() => setActiveStep(2)}
                       className="p-3 rounded-lg bg-neutral-50 border border-dashed border-[#ebebeb] text-xs text-[#8f8f8f] text-center cursor-pointer hover:border-[#8f8f8f] touch-manipulation"
                     >
