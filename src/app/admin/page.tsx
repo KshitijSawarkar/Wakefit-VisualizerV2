@@ -922,28 +922,27 @@ export default function AdminPage() {
       </div>
 
       {/* Footer */}
-      <footer className="mt-16 border-t border-[#ebebeb] py-10 text-xs text-[#8f8f8f] bg-[#fafafa]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center gap-6">
+      <footer className="mt-8 border-t border-[#ebebeb] py-4 text-xs text-[#8f8f8f] bg-[#fafafa]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</p>
           <a
             href="https://www.linkedin.com/in/kshitijas"
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-3 px-6 py-2.5 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
+            className="group inline-flex items-center gap-2 px-3.5 py-1.5 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
             title="Connect with Kshitij Sawarkar on LinkedIn"
           >
-            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-[#0077b5]/10 text-[#0077b5] group-hover:bg-[#0077b5] group-hover:text-white transition-colors shrink-0">
-              <Linkedin className="w-3.5 h-3.5 fill-current" />
+            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[#0077b5]/10 text-[#0077b5] group-hover:bg-[#0077b5] group-hover:text-white transition-colors shrink-0">
+              <Linkedin className="w-3 h-3 fill-current" />
             </span>
-            <span className="text-xs text-[#4d4d4d] group-hover:text-[#171717] font-medium transition-colors">
+            <span>
               Designed and Developed by{' '}
-              <strong className="text-[#171717] font-semibold underline underline-offset-4 decoration-[#ebebeb] group-hover:decoration-[#171717] transition-colors">
+              <strong className="text-[#171717] font-semibold underline underline-offset-2 decoration-[#ebebeb] group-hover:decoration-[#171717]">
                 Kshitij Sawarkar
               </strong>
             </span>
-            <ExternalLink className="w-3.5 h-3.5 text-[#8f8f8f] group-hover:text-[#171717] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0" />
+            <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
           </a>
-
-          <p>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</p>
         </div>
       </footer>
 
