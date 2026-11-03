@@ -172,8 +172,7 @@ export default function AdminPage() {
         sessionStorage.setItem('wakefit_admin_session', 'true');
         setAuthError('');
       } else {
-        setAuthError('Incorrect passcode. Use default: wakefit2026');
-        setAuthError(`Incorrect passcode. Default is: wakefit2026`);
+        setAuthError('Incorrect passcode. Please try again.');
       }
     };
 
@@ -403,7 +402,7 @@ export default function AdminPage() {
               <Link href="/" className="hover:text-[#171717] flex items-center gap-1 transition-colors">
                 ← Return to Visualizer
               </Link>
-              <span className="font-mono text-[11px] text-[#a1a1a1]">Default: wakefit2026</span>
+              <span className="font-mono text-[11px] text-[#a1a1a1]">Restricted Access</span>
             </div>
           </div>
         </main>
