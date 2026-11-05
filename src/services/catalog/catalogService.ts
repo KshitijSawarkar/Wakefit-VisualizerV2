@@ -302,7 +302,7 @@ export const BED_CATALOG: SofaItem[] = [
 
 export function normalizeImageUrl(url: string | null | undefined): string {
   if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
+  let trimmed = url.trim();
 
   // 1. Google Drive: auto-convert share links to direct inline-displayable CDN image URLs
   const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
@@ -316,6 +316,56 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   // 2. Dropbox: convert dl=0 to raw=1
   if (trimmed.includes('dropbox.com')) {
     return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+  }
+
+  // 3. Wakefit & ImageKit (e.g. images.wakefit.co, *.imagekit.io, or URLs with ?tr=)
+  // Ensure f-jpg format is forced so CDNs deliver genuine JPEG rather than WebP or AVIF
+  try {
+    const parsed = new URL(trimmed);
+    const isImageKit = parsed.hostname.includes('wakefit.co') || 
+                       parsed.hostname.includes('imagekit.io') || 
+                       parsed.searchParams.has('tr');
+    if (isImageKit) {
+      let tr = parsed.searchParams.get('tr') || '';
+      if (tr) {
+        let newTr = tr.replace(/f-(webp|avif|auto|png)/gi, 'f-jpg');
+        if (!newTr.includes('f-jpg')) {
+          newTr = newTr ? `${newTr},f-jpg` : 'f-jpg';
+        }
+        parsed.searchParams.set('tr', newTr);
+      } else {
+        parsed.searchParams.set('tr', 'f-jpg');
+      }
+      return parsed.toString();
+    }
+
+    // 4. Unsplash
+    if (parsed.hostname.includes('unsplash.com')) {
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('fm', 'jpg');
+      return parsed.toString();
+    }
+
+    // 5. Imgix
+    if (parsed.hostname.includes('imgix.net')) {
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('fm', 'jpg');
+      return parsed.toString();
+    }
+
+    // 6. Cloudinary
+    if (parsed.hostname.includes('cloudinary.com')) {
+      return trimmed.replace(/\/f_(auto|webp|avif)\//gi, '/f_jpg/');
+    }
+
+    // 7. Shopify CDN
+    if (parsed.hostname.includes('cdn.shopify.com')) {
+      parsed.searchParams.set('format', 'jpg');
+      return parsed.toString();
+    }
+  } catch {
+    // If not a parseable URL (e.g. data URL or relative path), return trimmed as-is
+    return trimmed;
   }
 
   return trimmed;
@@ -677,7 +727,7 @@ export class CatalogService {
               },
               price: `₹${Number(r.price).toLocaleString('en-IN')}`,
               mrp: r.mrp ? `₹${Number(r.mrp).toLocaleString('en-IN')}` : undefined,
-              cutoutImage: r.image_url,
+              cutoutImage: normalizeImageUrl(r.image_url),
               aiPromptTag: `${r.product_name} ${r.variant} in ${r.color} ${r.fabric}`,
               dimensions: resolvedDim.formatted,
               product_url: resolvedUrl,
@@ -700,7 +750,7 @@ export class CatalogService {
             fabric: firstRow.fabric,
             colors: Array.from(colorMap.values()),
             price: `₹${Number(firstRow.price).toLocaleString('en-IN')}`,
-            imageUrl: firstRow.image_url,
+            imageUrl: normalizeImageUrl(firstRow.image_url),
             tag: firstRow.tag || 'Best Seller',
             description: firstRow.description || `${productName} with customizable seating configurations and premium fabrics.`,
             sku: firstRow.sku,

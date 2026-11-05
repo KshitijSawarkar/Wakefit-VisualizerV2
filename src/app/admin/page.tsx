@@ -131,6 +131,9 @@ export default function AdminPage() {
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'variant' | 'model'; id: string } | null>(null);
 
+  // Schema capability detection (whether height/width/length/product_url exist in Supabase tables)
+  const [isSchemaUpToDate, setIsSchemaUpToDate] = useState<boolean>(true);
+
   // Check saved session on mount
   useEffect(() => {
     const saved = sessionStorage.getItem('wakefit_admin_session');
@@ -159,6 +162,12 @@ export default function AdminPage() {
 
       if (mErr) throw mErr;
       setModels(mData || []);
+
+      if (mData && mData.length > 0) {
+        const first = mData[0];
+        const hasHeight = 'height' in first || 'product_url' in first;
+        setIsSchemaUpToDate(hasHeight);
+      }
 
       // 2. Fetch variants
       const { data: vData, error: vErr } = await supabase
@@ -304,1364 +313,1434 @@ export default function AdminPage() {
     if (!supabase) return;
 
     try {
-      if (modalMode === 'add') {
-        const { error } = await supabase.from('variants').insert([variantFormData]);
+        let toSend: any = { ...variantFormData };
+        let { error } = (modalMode === 'add')
+          ? await supabase.from('variants').insert([toSend])
+          : await supabase.from('variants').update(toSend).eq('sku', toSend.sku);
+
+        // Gracefully handle missing dimension/link columns if user hasn't run add_product_columns.sql yet
+        if (error && error.message && error.message.includes('Could not find the') && error.message.includes('column')) {
+          const safeVariantCols = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'gallery_images', 'swatch_image', 'is_available'];
+          const fallback: any = {};
+          for (const k of safeVariantCols) {
+            if (toSend[k] !== undefined) fallback[k] = toSend[k];
+          }
+          const retry = (modalMode === 'add')
+            ? await supabase.from('variants').insert([fallback])
+            : await supabase.from('variants').update(fallback).eq('sku', fallback.sku);
+          if (retry.error) throw retry.error;
+
+          triggerToast(`Saved SKU: ${toSend.sku} (Run add_product_columns.sql to save dimensions)`);
+          setIsVariantModalOpen(false);
+          fetchData();
+          return;
+        }
+
         if (error) throw error;
-        triggerToast(`Added SKU: ${variantFormData.sku}`);
-      } else {
-        const { error } = await supabase
-          .from('variants')
-          .update(variantFormData)
-          .eq('sku', variantFormData.sku);
-        if (error) throw error;
-        triggerToast(`Updated SKU: ${variantFormData.sku}`);
+        triggerToast(modalMode === 'add' ? `Added SKU: ${variantFormData.sku}` : `Updated SKU: ${variantFormData.sku}`);
+
+        setIsVariantModalOpen(false);
+        fetchData();
+      } catch (err: any) {
+        console.error('Error saving variant:', err);
+        if (err.code === '42501') {
+          alert(
+            'Supabase Row-Level Security blocked this update.\n\nPlease run the SQL snippet in supabase/enable_admin_writes.sql inside your Supabase SQL editor once to grant admin write permissions.'
+          );
+        } else {
+          alert(`Error saving variant: ${err.message || 'Unknown error'}`);
+        }
       }
+    };
 
-      setIsVariantModalOpen(false);
-      fetchData();
-    } catch (err: any) {
-      console.error('Error saving variant:', err);
-      if (err.code === '42501') {
-        alert(
-          'Supabase Row-Level Security blocked this update.\n\nPlease run the SQL snippet in supabase/enable_admin_writes.sql inside your Supabase SQL editor once to grant admin write permissions.'
-        );
-      } else {
-        alert(`Error saving variant: ${err.message || 'Unknown error'}`);
+    // Delete handler
+    const confirmDelete = async () => {
+      if (!deleteTarget || !supabase) return;
+      try {
+        if (deleteTarget.type === 'variant') {
+          const { error } = await supabase.from('variants').delete().eq('sku', deleteTarget.id);
+          if (error) throw error;
+          triggerToast(`Deleted variant ${deleteTarget.id}`);
+        } else {
+          const { error } = await supabase.from('models').delete().eq('model_name', deleteTarget.id);
+          if (error) throw error;
+          triggerToast(`Deleted model ${deleteTarget.id}`);
+        }
+        setDeleteTarget(null);
+        fetchData();
+      } catch (err: any) {
+        console.error('Delete error:', err);
+        alert(`Error deleting item: ${err.message}`);
       }
-    }
-  };
+    };
 
-  // Delete handler
-  const confirmDelete = async () => {
-    if (!deleteTarget || !supabase) return;
-    try {
-      if (deleteTarget.type === 'variant') {
-        const { error } = await supabase.from('variants').delete().eq('sku', deleteTarget.id);
-        if (error) throw error;
-        triggerToast(`Deleted variant ${deleteTarget.id}`);
-      } else {
-        const { error } = await supabase.from('models').delete().eq('model_name', deleteTarget.id);
-        if (error) throw error;
-        triggerToast(`Deleted model ${deleteTarget.id}`);
+    // Export CSV
+    const exportVariantsToCsv = () => {
+      if (variants.length === 0) {
+        alert('No variants to export.');
+        return;
       }
-      setDeleteTarget(null);
-      fetchData();
-    } catch (err: any) {
-      console.error('Delete error:', err);
-      alert(`Error deleting item: ${err.message}`);
-    }
-  };
+      const headers = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'product_url', 'length', 'width', 'height', 'is_available'];
+      const rows = variants.map((v) => [
+        `"${v.sku}"`,
+        `"${v.model_name}"`,
+        `"${v.variant}"`,
+        `"${v.fabric}"`,
+        `"${v.color}"`,
+        `"${v.color_hex}"`,
+        v.price,
+        v.mrp || '',
+        `"${v.image_url}"`,
+        `"${v.product_url || v.product_link || ''}"`,
+        `"${v.length || ''}"`,
+        `"${v.width || ''}"`,
+        `"${v.height || ''}"`,
+        v.is_available ? 'true' : 'false'
+      ]);
 
-  // Export CSV
-  const exportVariantsToCsv = () => {
-    if (variants.length === 0) {
-      alert('No variants to export.');
-      return;
-    }
-    const headers = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'product_url', 'length', 'width', 'height', 'is_available'];
-    const rows = variants.map((v) => [
-      `"${v.sku}"`,
-      `"${v.model_name}"`,
-      `"${v.variant}"`,
-      `"${v.fabric}"`,
-      `"${v.color}"`,
-      `"${v.color_hex}"`,
-      v.price,
-      v.mrp || '',
-      `"${v.image_url}"`,
-      `"${v.product_url || v.product_link || ''}"`,
-      `"${v.length || ''}"`,
-      `"${v.width || ''}"`,
-      `"${v.height || ''}"`,
-      v.is_available ? 'true' : 'false'
-    ]);
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `wakefit_sofa_variants_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      triggerToast('Catalog exported to CSV successfully');
+    };
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `wakefit_sofa_variants_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    triggerToast('Catalog exported to CSV successfully');
-  };
+    // Copy SKU
+    const copyToClipboard = (text: string) => {
+      navigator.clipboard.writeText(text);
+      setCopiedSku(text);
+      setTimeout(() => setCopiedSku(null), 2000);
+    };
 
-  // Copy SKU
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedSku(text);
-    setTimeout(() => setCopiedSku(null), 2000);
-  };
+    // Unique lists for filter dropdowns
+    const uniqueVariantTypes = useMemo(() => {
+      const set = new Set<string>();
+      variants.forEach((v) => v.variant && set.add(v.variant));
+      return Array.from(set);
+    }, [variants]);
 
-  // Unique lists for filter dropdowns
-  const uniqueVariantTypes = useMemo(() => {
-    const set = new Set<string>();
-    variants.forEach((v) => v.variant && set.add(v.variant));
-    return Array.from(set);
-  }, [variants]);
-
-  // If not authenticated, show passcode screen
-  if (!isAuthenticated) {
-    return (
-      <main className="min-h-screen bg-[#fafafa] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white border border-[#ebebeb] rounded-2xl p-8 shadow-sm text-center">
-          <div className="w-12 h-12 rounded-xl bg-[#171717] text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
-            <Lock className="w-5 h-5" />
-          </div>
-
-          <h1 className="text-xl font-semibold text-[#171717] tracking-tight mb-1">
-            Wakefit Catalog Studio
-          </h1>
-          <p className="text-xs text-[#8f8f8f] mb-6">
-            Enter authorized passcode to manage models, variants, and pricing
-          </p>
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter admin passcode"
-                className="w-full px-4 py-2.5 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-sm text-[#171717] placeholder-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all text-center tracking-widest font-mono"
-                autoFocus
-              />
-              {authError && <p className="text-xs text-red-500 mt-2">{authError}</p>}
+    // If not authenticated, show passcode screen
+    if (!isAuthenticated) {
+      return (
+        <main className="min-h-screen bg-[#fafafa] flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border border-[#ebebeb] rounded-2xl p-8 shadow-sm text-center">
+            <div className="w-12 h-12 rounded-xl bg-[#171717] text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <Lock className="w-5 h-5" />
             </div>
 
-            <button
-              type="submit"
-              className="w-full py-2.5 px-4 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
-            >
-              Access Catalog Dashboard
-            </button>
-          </form>
+            <h1 className="text-xl font-semibold text-[#171717] tracking-tight mb-1">
+              Wakefit Catalog Studio
+            </h1>
+            <p className="text-xs text-[#8f8f8f] mb-6">
+              Enter authorized passcode to manage models, variants, and pricing
+            </p>
 
-          <div className="mt-6 pt-6 border-t border-[#ebebeb] flex items-center justify-between text-xs text-[#8f8f8f]">
-            <Link href="/" className="hover:text-[#171717] flex items-center gap-1 transition-colors">
-              ← Return to Visualizer
-            </Link>
-            <span className="font-mono text-[11px] text-[#a1a1a1]">Restricted Access</span>
-          </div>
-        </div>
-
-        <div className="mt-4 text-center">
-          <a
-            href="https://www.linkedin.com/in/kshitijas"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
-          >
-            <Linkedin className="w-3.5 h-3.5 text-[#0077b5] fill-current" />
-            <span>
-              Designed and Developed by{' '}
-              <strong className="text-[#171717] font-semibold underline underline-offset-4 decoration-[#ebebeb] group-hover:decoration-[#171717]">
-                Kshitij Sawarkar
-              </strong>
-            </span>
-            <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
-          </a>
-        </div>
-      </main>
-    );
-  }
-
-  return (
-    <main className="min-h-screen bg-[#fafafa] text-[#171717]">
-      {/* Toast Notification */}
-      {successToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#171717] text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{successToast}</span>
-        </div>
-      )}
-
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#ebebeb]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="w-8 h-8 rounded-lg bg-[#171717] text-white flex items-center justify-center hover:scale-105 transition-transform"
-              title="Back to Visualizer"
-            >
-              <Armchair className="w-4 h-4" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm sm:text-base text-[#171717] tracking-tight">
-                  Wakefit Catalog Administration
-                </span>
-                <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Supabase Live
-                </span>
-              </div>
-              <p className="text-[11px] text-[#8f8f8f] hidden sm:block">
-                Connected to project <span className="font-mono">azdbeijixoihiswcjozq</span> (11 Models, 2 Sheets)
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-xs text-[#4d4d4d] hover:text-[#171717] px-3 py-1.5 rounded-md hover:bg-[#f2f2f2] transition-colors flex items-center gap-1"
-            >
-              <span>View Visualizer</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
-
-            <button
-              onClick={handleLogout}
-              className="text-xs text-red-600 hover:text-red-700 px-3 py-1.5 rounded-md hover:bg-red-50 transition-colors flex items-center gap-1 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Metric Cards Banner */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Sofa Models
-            </span>
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#171717] tracking-tight">{models.length}</span>
-              <span className="text-xs text-[#8f8f8f]">Sheet 1 (`models`)</span>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Active SKUs & Variants
-            </span>
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#171717] tracking-tight">{variants.length}</span>
-              <span className="text-xs text-[#8f8f8f]">Sheet 2 (`variants`)</span>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Seating Configurations
-            </span>
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#171717] tracking-tight">
-                {uniqueVariantTypes.length || 6}
-              </span>
-              <span className="text-xs text-[#8f8f8f]">1S, 2S, 3S, Corner, etc.</span>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Price Range
-            </span>
-            <div className="flex items-baseline justify-between">
-              <span className="text-lg font-bold text-[#171717] tracking-tight">
-                {variants.length > 0
-                  ? `₹${Math.min(...variants.map((v) => v.price)).toLocaleString('en-IN')} - ₹${Math.max(
-                    ...variants.map((v) => v.price)
-                  ).toLocaleString('en-IN')}`
-                  : '₹0'}
-              </span>
-              <span className="text-[11px] text-[#8f8f8f]">INR</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Tab Buttons */}
-        <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveTab('variants')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'variants'
-                ? 'bg-[#171717] text-white shadow-xs'
-                : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
-                }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Variants Sheet ({variants.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('models')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'models'
-                ? 'bg-[#171717] text-white shadow-xs'
-                : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
-                }`}
-            >
-              <Armchair className="w-3.5 h-3.5" />
-              <span>Models Sheet ({models.length})</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={exportVariantsToCsv}
-              className="px-3 py-1.5 text-xs font-medium text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export CSV</span>
-            </button>
-
-            <button
-              onClick={fetchData}
-              disabled={loading}
-              className="p-2 text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors cursor-pointer"
-              title="Refresh from Supabase"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-        </div>
-
-        {/* VARIANTS TAB CONTENT */}
-        {activeTab === 'variants' && (
-          <div className="space-y-4">
-            {/* Filter & Search Bar */}
-            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
-              <div className="relative w-full md:w-80">
-                <Search className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-1/2 -translate-y-1/2" />
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
                 <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by SKU, Model, Fabric, Color..."
-                  className="w-full pl-9 pr-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] placeholder-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all"
+                  type="password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Enter admin passcode"
+                  className="w-full px-4 py-2.5 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-sm text-[#171717] placeholder-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all text-center tracking-widest font-mono"
+                  autoFocus
                 />
+                {authError && <p className="text-xs text-red-500 mt-2">{authError}</p>}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                {/* Model Filter */}
-                <select
-                  value={modelFilter}
-                  onChange={(e) => setModelFilter(e.target.value)}
-                  className="px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] transition-all"
-                >
-                  <option value="all">All Models ({models.length})</option>
-                  {models.map((m) => (
-                    <option key={m.model_name} value={m.model_name}>
-                      {m.model_name}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Seating Filter */}
-                <select
-                  value={variantTypeFilter}
-                  onChange={(e) => setVariantTypeFilter(e.target.value)}
-                  className="px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] transition-all"
-                >
-                  <option value="all">All Seating Types</option>
-                  {uniqueVariantTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Add Variant Button */}
-                <button
-                  onClick={openAddVariantModal}
-                  className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ml-auto md:ml-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Variant</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Variants Table */}
-            <div className="bg-white border border-[#ebebeb] rounded-xl overflow-hidden shadow-2xs">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#fafafa] border-b border-[#ebebeb] text-[#8f8f8f] uppercase text-[10px] font-semibold tracking-wider">
-                    <tr>
-                      <th className="px-4 py-3">Product / Image</th>
-                      <th className="px-4 py-3">SKU ID</th>
-                      <th className="px-4 py-3">Model</th>
-                      <th className="px-4 py-3">Seating</th>
-                      <th className="px-4 py-3">Dimensions (L × W × H)</th>
-                      <th className="px-4 py-3">Fabric</th>
-                      <th className="px-4 py-3">Color</th>
-                      <th className="px-4 py-3">Selling Price</th>
-                      <th className="px-4 py-3">Product Link</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#ebebeb]">
-                    {loading && variants.length === 0 ? (
-                      <tr>
-                        <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#171717]" />
-                          Loading variants from Supabase...
-                        </td>
-                      </tr>
-                    ) : filteredVariants.length === 0 ? (
-                      <tr>
-                        <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
-                          No variants found matching your filters.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredVariants.map((v) => (
-                        <tr key={v.sku} className="hover:bg-[#fafafa] transition-colors group">
-                          {/* Image preview */}
-                          <td className="px-4 py-3">
-                            <div className="w-12 h-10 rounded-md bg-[#f2f2f2] border border-[#ebebeb] overflow-hidden flex items-center justify-center shrink-0">
-                              {v.image_url ? (
-                                <img
-                                  src={v.image_url}
-                                  alt={v.sku}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                  onError={(e) => {
-                                    (e.target as HTMLElement).style.display = 'none';
-                                  }}
-                                />
-                              ) : (
-                                <ImageIcon className="w-4 h-4 text-[#a1a1a1]" />
-                              )}
-                            </div>
-                          </td>
-
-                          {/* SKU */}
-                          <td className="px-4 py-3 font-mono text-[11px] text-[#171717] font-medium">
-                            <button
-                              onClick={() => copyToClipboard(v.sku)}
-                              className="flex items-center gap-1.5 hover:text-black cursor-pointer group/copy"
-                              title="Click to copy SKU"
-                            >
-                              <span>{v.sku}</span>
-                              {copiedSku === v.sku ? (
-                                <Check className="w-3 h-3 text-emerald-600" />
-                              ) : (
-                                <Copy className="w-3 h-3 text-[#a1a1a1] opacity-0 group-hover/copy:opacity-100 transition-opacity" />
-                              )}
-                            </button>
-                          </td>
-
-                          {/* Model */}
-                          <td className="px-4 py-3 font-medium text-[#171717]">
-                            {v.model_name}
-                          </td>
-
-                          {/* Seating */}
-                          <td className="px-4 py-3">
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#f2f2f2] text-[#4d4d4d] border border-[#ebebeb]">
-                              {v.variant}
-                            </span>
-                          </td>
-
-                          {/* Dimensions */}
-                          <td className="px-4 py-3 text-[#4d4d4d] font-mono text-[11px]">
-                            {(() => {
-                              const dim = resolveDimensions(v.variant, v.model_name, undefined, v.length, v.width, v.height);
-                              return (
-                                <span className="bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb]">
-                                  {dim.formatted}
-                                </span>
-                              );
-                            })()}
-                          </td>
-
-                          {/* Fabric */}
-                          <td className="px-4 py-3 text-[#4d4d4d]">
-                            {v.fabric}
-                          </td>
-
-                          {/* Color */}
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="w-3.5 h-3.5 rounded-full border border-black/15 shadow-2xs shrink-0"
-                                style={{ backgroundColor: v.color_hex || '#999999' }}
-                              />
-                              <span className="text-[#4d4d4d]">{v.color}</span>
-                            </div>
-                          </td>
-
-                          {/* Price */}
-                          <td className="px-4 py-3">
-                            <div className="flex flex-col">
-                              <span className="font-semibold text-[#171717]">
-                                ₹{v.price.toLocaleString('en-IN')}
-                              </span>
-                              {v.mrp && v.mrp > v.price && (
-                                <span className="text-[10px] text-[#8f8f8f] line-through">
-                                  ₹{v.mrp.toLocaleString('en-IN')}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Product Link */}
-                          <td className="px-4 py-3">
-                            {(() => {
-                              const url = resolveProductUrl(v.model_name, undefined, v.product_url || v.product_link);
-                              return (
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
-                                  title={url}
-                                >
-                                  <span>Wakefit</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                              );
-                            })()}
-                          </td>
-
-                          {/* Status */}
-                          <td className="px-4 py-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${v.is_available
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-neutral-100 text-[#8f8f8f] border-[#ebebeb]'
-                                }`}
-                            >
-                              {v.is_available ? 'Active' : 'Disabled'}
-                            </span>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => openEditVariantModal(v)}
-                                className="p-1.5 text-[#4d4d4d] hover:text-[#171717] hover:bg-[#f2f2f2] rounded transition-colors cursor-pointer"
-                                title="Edit Variant"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => setDeleteTarget({ type: 'variant', id: v.sku })}
-                                className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors cursor-pointer"
-                                title="Delete Variant"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MODELS TAB CONTENT */}
-        {activeTab === 'models' && (
-          <div className="space-y-4">
-            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <h2 className="text-sm font-semibold text-[#171717]">Sheet 1: Models Grouping (Sofas & Beds)</h2>
-                <p className="text-xs text-[#8f8f8f]">
-                  Wakefit silhouettes for sofas, sectionals, recliners, and beds.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 bg-[#fafafa] border border-[#ebebeb] p-1 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => setModelCategoryFilter('all')}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'all' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
-                      }`}
-                  >
-                    All ({models.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModelCategoryFilter('sofa')}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'sofa' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
-                      }`}
-                  >
-                    Sofas ({models.filter(m => m.category === 'sofa').length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModelCategoryFilter('bed')}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'bed' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
-                      }`}
-                  >
-                    Beds ({models.filter(m => m.category === 'bed').length})
-                  </button>
-                </div>
-
-                <button
-                  onClick={() => {
-                    setModelFormData({
-                      model_name: '',
-                      category: modelCategoryFilter === 'bed' ? 'bed' : 'sofa',
-                      style: modelCategoryFilter === 'bed' ? 'Upholstered Bed' : 'Contemporary',
-                      description: '',
-                      hero_image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
-                      tag: 'New',
-                      sort_order: models.length + 1,
-                      is_active: true
-                    });
-                    setIsModelModalOpen(true);
-                  }}
-                  className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Model</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {models
-                .filter((m) => modelCategoryFilter === 'all' || m.category === modelCategoryFilter)
-                .map((m) => {
-                  const modelVariantsCount = variants.filter((v) => v.model_name === m.model_name).length;
-                  return (
-                    <div
-                      key={m.model_name}
-                      className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs flex flex-col justify-between hover:border-[#171717] transition-all"
-                    >
-                      <div>
-                        <div className="w-full h-40 bg-[#f2f2f2] rounded-lg overflow-hidden mb-3 border border-[#ebebeb] relative">
-                          <img
-                            src={m.hero_image}
-                            alt={m.model_name}
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="absolute top-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
-                            {m.tag || 'Popular'}
-                          </span>
-                          <span className={`absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-md backdrop-blur-xs ${m.category === 'bed' ? 'bg-amber-900/80 text-amber-100' : 'bg-black/70 text-white'
-                            }`}>
-                            {m.category === 'bed' ? '🛏️ Bed' : '🛋️ Sofa'}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between mb-1">
-                          <h3 className="font-semibold text-base text-[#171717]">{m.model_name}</h3>
-                          <span className="text-[11px] text-[#8f8f8f] font-mono">
-                            {modelVariantsCount} {modelVariantsCount === 1 ? 'variant' : 'variants'}
-                          </span>
-                        </div>
-
-                        <p className="text-xs font-medium text-[#4d4d4d] mb-1">{m.style}</p>
-                        <p className="text-[11px] text-[#8f8f8f] line-clamp-2 mb-2">{m.description}</p>
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#ebebeb]">
-                          <span className="text-[10px] font-mono bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
-                            📐 {resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height).formatted}
-                          </span>
-                          <a
-                            href={resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
-                          >
-                            <span>Wakefit Product</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        </div>
-                      </div>
-
-                      <div className="pt-3 mt-3 border-t border-[#ebebeb] flex items-center justify-between">
-                        <span className="text-[10px] text-[#8f8f8f] font-mono">
-                          Sort Order: {m.sort_order}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => {
-                              const resolvedDim = resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height);
-                              const resolvedUrl = resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link);
-                              setModelFormData({
-                                ...m,
-                                length: m.length || resolvedDim.length,
-                                width: m.width || resolvedDim.width,
-                                height: m.height || resolvedDim.height,
-                                product_url: m.product_url || m.product_link || resolvedUrl,
-                                product_link: m.product_link || m.product_url || resolvedUrl
-                              });
-                              setIsModelModalOpen(true);
-                            }}
-                            className="p-1.5 text-[#4d4d4d] hover:text-[#171717] hover:bg-[#f2f2f2] rounded transition-colors cursor-pointer"
-                            title="Edit Model"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteTarget({ type: 'model', id: m.model_name })}
-                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors cursor-pointer"
-                            title="Delete Model"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <footer className="mt-8 border-t border-[#ebebeb] py-4 text-xs text-[#8f8f8f] bg-[#fafafa]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</p>
-          <a
-            href="https://www.linkedin.com/in/kshitijas"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 px-3.5 py-1.5 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
-            title="Connect with Kshitij Sawarkar on LinkedIn"
-          >
-            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[#0077b5]/10 text-[#0077b5] group-hover:bg-[#0077b5] group-hover:text-white transition-colors shrink-0">
-              <Linkedin className="w-3 h-3 fill-current" />
-            </span>
-            <span>
-              Designed and Developed by{' '}
-              <strong className="text-[#171717] font-semibold underline underline-offset-2 decoration-[#ebebeb] group-hover:decoration-[#171717]">
-                Kshitij Sawarkar
-              </strong>
-            </span>
-            <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
-          </a>
-        </div>
-      </footer>
-
-      {/* ADD / EDIT VARIANT MODAL */}
-      {isVariantModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[#ebebeb] mb-5">
-              <div>
-                <h3 className="text-base font-semibold text-[#171717]">
-                  {modalMode === 'add' ? 'Add New Sofa Variant' : 'Edit Variant'}
-                </h3>
-                <p className="text-xs text-[#8f8f8f]">
-                  Populate Sheet 2 (`variants`) with seating, fabric, color, price & image
-                </p>
-              </div>
               <button
-                onClick={() => setIsVariantModalOpen(false)}
-                className="text-[#8f8f8f] hover:text-[#171717] text-lg font-bold p-1 cursor-pointer"
+                type="submit"
+                className="w-full py-2.5 px-4 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
               >
-                ✕
+                Access Catalog Dashboard
+              </button>
+            </form>
+
+            <div className="mt-6 pt-6 border-t border-[#ebebeb] flex items-center justify-between text-xs text-[#8f8f8f]">
+              <Link href="/" className="hover:text-[#171717] flex items-center gap-1 transition-colors">
+                ← Return to Visualizer
+              </Link>
+              <span className="font-mono text-[11px] text-[#a1a1a1]">Restricted Access</span>
+            </div>
+          </div>
+
+          <div className="mt-4 text-center">
+            <a
+              href="https://www.linkedin.com/in/kshitijas"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
+            >
+              <Linkedin className="w-3.5 h-3.5 text-[#0077b5] fill-current" />
+              <span>
+                Designed and Developed by{' '}
+                <strong className="text-[#171717] font-semibold underline underline-offset-4 decoration-[#ebebeb] group-hover:decoration-[#171717]">
+                  Kshitij Sawarkar
+                </strong>
+              </span>
+              <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
+            </a>
+          </div>
+        </main>
+      );
+    }
+
+    return (
+      <main className="min-h-screen bg-[#fafafa] text-[#171717]">
+        {/* Toast Notification */}
+        {successToast && (
+          <div className="fixed bottom-6 right-6 z-50 bg-[#171717] text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <span>{successToast}</span>
+          </div>
+        )}
+
+        {/* Top Navigation Bar */}
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#ebebeb]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/"
+                className="w-8 h-8 rounded-lg bg-[#171717] text-white flex items-center justify-center hover:scale-105 transition-transform"
+                title="Back to Visualizer"
+              >
+                <Armchair className="w-4 h-4" />
+              </Link>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-sm sm:text-base text-[#171717] tracking-tight">
+                    Wakefit Catalog Administration
+                  </span>
+                  <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Supabase Live
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#8f8f8f] hidden sm:block">
+                  Connected to project <span className="font-mono">azdbeijixoihiswcjozq</span> (11 Models, 2 Sheets)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Link
+                href="/"
+                className="text-xs text-[#4d4d4d] hover:text-[#171717] px-3 py-1.5 rounded-md hover:bg-[#f2f2f2] transition-colors flex items-center gap-1"
+              >
+                <span>View Visualizer</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+
+              <button
+                onClick={handleLogout}
+                className="text-xs text-red-600 hover:text-red-700 px-3 py-1.5 rounded-md hover:bg-red-50 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Container */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          {/* Supabase Schema Update Notice if columns missing */}
+          {!isSchemaUpToDate && (
+            <div className="p-4 bg-amber-50 border border-amber-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+              <div className="flex items-start gap-2.5">
+                <span className="text-base">⚠️</span>
+                <div>
+                  <p className="font-semibold text-amber-900">
+                    Supabase Schema Notice: Dimension & Product URL Columns
+                  </p>
+                  <p className="text-amber-800/80 mt-0.5">
+                    Your Supabase tables (<code>models</code> & <code>variants</code>) don&apos;t have the <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">height</code>, <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">width</code>, <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">length</code>, and <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">product_url</code> columns yet. Models save safely with core fields, but to store custom dimensions and official Wakefit links in Supabase, run the script in your Supabase SQL Editor.
+                  </p>
+                </div>
+              </div>
+              <a
+                href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 bg-[#171717] hover:bg-black text-white font-medium rounded-lg inline-flex items-center gap-1.5 transition-all shrink-0 cursor-pointer text-xs"
+              >
+                <span>Open Supabase SQL Editor</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
+
+          {/* Metric Cards Banner */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
+              <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
+                Sofa Models
+              </span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-2xl font-bold text-[#171717] tracking-tight">{models.length}</span>
+                <span className="text-xs text-[#8f8f8f]">Sheet 1 (`models`)</span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
+              <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
+                Active SKUs & Variants
+              </span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-2xl font-bold text-[#171717] tracking-tight">{variants.length}</span>
+                <span className="text-xs text-[#8f8f8f]">Sheet 2 (`variants`)</span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
+              <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
+                Seating Configurations
+              </span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-2xl font-bold text-[#171717] tracking-tight">
+                  {uniqueVariantTypes.length || 6}
+                </span>
+                <span className="text-xs text-[#8f8f8f]">1S, 2S, 3S, Corner, etc.</span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
+              <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
+                Price Range
+              </span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-lg font-bold text-[#171717] tracking-tight">
+                  {variants.length > 0
+                    ? `₹${Math.min(...variants.map((v) => v.price)).toLocaleString('en-IN')} - ₹${Math.max(
+                      ...variants.map((v) => v.price)
+                    ).toLocaleString('en-IN')}`
+                    : '₹0'}
+                </span>
+                <span className="text-[11px] text-[#8f8f8f]">INR</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Tab Buttons */}
+          <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveTab('variants')}
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'variants'
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Variants Sheet ({variants.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('models')}
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'models'
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  }`}
+              >
+                <Armchair className="w-3.5 h-3.5" />
+                <span>Models Sheet ({models.length})</span>
               </button>
             </div>
 
-            <form onSubmit={handleSaveVariant} className="space-y-4 text-xs">
-              {/* Row 1: Model & Variant Type */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Model Name (Sheet 1 Link)
-                  </label>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={exportVariantsToCsv}
+                className="px-3 py-1.5 text-xs font-medium text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Export CSV</span>
+              </button>
+
+              <button
+                onClick={fetchData}
+                disabled={loading}
+                className="p-2 text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors cursor-pointer"
+                title="Refresh from Supabase"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          {/* VARIANTS TAB CONTENT */}
+          {activeTab === 'variants' && (
+            <div className="space-y-4">
+              {/* Filter & Search Bar */}
+              <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
+                <div className="relative w-full md:w-80">
+                  <Search className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search by SKU, Model, Fabric, Color..."
+                    className="w-full pl-9 pr-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] placeholder-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+                  {/* Model Filter */}
                   <select
-                    value={variantFormData.model_name}
-                    onChange={(e) => {
-                      const newModel = e.target.value;
-                      setVariantFormData((prev) => ({
-                        ...prev,
-                        model_name: newModel,
-                        sku:
-                          modalMode === 'add'
-                            ? generateSku(newModel, prev.variant, prev.fabric, prev.color)
-                            : prev.sku
-                      }));
-                    }}
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    value={modelFilter}
+                    onChange={(e) => setModelFilter(e.target.value)}
+                    className="px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] transition-all"
                   >
+                    <option value="all">All Models ({models.length})</option>
                     {models.map((m) => (
                       <option key={m.model_name} value={m.model_name}>
                         {m.model_name}
                       </option>
                     ))}
                   </select>
-                </div>
 
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Seating Variant
-                  </label>
-                  <input
-                    type="text"
-                    value={variantFormData.variant}
-                    onChange={(e) => {
-                      const newVar = e.target.value;
-                      setVariantFormData((prev) => ({
-                        ...prev,
-                        variant: newVar,
-                        sku:
-                          modalMode === 'add'
-                            ? generateSku(prev.model_name, newVar, prev.fabric, prev.color)
-                            : prev.sku
-                      }));
-                    }}
-                    placeholder="e.g. 1 Seater, 2 Seater, 3 Seater, Left Sectional, Corner"
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                    required
-                  />
-                </div>
-              </div>
+                  {/* Seating Filter */}
+                  <select
+                    value={variantTypeFilter}
+                    onChange={(e) => setVariantTypeFilter(e.target.value)}
+                    className="px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] transition-all"
+                  >
+                    <option value="all">All Seating Types</option>
+                    {uniqueVariantTypes.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
 
-              {/* Row 2: SKU */}
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  SKU Code (Unique Primary Key)
-                </label>
-                <input
-                  type="text"
-                  value={variantFormData.sku}
-                  disabled={modalMode === 'edit'}
-                  onChange={(e) =>
-                    setVariantFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
-                  }
-                  placeholder="e.g. WF-TUV-3S-BOU-OAT"
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs font-mono text-[#171717] focus:outline-none focus:border-[#171717] disabled:bg-[#f2f2f2]"
-                  required
-                />
-              </div>
-
-              {/* Row 3: Fabric & Color Name */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Fabric Texture
-                  </label>
-                  <input
-                    type="text"
-                    value={variantFormData.fabric}
-                    onChange={(e) => {
-                      const newFab = e.target.value;
-                      setVariantFormData((prev) => ({
-                        ...prev,
-                        fabric: newFab,
-                        sku:
-                          modalMode === 'add'
-                            ? generateSku(prev.model_name, prev.variant, newFab, prev.color)
-                            : prev.sku
-                      }));
-                    }}
-                    placeholder="e.g. Textured Bouclé, Royal Velvet"
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Color Name
-                  </label>
-                  <input
-                    type="text"
-                    value={variantFormData.color}
-                    onChange={(e) => {
-                      const newCol = e.target.value;
-                      setVariantFormData((prev) => ({
-                        ...prev,
-                        color: newCol,
-                        sku:
-                          modalMode === 'add'
-                            ? generateSku(prev.model_name, prev.variant, prev.fabric, newCol)
-                            : prev.sku
-                      }));
-                    }}
-                    placeholder="e.g. Oatmeal Cream, Forest Sage"
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                    required
-                  />
+                  {/* Add Variant Button */}
+                  <button
+                    onClick={openAddVariantModal}
+                    className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ml-auto md:ml-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Variant</span>
+                  </button>
                 </div>
               </div>
 
-              {/* Row 4: Color Hex Picker */}
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Color Swatch (Hex Code & Visual Picker)
-                </label>
+              {/* Variants Table */}
+              <div className="bg-white border border-[#ebebeb] rounded-xl overflow-hidden shadow-2xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#fafafa] border-b border-[#ebebeb] text-[#8f8f8f] uppercase text-[10px] font-semibold tracking-wider">
+                      <tr>
+                        <th className="px-4 py-3">Product / Image</th>
+                        <th className="px-4 py-3">SKU ID</th>
+                        <th className="px-4 py-3">Model</th>
+                        <th className="px-4 py-3">Seating</th>
+                        <th className="px-4 py-3">Dimensions (L × W × H)</th>
+                        <th className="px-4 py-3">Fabric</th>
+                        <th className="px-4 py-3">Color</th>
+                        <th className="px-4 py-3">Selling Price</th>
+                        <th className="px-4 py-3">Product Link</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ebebeb]">
+                      {loading && variants.length === 0 ? (
+                        <tr>
+                          <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
+                            <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#171717]" />
+                            Loading variants from Supabase...
+                          </td>
+                        </tr>
+                      ) : filteredVariants.length === 0 ? (
+                        <tr>
+                          <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
+                            No variants found matching your filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredVariants.map((v) => (
+                          <tr key={v.sku} className="hover:bg-[#fafafa] transition-colors group">
+                            {/* Image preview */}
+                            <td className="px-4 py-3">
+                              <div className="w-12 h-10 rounded-md bg-[#f2f2f2] border border-[#ebebeb] overflow-hidden flex items-center justify-center shrink-0">
+                                {v.image_url ? (
+                                  <img
+                                    src={v.image_url}
+                                    alt={v.sku}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                    onError={(e) => {
+                                      (e.target as HTMLElement).style.display = 'none';
+                                    }}
+                                  />
+                                ) : (
+                                  <ImageIcon className="w-4 h-4 text-[#a1a1a1]" />
+                                )}
+                              </div>
+                            </td>
+
+                            {/* SKU */}
+                            <td className="px-4 py-3 font-mono text-[11px] text-[#171717] font-medium">
+                              <button
+                                onClick={() => copyToClipboard(v.sku)}
+                                className="flex items-center gap-1.5 hover:text-black cursor-pointer group/copy"
+                                title="Click to copy SKU"
+                              >
+                                <span>{v.sku}</span>
+                                {copiedSku === v.sku ? (
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3 h-3 text-[#a1a1a1] opacity-0 group-hover/copy:opacity-100 transition-opacity" />
+                                )}
+                              </button>
+                            </td>
+
+                            {/* Model */}
+                            <td className="px-4 py-3 font-medium text-[#171717]">
+                              {v.model_name}
+                            </td>
+
+                            {/* Seating */}
+                            <td className="px-4 py-3">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#f2f2f2] text-[#4d4d4d] border border-[#ebebeb]">
+                                {v.variant}
+                              </span>
+                            </td>
+
+                            {/* Dimensions */}
+                            <td className="px-4 py-3 text-[#4d4d4d] font-mono text-[11px]">
+                              {(() => {
+                                const dim = resolveDimensions(v.variant, v.model_name, undefined, v.length, v.width, v.height);
+                                return (
+                                  <span className="bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb]">
+                                    {dim.formatted}
+                                  </span>
+                                );
+                              })()}
+                            </td>
+
+                            {/* Fabric */}
+                            <td className="px-4 py-3 text-[#4d4d4d]">
+                              {v.fabric}
+                            </td>
+
+                            {/* Color */}
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="w-3.5 h-3.5 rounded-full border border-black/15 shadow-2xs shrink-0"
+                                  style={{ backgroundColor: v.color_hex || '#999999' }}
+                                />
+                                <span className="text-[#4d4d4d]">{v.color}</span>
+                              </div>
+                            </td>
+
+                            {/* Price */}
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col">
+                                <span className="font-semibold text-[#171717]">
+                                  ₹{v.price.toLocaleString('en-IN')}
+                                </span>
+                                {v.mrp && v.mrp > v.price && (
+                                  <span className="text-[10px] text-[#8f8f8f] line-through">
+                                    ₹{v.mrp.toLocaleString('en-IN')}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Product Link */}
+                            <td className="px-4 py-3">
+                              {(() => {
+                                const url = resolveProductUrl(v.model_name, undefined, v.product_url || v.product_link);
+                                return (
+                                  <a
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                                    title={url}
+                                  >
+                                    <span>Wakefit</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                );
+                              })()}
+                            </td>
+
+                            {/* Status */}
+                            <td className="px-4 py-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${v.is_available
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-neutral-100 text-[#8f8f8f] border-[#ebebeb]'
+                                  }`}
+                              >
+                                {v.is_available ? 'Active' : 'Disabled'}
+                              </span>
+                            </td>
+
+                            {/* Actions */}
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => openEditVariantModal(v)}
+                                  className="p-1.5 text-[#4d4d4d] hover:text-[#171717] hover:bg-[#f2f2f2] rounded transition-colors cursor-pointer"
+                                  title="Edit Variant"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => setDeleteTarget({ type: 'variant', id: v.sku })}
+                                  className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors cursor-pointer"
+                                  title="Delete Variant"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODELS TAB CONTENT */}
+          {activeTab === 'models' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#171717]">Sheet 1: Models Grouping (Sofas & Beds)</h2>
+                  <p className="text-xs text-[#8f8f8f]">
+                    Wakefit silhouettes for sofas, sectionals, recliners, and beds.
+                  </p>
+                </div>
+
                 <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={variantFormData.color_hex || '#999999'}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, color_hex: e.target.value }))
-                    }
-                    className="w-9 h-9 rounded-lg border border-[#ebebeb] cursor-pointer p-0.5"
-                  />
-                  <input
-                    type="text"
-                    value={variantFormData.color_hex}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, color_hex: e.target.value }))
-                    }
-                    placeholder="#e4ded5"
-                    className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs font-mono text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                </div>
-              </div>
-
-              {/* Row 5: Price & MRP */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Selling Price (INR ₹)
-                  </label>
-                  <input
-                    type="number"
-                    value={variantFormData.price}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, price: Number(e.target.value) }))
-                    }
-                    placeholder="24999"
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    MRP (INR ₹)
-                  </label>
-                  <input
-                    type="number"
-                    value={variantFormData.mrp}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, mrp: Number(e.target.value) }))
-                    }
-                    placeholder="32999"
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                </div>
-              </div>
-
-              {/* Row 6: Dimensions (Length, Width, Height) */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Length
-                  </label>
-                  <input
-                    type="text"
-                    value={variantFormData.length || ''}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, length: e.target.value }))
-                    }
-                    placeholder='e.g. 88" or 223 cm'
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Width / Depth
-                  </label>
-                  <input
-                    type="text"
-                    value={variantFormData.width || ''}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, width: e.target.value }))
-                    }
-                    placeholder='e.g. 38" or 96 cm'
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Height
-                  </label>
-                  <input
-                    type="text"
-                    value={variantFormData.height || ''}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({ ...prev, height: e.target.value }))
-                    }
-                    placeholder='e.g. 29" or 73 cm'
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                </div>
-              </div>
-
-              {/* Row 7: Product URL / Link */}
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Product URL / Wakefit Link
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="url"
-                    value={variantFormData.product_url || variantFormData.product_link || ''}
-                    onChange={(e) =>
-                      setVariantFormData((prev) => ({
-                        ...prev,
-                        product_url: e.target.value,
-                        product_link: e.target.value
-                      }))
-                    }
-                    placeholder="https://www.wakefit.co/sofa/..."
-                    className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                  {(variantFormData.product_url || variantFormData.product_link) && (
-                    <a
-                      href={variantFormData.product_url || variantFormData.product_link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-2 bg-[#fafafa] hover:bg-[#f2f2f2] border border-[#ebebeb] rounded-lg text-xs text-[#0070f3] flex items-center gap-1 shrink-0"
-                      title="Test URL"
+                  <div className="flex items-center gap-1 bg-[#fafafa] border border-[#ebebeb] p-1 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => setModelCategoryFilter('all')}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'all' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                        }`}
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Test</span>
-                    </a>
-                  )}
+                      All ({models.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModelCategoryFilter('sofa')}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'sofa' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                        }`}
+                    >
+                      Sofas ({models.filter(m => m.category === 'sofa').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModelCategoryFilter('bed')}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'bed' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                        }`}
+                    >
+                      Beds ({models.filter(m => m.category === 'bed').length})
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setModelFormData({
+                        model_name: '',
+                        category: modelCategoryFilter === 'bed' ? 'bed' : 'sofa',
+                        style: modelCategoryFilter === 'bed' ? 'Upholstered Bed' : 'Contemporary',
+                        description: '',
+                        hero_image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
+                        tag: 'New',
+                        sort_order: models.length + 1,
+                        is_active: true
+                      });
+                      setIsModelModalOpen(true);
+                    }}
+                    className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Model</span>
+                  </button>
                 </div>
               </div>
 
-              {/* Row 8: Image URL with Preview */}
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Product Image URL (Visualizer Cutout / Reference)
-                </label>
-                <input
-                  type="url"
-                  value={variantFormData.image_url}
-                  onChange={(e) => {
-                    const directUrl = normalizeInputImageUrl(e.target.value);
-                    setVariantFormData((prev) => ({ ...prev, image_url: directUrl }));
-                  }}
-                  placeholder="Paste image link, CDN URL, or Google Drive share link"
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  required
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {models
+                  .filter((m) => modelCategoryFilter === 'all' || m.category === modelCategoryFilter)
+                  .map((m) => {
+                    const modelVariantsCount = variants.filter((v) => v.model_name === m.model_name).length;
+                    return (
+                      <div
+                        key={m.model_name}
+                        className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs flex flex-col justify-between hover:border-[#171717] transition-all"
+                      >
+                        <div>
+                          <div className="w-full h-40 bg-[#f2f2f2] rounded-lg overflow-hidden mb-3 border border-[#ebebeb] relative">
+                            <img
+                              src={m.hero_image}
+                              alt={m.model_name}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute top-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
+                              {m.tag || 'Popular'}
+                            </span>
+                            <span className={`absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-md backdrop-blur-xs ${m.category === 'bed' ? 'bg-amber-900/80 text-amber-100' : 'bg-black/70 text-white'
+                              }`}>
+                              {m.category === 'bed' ? '🛏️ Bed' : '🛋️ Sofa'}
+                            </span>
+                          </div>
 
-                {variantFormData.image_url && (
-                  <div className="mt-2 w-full h-32 bg-[#f2f2f2] rounded-lg overflow-hidden border border-[#ebebeb] flex items-center justify-center">
-                    <img
-                      src={variantFormData.image_url}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
+                          <div className="flex items-center justify-between mb-1">
+                            <h3 className="font-semibold text-base text-[#171717]">{m.model_name}</h3>
+                            <span className="text-[11px] text-[#8f8f8f] font-mono">
+                              {modelVariantsCount} {modelVariantsCount === 1 ? 'variant' : 'variants'}
+                            </span>
+                          </div>
+
+                          <p className="text-xs font-medium text-[#4d4d4d] mb-1">{m.style}</p>
+                          <p className="text-[11px] text-[#8f8f8f] line-clamp-2 mb-2">{m.description}</p>
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#ebebeb]">
+                            <span className="text-[10px] font-mono bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                              📐 {resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height).formatted}
+                            </span>
+                            <a
+                              href={resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                            >
+                              <span>Wakefit Product</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 mt-3 border-t border-[#ebebeb] flex items-center justify-between">
+                          <span className="text-[10px] text-[#8f8f8f] font-mono">
+                            Sort Order: {m.sort_order}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                const resolvedDim = resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height);
+                                const resolvedUrl = resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link);
+                                setModelFormData({
+                                  ...m,
+                                  length: m.length || resolvedDim.length,
+                                  width: m.width || resolvedDim.width,
+                                  height: m.height || resolvedDim.height,
+                                  product_url: m.product_url || m.product_link || resolvedUrl,
+                                  product_link: m.product_link || m.product_url || resolvedUrl
+                                });
+                                setIsModelModalOpen(true);
+                              }}
+                              className="p-1.5 text-[#4d4d4d] hover:text-[#171717] hover:bg-[#f2f2f2] rounded transition-colors cursor-pointer"
+                              title="Edit Model"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteTarget({ type: 'model', id: m.model_name })}
+                              className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors cursor-pointer"
+                              title="Delete Model"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <footer className="mt-8 border-t border-[#ebebeb] py-4 text-xs text-[#8f8f8f] bg-[#fafafa]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</p>
+            <a
+              href="https://www.linkedin.com/in/kshitijas"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-2 px-3.5 py-1.5 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
+              title="Connect with Kshitij Sawarkar on LinkedIn"
+            >
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[#0077b5]/10 text-[#0077b5] group-hover:bg-[#0077b5] group-hover:text-white transition-colors shrink-0">
+                <Linkedin className="w-3 h-3 fill-current" />
+              </span>
+              <span>
+                Designed and Developed by{' '}
+                <strong className="text-[#171717] font-semibold underline underline-offset-2 decoration-[#ebebeb] group-hover:decoration-[#171717]">
+                  Kshitij Sawarkar
+                </strong>
+              </span>
+              <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
+            </a>
+          </div>
+        </footer>
+
+        {/* ADD / EDIT VARIANT MODAL */}
+        {isVariantModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-4 border-b border-[#ebebeb] mb-5">
+                <div>
+                  <h3 className="text-base font-semibold text-[#171717]">
+                    {modalMode === 'add' ? 'Add New Sofa Variant' : 'Edit Variant'}
+                  </h3>
+                  <p className="text-xs text-[#8f8f8f]">
+                    Populate Sheet 2 (`variants`) with seating, fabric, color, price & image
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsVariantModalOpen(false)}
+                  className="text-[#8f8f8f] hover:text-[#171717] text-lg font-bold p-1 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveVariant} className="space-y-4 text-xs">
+                {/* Row 1: Model & Variant Type */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Model Name (Sheet 1 Link)
+                    </label>
+                    <select
+                      value={variantFormData.model_name}
+                      onChange={(e) => {
+                        const newModel = e.target.value;
+                        setVariantFormData((prev) => ({
+                          ...prev,
+                          model_name: newModel,
+                          sku:
+                            modalMode === 'add'
+                              ? generateSku(newModel, prev.variant, prev.fabric, prev.color)
+                              : prev.sku
+                        }));
                       }}
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    >
+                      {models.map((m) => (
+                        <option key={m.model_name} value={m.model_name}>
+                          {m.model_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Seating Variant
+                    </label>
+                    <input
+                      type="text"
+                      value={variantFormData.variant}
+                      onChange={(e) => {
+                        const newVar = e.target.value;
+                        setVariantFormData((prev) => ({
+                          ...prev,
+                          variant: newVar,
+                          sku:
+                            modalMode === 'add'
+                              ? generateSku(prev.model_name, newVar, prev.fabric, prev.color)
+                              : prev.sku
+                        }));
+                      }}
+                      placeholder="e.g. 1 Seater, 2 Seater, 3 Seater, Left Sectional, Corner"
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                      required
                     />
                   </div>
+                </div>
+
+                {/* Row 2: SKU */}
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    SKU Code (Unique Primary Key)
+                  </label>
+                  <input
+                    type="text"
+                    value={variantFormData.sku}
+                    disabled={modalMode === 'edit'}
+                    onChange={(e) =>
+                      setVariantFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
+                    }
+                    placeholder="e.g. WF-TUV-3S-BOU-OAT"
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs font-mono text-[#171717] focus:outline-none focus:border-[#171717] disabled:bg-[#f2f2f2]"
+                    required
+                  />
+                </div>
+
+                {/* Row 3: Fabric & Color Name */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Fabric Texture
+                    </label>
+                    <input
+                      type="text"
+                      value={variantFormData.fabric}
+                      onChange={(e) => {
+                        const newFab = e.target.value;
+                        setVariantFormData((prev) => ({
+                          ...prev,
+                          fabric: newFab,
+                          sku:
+                            modalMode === 'add'
+                              ? generateSku(prev.model_name, prev.variant, newFab, prev.color)
+                              : prev.sku
+                        }));
+                      }}
+                      placeholder="e.g. Textured Bouclé, Royal Velvet"
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Color Name
+                    </label>
+                    <input
+                      type="text"
+                      value={variantFormData.color}
+                      onChange={(e) => {
+                        const newCol = e.target.value;
+                        setVariantFormData((prev) => ({
+                          ...prev,
+                          color: newCol,
+                          sku:
+                            modalMode === 'add'
+                              ? generateSku(prev.model_name, prev.variant, prev.fabric, newCol)
+                              : prev.sku
+                        }));
+                      }}
+                      placeholder="e.g. Oatmeal Cream, Forest Sage"
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Row 4: Color Hex Picker */}
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Color Swatch (Hex Code & Visual Picker)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={variantFormData.color_hex || '#999999'}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, color_hex: e.target.value }))
+                      }
+                      className="w-9 h-9 rounded-lg border border-[#ebebeb] cursor-pointer p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={variantFormData.color_hex}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, color_hex: e.target.value }))
+                      }
+                      placeholder="#e4ded5"
+                      className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs font-mono text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
+                </div>
+
+                {/* Row 5: Price & MRP */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Selling Price (INR ₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={variantFormData.price}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, price: Number(e.target.value) }))
+                      }
+                      placeholder="24999"
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      MRP (INR ₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={variantFormData.mrp}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, mrp: Number(e.target.value) }))
+                      }
+                      placeholder="32999"
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
+                </div>
+
+                {!isSchemaUpToDate && (
+                  <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                    💡 <strong>Note on Dimensions:</strong> Core SKU details save safely. To persist custom dimensions & product URLs directly in Supabase, run <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">supabase/add_product_columns.sql</code> in your Supabase SQL Editor.
+                  </div>
                 )}
-              </div>
 
-              {/* Row 7: Availability toggle */}
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="is_available_toggle"
-                  checked={variantFormData.is_available}
-                  onChange={(e) =>
-                    setVariantFormData((prev) => ({ ...prev, is_available: e.target.checked }))
-                  }
-                  className="rounded border-[#ebebeb] text-[#171717] focus:ring-0 cursor-pointer"
-                />
-                <label htmlFor="is_available_toggle" className="text-xs text-[#4d4d4d] cursor-pointer">
-                  Available in live store and visualizer
-                </label>
-              </div>
+                {/* Row 6: Dimensions (Length, Width, Height) */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Length
+                    </label>
+                    <input
+                      type="text"
+                      value={variantFormData.length || ''}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, length: e.target.value }))
+                      }
+                      placeholder='e.g. 88" or 223 cm'
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
 
-              {/* Submit Buttons */}
-              <div className="pt-4 border-t border-[#ebebeb] flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsVariantModalOpen(false)}
-                  className="px-4 py-2 text-xs text-[#4d4d4d] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
-                >
-                  {modalMode === 'add' ? 'Save New Variant' : 'Update Variant'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Width / Depth
+                    </label>
+                    <input
+                      type="text"
+                      value={variantFormData.width || ''}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, width: e.target.value }))
+                      }
+                      placeholder='e.g. 38" or 96 cm'
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
 
-      {/* EDIT / ADD MODEL MODAL */}
-      {isModelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[#ebebeb] mb-5">
-              <div>
-                <h3 className="text-base font-semibold text-[#171717]">
-                  {models.find((m) => m.model_name === modelFormData.model_name)
-                    ? 'Edit Model'
-                    : 'Add Sofa Model'}
-                </h3>
-                <p className="text-xs text-[#8f8f8f]">
-                  Configure Sheet 1 (`models`) metadata and hero presentation
-                </p>
-              </div>
-              <button
-                onClick={() => setIsModelModalOpen(false)}
-                className="text-[#8f8f8f] hover:text-[#171717] text-lg font-bold p-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!supabase) return;
-                try {
-                  const { error } = await supabase.from('models').upsert([modelFormData]);
-                  if (error) throw error;
-                  triggerToast(`Saved model: ${modelFormData.model_name}`);
-                  setIsModelModalOpen(false);
-                  fetchData();
-                } catch (err: any) {
-                  alert(`Error saving model: ${err.message}`);
-                }
-              }}
-              className="space-y-4 text-xs"
-            >
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Model Name (e.g. Tuvalu, Lille, Mirabel)
-                </label>
-                <input
-                  type="text"
-                  value={modelFormData.model_name}
-                  onChange={(e) =>
-                    setModelFormData((prev) => ({ ...prev, model_name: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Category (Visualizer Mode)
-                </label>
-                <select
-                  value={modelFormData.category}
-                  onChange={(e) =>
-                    setModelFormData((prev) => ({ ...prev, category: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  required
-                >
-                  <option value="sofa">🛋️ Sofa & Living Room (mode: sofa)</option>
-                  <option value="bed">🛏️ Bed & Bedroom (mode: bed)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Design Style (e.g. Contemporary Comfort, Scandinavian)
-                </label>
-                <input
-                  type="text"
-                  value={modelFormData.style}
-                  onChange={(e) =>
-                    setModelFormData((prev) => ({ ...prev, style: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Tag (e.g. Best Seller, Popular, Trend, New)
-                </label>
-                <input
-                  type="text"
-                  value={modelFormData.tag}
-                  onChange={(e) =>
-                    setModelFormData((prev) => ({ ...prev, tag: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  value={modelFormData.description}
-                  onChange={(e) =>
-                    setModelFormData((prev) => ({ ...prev, description: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Hero Image URL
-                </label>
-                <input
-                  type="url"
-                  value={modelFormData.hero_image}
-                  onChange={(e) => {
-                    const directUrl = normalizeInputImageUrl(e.target.value);
-                    setModelFormData((prev) => ({ ...prev, hero_image: directUrl }));
-                  }}
-                  placeholder="Paste image link or Google Drive share link"
-                  className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  required
-                />
-              </div>
-
-              {/* Dimensions (Length, Width, Height) */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Default Length
-                  </label>
-                  <input
-                    type="text"
-                    value={modelFormData.length || ''}
-                    onChange={(e) =>
-                      setModelFormData((prev) => ({ ...prev, length: e.target.value }))
-                    }
-                    placeholder='e.g. 88" or 223 cm'
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Height
+                    </label>
+                    <input
+                      type="text"
+                      value={variantFormData.height || ''}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({ ...prev, height: e.target.value }))
+                      }
+                      placeholder='e.g. 29" or 73 cm'
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
                 </div>
 
+                {/* Row 7: Product URL / Link */}
                 <div>
                   <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Default Width
+                    Product URL / Wakefit Link
                   </label>
-                  <input
-                    type="text"
-                    value={modelFormData.width || ''}
-                    onChange={(e) =>
-                      setModelFormData((prev) => ({ ...prev, width: e.target.value }))
-                    }
-                    placeholder='e.g. 38" or 96 cm'
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="url"
+                      value={variantFormData.product_url || variantFormData.product_link || ''}
+                      onChange={(e) =>
+                        setVariantFormData((prev) => ({
+                          ...prev,
+                          product_url: e.target.value,
+                          product_link: e.target.value
+                        }))
+                      }
+                      placeholder="https://www.wakefit.co/sofa/..."
+                      className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                    {(variantFormData.product_url || variantFormData.product_link) && (
+                      <a
+                        href={variantFormData.product_url || variantFormData.product_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-2 bg-[#fafafa] hover:bg-[#f2f2f2] border border-[#ebebeb] rounded-lg text-xs text-[#0070f3] flex items-center gap-1 shrink-0"
+                        title="Test URL"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Test</span>
+                      </a>
+                    )}
+                  </div>
                 </div>
 
+                {/* Row 8: Image URL with Preview */}
                 <div>
                   <label className="block font-medium text-[#4d4d4d] mb-1">
-                    Default Height
+                    Product Image URL (Visualizer Cutout / Reference)
                   </label>
-                  <input
-                    type="text"
-                    value={modelFormData.height || ''}
-                    onChange={(e) =>
-                      setModelFormData((prev) => ({ ...prev, height: e.target.value }))
-                    }
-                    placeholder='e.g. 29" or 73 cm'
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
-                  />
-                </div>
-              </div>
-
-              {/* Product URL / Link */}
-              <div>
-                <label className="block font-medium text-[#4d4d4d] mb-1">
-                  Product URL / Wakefit Link
-                </label>
-                <div className="flex items-center gap-2">
                   <input
                     type="url"
-                    value={modelFormData.product_url || modelFormData.product_link || ''}
-                    onChange={(e) =>
-                      setModelFormData((prev) => ({
-                        ...prev,
-                        product_url: e.target.value,
-                        product_link: e.target.value
-                      }))
-                    }
-                    placeholder="https://www.wakefit.co/sofa/..."
-                    className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    value={variantFormData.image_url}
+                    onChange={(e) => {
+                      const directUrl = normalizeInputImageUrl(e.target.value);
+                      setVariantFormData((prev) => ({ ...prev, image_url: directUrl }));
+                    }}
+                    placeholder="Paste image link, CDN URL, or Google Drive share link"
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    required
                   />
-                  {(modelFormData.product_url || modelFormData.product_link) && (
-                    <a
-                      href={modelFormData.product_url || modelFormData.product_link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-2 bg-[#fafafa] hover:bg-[#f2f2f2] border border-[#ebebeb] rounded-lg text-xs text-[#0070f3] flex items-center gap-1 shrink-0"
-                      title="Test URL"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Test</span>
-                    </a>
+
+                  {variantFormData.image_url && (
+                    <div className="mt-2 w-full h-32 bg-[#f2f2f2] rounded-lg overflow-hidden border border-[#ebebeb] flex items-center justify-center">
+                      <img
+                        src={variantFormData.image_url}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    </div>
                   )}
                 </div>
+
+                {/* Row 7: Availability toggle */}
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="is_available_toggle"
+                    checked={variantFormData.is_available}
+                    onChange={(e) =>
+                      setVariantFormData((prev) => ({ ...prev, is_available: e.target.checked }))
+                    }
+                    className="rounded border-[#ebebeb] text-[#171717] focus:ring-0 cursor-pointer"
+                  />
+                  <label htmlFor="is_available_toggle" className="text-xs text-[#4d4d4d] cursor-pointer">
+                    Available in live store and visualizer
+                  </label>
+                </div>
+
+                {/* Submit Buttons */}
+                <div className="pt-4 border-t border-[#ebebeb] flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsVariantModalOpen(false)}
+                    className="px-4 py-2 text-xs text-[#4d4d4d] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
+                  >
+                    {modalMode === 'add' ? 'Save New Variant' : 'Update Variant'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* EDIT / ADD MODEL MODAL */}
+        {isModelModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-4 border-b border-[#ebebeb] mb-5">
+                <div>
+                  <h3 className="text-base font-semibold text-[#171717]">
+                    {models.find((m) => m.model_name === modelFormData.model_name)
+                      ? 'Edit Model'
+                      : 'Add Sofa Model'}
+                  </h3>
+                  <p className="text-xs text-[#8f8f8f]">
+                    Configure Sheet 1 (`models`) metadata and hero presentation
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsModelModalOpen(false)}
+                  className="text-[#8f8f8f] hover:text-[#171717] text-lg font-bold p-1 cursor-pointer"
+                >
+                  ✕
+                </button>
               </div>
 
-              <div className="pt-4 border-t border-[#ebebeb] flex items-center justify-end gap-2">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!supabase) return;
+                  try {
+                    const { error } = await supabase.from('models').upsert([modelFormData]);
+                    let toSend: any = { ...modelFormData };
+                    let { error } = await supabase.from('models').upsert([toSend]);
+
+                    // Gracefully handle missing dimension/link columns if user hasn't run add_product_columns.sql yet
+                    if (error && error.message && error.message.includes('Could not find the') && error.message.includes('column')) {
+                      const safeCols = ['model_name', 'category', 'style', 'description', 'hero_image', 'tag', 'sort_order', 'is_active'];
+                      const fallback: any = {};
+                      for (const k of safeCols) {
+                        if (toSend[k] !== undefined) fallback[k] = toSend[k];
+                      }
+                      const retry = await supabase.from('models').upsert([fallback]);
+                      if (retry.error) throw retry.error;
+
+                      triggerToast(`Saved model: ${modelFormData.model_name} (Run add_product_columns.sql to save dimensions)`);
+                      setIsModelModalOpen(false);
+                      fetchData();
+                      return;
+                    }
+
+                    if (error) throw error;
+                    triggerToast(`Saved model: ${modelFormData.model_name}`);
+                    setIsModelModalOpen(false);
+                    fetchData();
+                  } catch (err: any) {
+                    alert(`Error saving model: ${err.message}`);
+                  }
+                }}
+                className="space-y-4 text-xs"
+              >
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Model Name (e.g. Tuvalu, Lille, Mirabel)
+                  </label>
+                  <input
+                    type="text"
+                    value={modelFormData.model_name}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, model_name: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Category (Visualizer Mode)
+                  </label>
+                  <select
+                    value={modelFormData.category}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, category: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    required
+                  >
+                    <option value="sofa">🛋️ Sofa & Living Room (mode: sofa)</option>
+                    <option value="bed">🛏️ Bed & Bedroom (mode: bed)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Design Style (e.g. Contemporary Comfort, Scandinavian)
+                  </label>
+                  <input
+                    type="text"
+                    value={modelFormData.style}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, style: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Tag (e.g. Best Seller, Popular, Trend, New)
+                  </label>
+                  <input
+                    type="text"
+                    value={modelFormData.tag}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, tag: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={modelFormData.description}
+                    onChange={(e) =>
+                      setModelFormData((prev) => ({ ...prev, description: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Hero Image URL
+                  </label>
+                  <input
+                    type="url"
+                    value={modelFormData.hero_image}
+                    onChange={(e) => {
+                      const directUrl = normalizeInputImageUrl(e.target.value);
+                      setModelFormData((prev) => ({ ...prev, hero_image: directUrl }));
+                    }}
+                    placeholder="Paste image link or Google Drive share link"
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    required
+                  />
+                </div>
+
+                {!isSchemaUpToDate && (
+                  <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                    💡 <strong>Note on Dimensions:</strong> Core model details save safely. To persist custom dimensions & product URLs directly in Supabase, run <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">supabase/add_product_columns.sql</code> in your Supabase SQL Editor.
+                  </div>
+                )}
+
+                {/* Dimensions (Length, Width, Height) */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Default Length
+                    </label>
+                    <input
+                      type="text"
+                      value={modelFormData.length || ''}
+                      onChange={(e) =>
+                        setModelFormData((prev) => ({ ...prev, length: e.target.value }))
+                      }
+                      placeholder='e.g. 88" or 223 cm'
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Default Width
+                    </label>
+                    <input
+                      type="text"
+                      value={modelFormData.width || ''}
+                      onChange={(e) =>
+                        setModelFormData((prev) => ({ ...prev, width: e.target.value }))
+                      }
+                      placeholder='e.g. 38" or 96 cm'
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-medium text-[#4d4d4d] mb-1">
+                      Default Height
+                    </label>
+                    <input
+                      type="text"
+                      value={modelFormData.height || ''}
+                      onChange={(e) =>
+                        setModelFormData((prev) => ({ ...prev, height: e.target.value }))
+                      }
+                      placeholder='e.g. 29" or 73 cm'
+                      className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                  </div>
+                </div>
+
+                {/* Product URL / Link */}
+                <div>
+                  <label className="block font-medium text-[#4d4d4d] mb-1">
+                    Product URL / Wakefit Link
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="url"
+                      value={modelFormData.product_url || modelFormData.product_link || ''}
+                      onChange={(e) =>
+                        setModelFormData((prev) => ({
+                          ...prev,
+                          product_url: e.target.value,
+                          product_link: e.target.value
+                        }))
+                      }
+                      placeholder="https://www.wakefit.co/sofa/..."
+                      className="flex-1 px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717]"
+                    />
+                    {(modelFormData.product_url || modelFormData.product_link) && (
+                      <a
+                        href={modelFormData.product_url || modelFormData.product_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-2 bg-[#fafafa] hover:bg-[#f2f2f2] border border-[#ebebeb] rounded-lg text-xs text-[#0070f3] flex items-center gap-1 shrink-0"
+                        title="Test URL"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Test</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-[#ebebeb] flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsModelModalOpen(false)}
+                    className="px-4 py-2 text-xs text-[#4d4d4d] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
+                  >
+                    Save Model
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* DELETE CONFIRMATION MODAL */}
+        {deleteTarget && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-sm p-6 shadow-xl text-center">
+              <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-semibold text-[#171717] mb-1">
+                Confirm Delete
+              </h3>
+              <p className="text-xs text-[#8f8f8f] mb-5">
+                Are you sure you want to remove {deleteTarget.type}{' '}
+                <span className="font-mono font-medium text-[#171717]">{deleteTarget.id}</span>? This action cannot be undone.
+              </p>
+              <div className="flex items-center justify-center gap-2">
                 <button
-                  type="button"
-                  onClick={() => setIsModelModalOpen(false)}
+                  onClick={() => setDeleteTarget(null)}
                   className="px-4 py-2 text-xs text-[#4d4d4d] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  className="px-5 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
+                  onClick={confirmDelete}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
                 >
-                  Save Model
+                  Yes, Delete
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* DELETE CONFIRMATION MODAL */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-sm p-6 shadow-xl text-center">
-            <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
-              <Trash2 className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-semibold text-[#171717] mb-1">
-              Confirm Delete
-            </h3>
-            <p className="text-xs text-[#8f8f8f] mb-5">
-              Are you sure you want to remove {deleteTarget.type}{' '}
-              <span className="font-mono font-medium text-[#171717]">{deleteTarget.id}</span>? This action cannot be undone.
-            </p>
-            <div className="flex items-center justify-center gap-2">
-              <button
-                onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-xs text-[#4d4d4d] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
-              >
-                Yes, Delete
-              </button>
             </div>
           </div>
-        </div>
-      )}
-    </main>
-  );
-}
+        )}
+      </main>
+    );
+  }
 

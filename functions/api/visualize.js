@@ -271,10 +271,12 @@ Return only the final edited image.`;
     form.append('model', model);
     form.append('prompt', promptUsed);
 
-    const roomExt = roomBlob.type === 'image/png' ? 'png' : (roomBlob.type === 'image/webp' ? 'webp' : 'jpg');
-    const sofaExt = sofaBlob.type === 'image/png' ? 'png' : (sofaBlob.type === 'image/webp' ? 'webp' : 'jpg');
-    form.append('image[]', roomBlob, `room.${roomExt}`);
-    form.append('image[]', sofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
+    const roomExt = roomBlob.type === 'image/png' ? 'png' : 'jpg';
+    const sofaExt = sofaBlob.type === 'image/png' ? 'png' : 'jpg';
+    const safeRoomBlob = roomBlob.type === 'image/png' ? roomBlob : new Blob([await roomBlob.arrayBuffer()], { type: 'image/jpeg' });
+    const safeSofaBlob = sofaBlob.type === 'image/png' ? sofaBlob : new Blob([await sofaBlob.arrayBuffer()], { type: 'image/jpeg' });
+    form.append('image[]', safeRoomBlob, `room.${roomExt}`);
+    form.append('image[]', safeSofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
 
     form.append('size', matchSize(body.roomWidth, body.roomHeight));
     form.append('quality', env.OPENAI_IMAGE_QUALITY || 'high');
@@ -347,6 +349,63 @@ function extractGoogleDriveFileId(url) {
     url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
     url.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   return match ? match[1] : null;
+}
+
+function sanitizeFurnitureImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+  let url = rawUrl.trim();
+
+  try {
+    const parsed = new URL(url);
+
+    // 1. Wakefit & ImageKit (images.wakefit.co, *.imagekit.io, or ?tr=)
+    // Wakefit uses ImageKit which defaults to AVIF/WebP unless f-jpg is explicitly instructed.
+    const isImageKit = parsed.hostname.includes('wakefit.co') || 
+                       parsed.hostname.includes('imagekit.io') || 
+                       parsed.searchParams.has('tr');
+    if (isImageKit) {
+      let tr = parsed.searchParams.get('tr') || '';
+      if (tr) {
+        let newTr = tr.replace(/f-(webp|avif|auto|png)/gi, 'f-jpg');
+        if (!newTr.includes('f-jpg')) {
+          newTr = newTr ? `${newTr},f-jpg` : 'f-jpg';
+        }
+        parsed.searchParams.set('tr', newTr);
+      } else {
+        parsed.searchParams.set('tr', 'f-jpg');
+      }
+      return parsed.toString();
+    }
+
+    // 2. Unsplash
+    if (parsed.hostname.includes('unsplash.com')) {
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('fm', 'jpg');
+      return parsed.toString();
+    }
+
+    // 3. Imgix
+    if (parsed.hostname.includes('imgix.net')) {
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('fm', 'jpg');
+      return parsed.toString();
+    }
+
+    // 4. Cloudinary
+    if (parsed.hostname.includes('cloudinary.com')) {
+      return url.replace(/\/f_(auto|webp|avif)\//gi, '/f_jpg/');
+    }
+
+    // 5. Shopify CDN
+    if (parsed.hostname.includes('cdn.shopify.com')) {
+      parsed.searchParams.set('format', 'jpg');
+      return parsed.toString();
+    }
+  } catch (e) {
+    return url;
+  }
+
+  return url;
 }
 
 function detectImageMime(bytes, headerMime) {
@@ -447,8 +506,8 @@ async function toBlob(src, label = 'furniture') {
     throw new Error(`Could not download image from Google Drive for ${label}. Please verify that the Google Drive file is shared with "Anyone with the link can view".`);
   }
 
-  // 3. Regular HTTP/HTTPS URL (Unsplash, Cloudinary, Dropbox, etc.)
-  let fetchUrl = trimmed;
+  // 3. Regular HTTP/HTTPS URL (Wakefit, ImageKit, Unsplash, Cloudinary, Dropbox, etc.)
+  let fetchUrl = sanitizeFurnitureImageUrl(trimmed);
   if (fetchUrl.includes('dropbox.com')) {
     fetchUrl = fetchUrl.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
   }
@@ -457,7 +516,7 @@ async function toBlob(src, label = 'furniture') {
     redirect: 'follow',
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      'Accept': 'image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.8'
+      'Accept': 'image/jpeg, image/png;q=0.9'
     }
   });
 
@@ -471,14 +530,9 @@ async function toBlob(src, label = 'furniture') {
   }
 
   const bytes = new Uint8Array(buf);
-  const safeType = detectImageMime(bytes, res.headers.get('content-type'));
-  if (!safeType) {
-    const isHtml = (res.headers.get('content-type') || '').includes('html');
-    if (isHtml) {
-      throw new Error(`The ${label} URL returned a web page (HTML) instead of a direct image file.`);
-    }
-    throw new Error(`The ${label} image is not a supported image format. Supported formats: JPEG, PNG, WEBP.`);
-  }
+  const detected = detectImageMime(bytes, res.headers.get('content-type'));
+  // OpenAI /v1/images/edits strictly requires PNG or JPEG.
+  const safeType = (detected === 'image/png') ? 'image/png' : 'image/jpeg';
 
   return new Blob([bytes], { type: safeType });
 }

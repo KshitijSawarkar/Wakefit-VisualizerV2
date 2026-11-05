@@ -9,8 +9,45 @@ import {
   VisualizerRequest,
   VisualizerMode
 } from '@/types/visualizer';
-import { SOFA_CATALOG, BED_CATALOG } from '@/services/catalog/catalogService';
+import { SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { MockVisualizerService } from '@/services/ai/MockVisualizerService';
+
+async function convertImageToJpegDataUrl(url: string): Promise<string | null> {
+  if (!url || typeof window === 'undefined') return null;
+  if (url.startsWith('data:image/jpeg') || url.startsWith('data:image/jpg')) {
+    return url;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => {
+      resolve(null);
+    }, 3500); // 3.5s timeout safeguard
+
+    img.onload = () => {
+      clearTimeout(timer);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 800;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(null);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        resolve(dataUrl);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = normalizeImageUrl(url);
+  });
+}
 
 interface VisualizerState {
   // Mode: Sofa Visualizer vs Bed Visualizer
@@ -192,12 +229,27 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     try {
       set({ stage: 'uploading', statusMessage: `Preparing room photo and ${itemLabel} reference...`, result: null });
 
+      // If no custom uploaded image, ensure external catalog/sheet image (e.g. Wakefit, ImageKit)
+      // is pre-converted to a clean, compliant image/jpeg data URL before sending
+      let effectiveCustomSofa = customSofaImage;
+      if (!effectiveCustomSofa && (selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl)) {
+        const targetUrl = selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl;
+        try {
+          const preconverted = await convertImageToJpegDataUrl(targetUrl);
+          if (preconverted) {
+            effectiveCustomSofa = preconverted;
+          }
+        } catch {
+          // If browser canvas cannot convert due to CORS, backend will fetch and sanitize via sanitizeFurnitureImageUrl
+        }
+      }
+
       const requestPayload: VisualizerRequest = {
         roomImage: roomImage.dataUrl,
         roomWidth: roomImage.width,
         roomHeight: roomImage.height,
         sofaItem: selectedSofa,
-        customSofaImage: customSofaImage || undefined,
+        customSofaImage: effectiveCustomSofa || undefined,
         placementHint: placementHint || 'center',
         alignment: alignment || 'center',
         customPrompt: customPrompt ? customPrompt.trim() : undefined,
