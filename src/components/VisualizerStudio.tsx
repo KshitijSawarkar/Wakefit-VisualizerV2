@@ -15,8 +15,7 @@ import {
   ShieldCheck,
   ArrowRight,
   Sun,
-  Moon,
-  CheckCircle2
+  Moon
 } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
@@ -38,7 +37,6 @@ export const VisualizerStudio: React.FC = () => {
 
   const isBed = mode === 'bed';
   const itemLabel = isBed ? 'Bed' : 'Sofa';
-  const spaceLabel = isBed ? 'Bedroom Sanctuary' : 'Living Room Space';
   const isProcessing = stage !== 'idle' && stage !== 'success' && stage !== 'error';
 
   // Realistic progressive status steps when running AI visualizer tailored to room type
@@ -110,7 +108,7 @@ export const VisualizerStudio: React.FC = () => {
                 )}
               </button>
 
-              {/* Step 2 Tab */}
+              {/* Step 2 Tab with Dynamic Highlight when Room is Selected */}
               <button
                 onClick={() => setActiveStep(2)}
                 className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
@@ -127,17 +125,29 @@ export const VisualizerStudio: React.FC = () => {
                       ? isBed
                         ? 'bg-[#1e1b4b] text-white ring-2 ring-indigo-300'
                         : 'bg-[#171717] text-white ring-2 ring-amber-300'
-                      : selectedSofa
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-[#ebebeb] text-[#4d4d4d]'
+                      : roomImage && activeStep === 1
+                        ? isBed
+                          ? 'bg-indigo-600 text-white ring-2 ring-indigo-400 animate-pulse'
+                          : 'bg-amber-500 text-white ring-2 ring-amber-400 animate-pulse'
+                        : selectedSofa
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[#ebebeb] text-[#4d4d4d]'
                   }`}
                 >
                   {selectedSofa ? '✓' : '2'}
                 </div>
-                <span>2. Choose {itemLabel}</span>
-                {selectedSofa && (
+                <span>2. Select {itemLabel}</span>
+                {roomImage && activeStep === 1 ? (
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-white animate-pulse shadow-xs hidden sm:inline ${
+                      isBed ? 'bg-indigo-600' : 'bg-amber-600'
+                    }`}
+                  >
+                    Next: Pick {itemLabel} →
+                  </span>
+                ) : selectedSofa ? (
                   <span className="text-[10px] text-emerald-600 font-mono hidden sm:inline">(Selected)</span>
-                )}
+                ) : null}
               </button>
             </div>
 
@@ -224,19 +234,42 @@ export const VisualizerStudio: React.FC = () => {
 
                   <RoomUploader />
 
+                  {/* Stage 01 Footer with Highlighted Next Button */}
                   <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-[#ebebeb] gap-3">
                     <span className="text-xs text-[#8f8f8f]">
-                      {roomImage ? `Room selected: ${roomImage.name}` : `Please upload or choose a ${isBed ? 'bedroom' : 'living room'}`}
+                      {roomImage ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span>Room selected: <strong>{roomImage.name}</strong></span>
+                        </span>
+                      ) : (
+                        `Please upload or choose a ${isBed ? 'bedroom' : 'living room'}`
+                      )}
                     </span>
                     <button
                       onClick={() => setActiveStep(2)}
                       disabled={!roomImage}
-                      className={`text-xs disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer ${
-                        isBed ? 'btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]' : 'btn-pill-primary'
+                      className={`text-xs disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer flex items-center justify-center gap-2 py-2.5 px-6 font-semibold transition-all ${
+                        roomImage
+                          ? isBed
+                            ? 'btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238] ring-4 ring-indigo-400/40 ring-offset-2 border border-indigo-400 shadow-md scale-[1.02]'
+                            : 'btn-pill-primary bg-[#171717] hover:bg-black ring-4 ring-amber-400/40 ring-offset-2 border border-amber-400 shadow-md scale-[1.02]'
+                          : 'btn-pill-primary'
                       }`}
                     >
-                      <span>Next: Select {itemLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      {isBed ? (
+                        <>
+                          <Bed className="w-3.5 h-3.5 text-indigo-300" />
+                          <span>Next: Select Bed</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          <Armchair className="w-3.5 h-3.5 text-amber-300" />
+                          <span>Next: Select Sofa</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -427,7 +460,7 @@ export const VisualizerStudio: React.FC = () => {
                         alt="Room"
                         className="w-16 h-12 object-cover rounded bg-neutral-200 shrink-0"
                       />
-                      <div className="overflow-hidden">
+                      <div className="overflow-hidden flex-1">
                         <p className="text-xs font-semibold text-[#171717] truncate">
                           {roomImage.name}
                         </p>
@@ -450,30 +483,69 @@ export const VisualizerStudio: React.FC = () => {
                   )}
                 </div>
 
-                {/* Selected Furniture Preview */}
+                {/* Selected Furniture Preview with Highlighted "Select Sofa / Bed" Button */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#8f8f8f]">Selected {itemLabel}:</span>
                     <button
                       onClick={() => setActiveStep(2)}
-                      className={`hover:underline font-medium text-[11px] touch-manipulation cursor-pointer ${
-                        isBed ? 'text-indigo-600' : 'text-amber-700'
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold border transition-all cursor-pointer shadow-xs ${
+                        roomImage && activeStep === 1
+                          ? isBed
+                            ? 'bg-indigo-600 text-white border-indigo-700 animate-pulse ring-2 ring-indigo-300'
+                            : 'bg-amber-500 text-white border-amber-600 animate-pulse ring-2 ring-amber-300'
+                          : isBed
+                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                            : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                       }`}
                     >
-                      Change
+                      {isBed ? (
+                        <>
+                          <Bed className="w-3 h-3 text-current" />
+                          <span>Select Bed →</span>
+                        </>
+                      ) : (
+                        <>
+                          <Armchair className="w-3 h-3 text-current" />
+                          <span>Select Sofa →</span>
+                        </>
+                      )}
                     </button>
                   </div>
                   {selectedSofa ? (
-                    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-[#fafafa] border border-[#ebebeb]">
+                    <div
+                      onClick={() => setActiveStep(2)}
+                      className={`group flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition-all ${
+                        roomImage && activeStep === 1
+                          ? isBed
+                            ? 'bg-indigo-50/50 border-indigo-400 ring-2 ring-indigo-300/60 shadow-xs'
+                            : 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/60 shadow-xs'
+                          : isBed
+                            ? 'bg-[#fafafa] border-[#ebebeb] hover:border-indigo-400'
+                            : 'bg-[#fafafa] border-[#ebebeb] hover:border-amber-400'
+                      }`}
+                      title={`Click to choose or customize a different ${itemLabel.toLowerCase()}`}
+                    >
                       <img
                         src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
                         alt={itemLabel}
-                        className="w-16 h-12 object-cover rounded bg-neutral-200 shrink-0"
+                        className="w-16 h-12 object-cover rounded bg-neutral-200 shrink-0 group-hover:scale-102 transition-transform"
                       />
-                      <div className="overflow-hidden">
-                        <p className="text-xs font-semibold text-[#171717] truncate">
-                          {selectedSofa.name}
-                        </p>
+                      <div className="overflow-hidden flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-xs font-semibold text-[#171717] truncate">
+                            {selectedSofa.name}
+                          </p>
+                          <span
+                            className={`text-[10px] font-bold ${
+                              roomImage && activeStep === 1
+                                ? isBed ? 'text-indigo-700 underline' : 'text-amber-800 underline'
+                                : isBed ? 'text-indigo-600' : 'text-amber-700'
+                            }`}
+                          >
+                            Customize →
+                          </span>
+                        </div>
                         <p className="text-[11px] text-[#8f8f8f] truncate font-mono">
                           {selectedSofa.dimensions} • {selectedSofa.price}
                         </p>
@@ -501,29 +573,115 @@ export const VisualizerStudio: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Ready to generate trigger */}
-                {roomImage && selectedSofa && (
-                  <button
-                    onClick={runVisualizer}
-                    disabled={isProcessing}
-                    className={`btn-pill-primary w-full text-sm mt-3 py-3 shadow-md disabled:opacity-50 cursor-pointer touch-manipulation ${
-                      isBed ? 'bg-[#1e1b4b] hover:bg-[#151238] ring-1 ring-indigo-400/30' : ''
-                    }`}
-                  >
-                    {isProcessing ? (
+                {/* ACTION GROUP: Highlighted Select Sofa/Bed Option + Direct Generate Option */}
+                {roomImage && (
+                  <div className="space-y-2.5 pt-2">
+                    {/* When in Stage 1, present prominently highlighted "Select Sofa / Bed" CTA */}
+                    {activeStep === 1 ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Rendering {itemLabel} ({fakeProgress}%)...</span>
+                        {/* High-visibility Callout Notice above highlighted button */}
+                        <div
+                          className={`flex items-center justify-between p-2.5 rounded-lg border text-xs font-semibold shadow-xs animate-in fade-in duration-200 ${
+                            isBed
+                              ? 'bg-indigo-50/90 border-indigo-300 text-indigo-950'
+                              : 'bg-amber-50/90 border-amber-300 text-amber-950'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className={`w-2.5 h-2.5 rounded-full animate-ping shrink-0 ${isBed ? 'bg-indigo-600' : 'bg-amber-600'}`} />
+                            <span>Room Ready! Next, select your {itemLabel}:</span>
+                          </span>
+                          <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${
+                            isBed ? 'bg-indigo-200 text-indigo-900' : 'bg-amber-200 text-amber-900'
+                          }`}>
+                            Step 2
+                          </span>
+                        </div>
+
+                        {/* Highly Highlighted Select Sofa / Bed Button */}
+                        <button
+                          onClick={() => setActiveStep(2)}
+                          className={`w-full text-xs sm:text-sm py-3.5 px-4 rounded-full font-bold cursor-pointer touch-manipulation flex items-center justify-center gap-2 shadow-lg transition-all scale-[1.01] hover:scale-[1.03] active:scale-[0.99] ${
+                            isBed
+                              ? 'bg-[#1e1b4b] hover:bg-[#151238] text-white ring-4 ring-indigo-400/40 ring-offset-2 border-2 border-indigo-400 shadow-indigo-500/25'
+                              : 'bg-[#171717] hover:bg-black text-white ring-4 ring-amber-400/40 ring-offset-2 border-2 border-amber-400 shadow-amber-500/25'
+                          }`}
+                        >
+                          {isBed ? (
+                            <>
+                              <Bed className="w-4 h-4 text-indigo-300" />
+                              <span>Select Bed & Customize Variant</span>
+                              <ArrowRight className="w-4 h-4 ml-auto" />
+                            </>
+                          ) : (
+                            <>
+                              <Armchair className="w-4 h-4 text-amber-300" />
+                              <span>Select Sofa & Customize Variant</span>
+                              <ArrowRight className="w-4 h-4 ml-auto" />
+                            </>
+                          )}
+                        </button>
+
+                        {/* Secondary Quick Direct Generate Button */}
+                        {selectedSofa && (
+                          <button
+                            onClick={runVisualizer}
+                            disabled={isProcessing}
+                            className="btn-pill-secondary w-full text-xs py-2 shadow-2xs hover:shadow-xs flex items-center justify-center gap-1.5 cursor-pointer border border-[#ebebeb] hover:border-[#171717] transition-all opacity-85 hover:opacity-100"
+                            title={`Directly render with currently selected ${selectedSofa.name}`}
+                          >
+                            {isProcessing ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>Generating ({fakeProgress}%)...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles
+                                  className={`w-3.5 h-3.5 ${isBed ? 'text-indigo-600' : 'text-amber-600'}`}
+                                />
+                                <span className="text-[#4d4d4d] hover:text-[#171717] font-medium truncate max-w-[240px]">
+                                  Or Directly Generate with {selectedSofa.name}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </>
                     ) : (
+                      /* When already in Stage 2 (Customizing Sofa/Bed), Primary CTA is Generate */
                       <>
-                        <Sparkles
-                          className={`w-4 h-4 ${isBed ? 'text-indigo-300' : 'text-amber-300'}`}
-                        />
-                        <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                        <button
+                          onClick={runVisualizer}
+                          disabled={isProcessing || !selectedSofa}
+                          className={`btn-pill-primary w-full text-sm py-3 shadow-md disabled:opacity-50 cursor-pointer touch-manipulation ${
+                            isBed ? 'bg-[#1e1b4b] hover:bg-[#151238] ring-1 ring-indigo-400/30' : ''
+                          }`}
+                        >
+                          {isProcessing ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Rendering {itemLabel} ({fakeProgress}%)...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles
+                                className={`w-4 h-4 ${isBed ? 'text-indigo-300' : 'text-amber-300'}`}
+                              />
+                              <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => setActiveStep(1)}
+                          className="w-full text-center text-xs text-[#8f8f8f] hover:text-[#171717] py-1 cursor-pointer transition-colors"
+                        >
+                          ← Change {isBed ? 'Bedroom' : 'Living Room'} Photo
+                        </button>
                       </>
                     )}
-                  </button>
+                  </div>
                 )}
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Sparkles, ArrowDown, Armchair, Bed, Moon, Sun, CheckCircle } from 'lucide-react';
+import { ArrowDown, Armchair, Bed, Moon, Sun, CheckCircle } from 'lucide-react';
 
 interface HeroSectionProps {
   onStartClick: () => void;
@@ -126,30 +126,30 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] text-[#8f8f8f]">
           {isBed ? (
             <>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
                 <CheckCircle className="w-3 h-3 text-indigo-600" />
                 Headboard Wall Invariance
               </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
                 <CheckCircle className="w-3 h-3 text-indigo-600" />
                 Bedside Clearance Calibration
               </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
                 <CheckCircle className="w-3 h-3 text-indigo-600" />
                 Soft Ambient Nightstand Lighting
               </span>
             </>
           ) : (
             <>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
                 <CheckCircle className="w-3 h-3 text-amber-600" />
                 3D Living Floor Geometry
               </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
                 <CheckCircle className="w-3 h-3 text-amber-600" />
                 Window Daylight Alignment
               </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
                 <CheckCircle className="w-3 h-3 text-amber-600" />
                 Contact Shadow Occlusion
               </span>
