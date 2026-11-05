@@ -1479,7 +1479,6 @@ export default function AdminPage() {
                   e.preventDefault();
                   if (!supabase) return;
                   try {
-                    const { error } = await supabase.from('models').upsert([modelFormData]);
                     let toSend: any = { ...modelFormData };
                     let { error } = await supabase.from('models').upsert([toSend]);
 
