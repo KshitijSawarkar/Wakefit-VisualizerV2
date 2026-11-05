@@ -112,6 +112,9 @@ export const ResultViewer: React.FC = () => {
               <span className="font-mono-eyebrow text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-[4px]">
                 Preserved 1:1
               </span>
+              <span className={`font-mono-eyebrow text-[9px] px-2 py-0.5 rounded-[4px] border ${isBed ? "bg-indigo-50 text-indigo-800 border-indigo-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
+                {isBed ? "🛏️ Sleep Sanctuary" : "🛋️ Living Lounge"}
+              </span>
             </div>
             <p className="text-xs text-[#8f8f8f]">
               {selectedSofa.name} staged in {roomImage.name}
@@ -285,7 +288,7 @@ export const ResultViewer: React.FC = () => {
               href={buyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-pill-primary text-xs px-5 py-2.5 flex items-center gap-2 shrink-0 hover:scale-[1.02] transition-transform"
+              className={`text-xs px-5 py-2.5 flex items-center gap-2 shrink-0 hover:scale-[1.02] transition-transform ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
             >
               <ShoppingBag className="w-4 h-4" />
               <span>Order on Wakefit</span>
@@ -307,7 +310,7 @@ export const ResultViewer: React.FC = () => {
 
         <button
           onClick={handleDownload}
-          className="btn-pill-primary text-xs"
+          className={`text-xs ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
         >
           <Download className="w-3.5 h-3.5" />
           <span>Download High-Res Render</span>

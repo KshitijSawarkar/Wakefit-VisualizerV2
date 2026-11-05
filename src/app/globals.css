@@ -99,6 +99,62 @@
 }
 
 /* Vercel Multi-Stop Mesh Gradient Hero Background */
+
+/* Theme 1: Living Room Lounge Mesh Gradient (Warm sunlit amber, honey oak & daylight accents) */
+.mesh-gradient-sofa {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 1200px;
+  height: 560px;
+  background: 
+    radial-gradient(circle at 18% 28%, rgba(245, 158, 11, 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 42% 18%, rgba(217, 119, 6, 0.25) 0%, transparent 52%),
+    radial-gradient(circle at 68% 30%, rgba(251, 191, 36, 0.26) 0%, transparent 48%),
+    radial-gradient(circle at 86% 24%, rgba(180, 83, 9, 0.18) 0%, transparent 42%),
+    radial-gradient(circle at 50% 64%, rgba(254, 243, 199, 0.38) 0%, transparent 54%);
+  filter: blur(60px);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.5s ease-in-out;
+}
+
+/* Theme 2: Sleep Sanctuary Mesh Gradient (Serene twilight indigo, soft lavender & moonlit cyan) */
+.mesh-gradient-bed {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 1200px;
+  height: 560px;
+  background: 
+    radial-gradient(circle at 18% 28%, rgba(99, 102, 241, 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 42% 18%, rgba(79, 70, 229, 0.26) 0%, transparent 52%),
+    radial-gradient(circle at 68% 30%, rgba(139, 92, 246, 0.26) 0%, transparent 48%),
+    radial-gradient(circle at 86% 24%, rgba(56, 189, 248, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 50% 64%, rgba(224, 231, 255, 0.42) 0%, transparent 54%);
+  filter: blur(60px);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.5s ease-in-out;
+}
+
+/* Theme Stage Accent Badges & Cards */
+.theme-accent-sofa {
+  --theme-accent-color: #d97706;
+  --theme-accent-bg: #fffbeb;
+  --theme-accent-border: #fde68a;
+}
+
+.theme-accent-bed {
+  --theme-accent-color: #4f46e5;
+  --theme-accent-bg: #eef2ff;
+  --theme-accent-border: #c7d2fe;
+}
+
 .vercel-mesh-gradient {
   position: absolute;
   top: -120px;

@@ -3,10 +3,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Settings, Sparkles, CheckCircle2, Armchair, Bed, Cpu, Database } from 'lucide-react';
+import { Settings, Sparkles, Armchair, Bed, Database } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const { mode, setMode, setSettingsOpen, userApiKey } = useVisualizerStore();
+
+  const isBed = mode === 'bed';
 
   const scrollToStudio = (targetMode?: 'sofa' | 'bed') => {
     if (targetMode) setMode(targetMode);
@@ -15,7 +17,11 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#fafafa]/90 backdrop-blur-md border-b border-[#ebebeb] transition-all">
+    <header
+      className={`sticky top-0 z-40 w-full bg-[#fafafa]/92 backdrop-blur-md border-b border-[#ebebeb] transition-all ${
+        isBed ? 'border-t-2 border-t-indigo-500/80' : 'border-t-2 border-t-amber-500/80'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-8 h-15 flex items-center justify-between">
         {/* Brand / Logo */}
         <div className="flex items-center gap-3">
@@ -23,23 +29,30 @@ export const Header: React.FC = () => {
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 text-left group cursor-pointer touch-manipulation"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#171717] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform shrink-0">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                <polyline points="9 22 9 12 15 12 15 22" />
-              </svg>
+            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-all shrink-0 ${
+              isBed ? 'bg-[#1e1b4b]' : 'bg-[#171717]'
+            }`}>
+              {isBed ? (
+                <Bed className="w-4 h-4 text-indigo-300" />
+              ) : (
+                <Armchair className="w-4 h-4 text-amber-300" />
+              )}
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-semibold text-sm sm:text-base text-[#171717] tracking-tight">
                   Wakefit Studio
                 </span>
-                <span className="font-mono-eyebrow text-[9px] text-[#171717] bg-white px-1.5 py-0.5 rounded-[4px] border border-[#ebebeb] shadow-2xs">
-                  AI 2.0
+                <span className={`font-mono-eyebrow text-[9px] px-1.5 py-0.5 rounded-[4px] border shadow-2xs font-bold ${
+                  isBed 
+                    ? 'text-indigo-800 bg-indigo-50/70 border-indigo-200' 
+                    : 'text-amber-800 bg-amber-50/70 border-amber-200'
+                }`}>
+                  {isBed ? 'BEDROOM SANCTUARY' : 'LIVING ROOM LOUNGE'}
                 </span>
               </div>
               <span className="text-[10px] text-[#8f8f8f] hidden sm:inline -mt-0.5">
-                Photorealistic Room Invariance
+                {isBed ? 'Master Bedroom & Sleep Staging AI' : 'Photorealistic Living Room Invariance AI'}
               </span>
             </div>
           </button>
@@ -49,25 +62,35 @@ export const Header: React.FC = () => {
         <nav className="hidden md:flex items-center p-1 bg-[#f2f2f2] rounded-full border border-[#ebebeb]">
           <button
             onClick={() => scrollToStudio('sofa')}
-            className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
-              mode === 'sofa'
-                ? 'bg-white text-[#171717] shadow-xs'
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
+              !isBed
+                ? 'bg-white text-[#171717] shadow-xs ring-1 ring-amber-500/25 font-semibold'
                 : 'text-[#8f8f8f] hover:text-[#171717]'
             }`}
           >
-            <Armchair className="w-3.5 h-3.5" />
+            <Armchair className={`w-3.5 h-3.5 ${!isBed ? 'text-amber-600' : 'text-[#8f8f8f]'}`} />
             <span>Sofa Visualizer</span>
+            {!isBed && (
+              <span className="text-[9px] uppercase tracking-wider font-mono text-amber-700 bg-amber-50 px-1 py-0.2 rounded border border-amber-200/50 font-bold ml-0.5">
+                Lounge
+              </span>
+            )}
           </button>
           <button
             onClick={() => scrollToStudio('bed')}
-            className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
-              mode === 'bed'
-                ? 'bg-white text-[#171717] shadow-xs'
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
+              isBed
+                ? 'bg-white text-[#171717] shadow-xs ring-1 ring-indigo-500/25 font-semibold'
                 : 'text-[#8f8f8f] hover:text-[#171717]'
             }`}
           >
-            <Bed className="w-3.5 h-3.5" />
+            <Bed className={`w-3.5 h-3.5 ${isBed ? 'text-indigo-600' : 'text-[#8f8f8f]'}`} />
             <span>Bed Visualizer</span>
+            {isBed && (
+              <span className="text-[9px] uppercase tracking-wider font-mono text-indigo-700 bg-indigo-50 px-1 py-0.2 rounded border border-indigo-200/50 font-bold ml-0.5">
+                Sanctuary
+              </span>
+            )}
           </button>
         </nav>
 
@@ -77,7 +100,7 @@ export const Header: React.FC = () => {
           <Link
             href="/admin"
             className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-[#4d4d4d] hover:text-[#171717] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-[6px] transition-colors shadow-2xs touch-manipulation"
-            title="Manage 11 Sofa Models, SKUs & Variants in Supabase"
+            title="Manage Sofa and Bed Catalog in Supabase"
           >
             <Database className="w-3.5 h-3.5 text-[#171717]" />
             <span className="font-medium hidden md:inline">Catalog Admin</span>

@@ -612,7 +612,7 @@ export const RoomUploader: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSelectDummyRoom}
-                  className="btn-pill-primary text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5"
+                  className={`text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5 ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
                 >
                   <Palette className="w-3.5 h-3.5 text-amber-300" />
                   <span>Use Custom Color Dummy Room</span>
@@ -660,7 +660,7 @@ export const RoomUploader: React.FC = () => {
                   <div
                     onClick={handleSelectDummyRoom}
                     className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all ${isDummyActive
-                        ? 'border-[#171717] bg-neutral-50 ring-1 ring-[#171717] shadow-xs'
+                        ? (isBed ? 'border-indigo-600 bg-indigo-50/20 ring-1 ring-indigo-500 shadow-xs' : 'border-amber-600 bg-amber-50/20 ring-1 ring-amber-500 shadow-xs')
                         : 'border-[#ebebeb] hover:border-[#171717] bg-white'
                       }`}
                   >
@@ -687,7 +687,7 @@ export const RoomUploader: React.FC = () => {
                       </div>
 
                       {isDummyActive && (
-                        <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#171717] text-white flex items-center justify-center shadow-xs">
+                        <div className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-white flex items-center justify-center shadow-xs ${isBed ? "bg-[#1e1b4b]" : "bg-[#171717]"}`}>
                           <Check className="w-2.5 h-2.5" />
                         </div>
                       )}
@@ -704,7 +704,7 @@ export const RoomUploader: React.FC = () => {
 
                     <div className="flex items-center justify-between px-1">
                       <p className="text-[11px] font-medium text-[#171717] truncate">
-                        🎨 Dummy Studio Room
+                        🎨 {isBed ? "Bedroom Studio" : "Living Studio"}
                       </p>
                       <span className="text-[10px] text-[#0070f3] font-medium shrink-0">
                         {isDummyActive ? 'Active' : 'Pick Color'}
@@ -720,7 +720,7 @@ export const RoomUploader: React.FC = () => {
                         key={sample.id}
                         onClick={() => handleSelectSample(sample)}
                 className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all ${isSelected
-                            ? 'border-[#171717] bg-neutral-50 ring-1 ring-[#171717]'
+                            ? (isBed ? 'border-indigo-600 bg-indigo-50/20 ring-1 ring-indigo-500' : 'border-amber-600 bg-amber-50/20 ring-1 ring-amber-500')
                             : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
                 }`}
               >
@@ -731,7 +731,7 @@ export const RoomUploader: React.FC = () => {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   {isSelected && (
-                    <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#171717] text-white flex items-center justify-center">
+                    <div className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-white flex items-center justify-center ${isBed ? "bg-[#1e1b4b]" : "bg-[#171717]"}`}>
                       <Check className="w-2.5 h-2.5" />
                     </div>
                   )}

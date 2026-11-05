@@ -609,7 +609,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 key={cat.value}
                 onClick={() => setActiveCategory(cat.value)}
-                className={`btn-category-pill whitespace-nowrap text-xs ${activeCategory === cat.value ? 'active' : ''
+                className={`btn-category-pill whitespace-nowrap text-xs ${activeCategory === cat.value ? (isBed ? 'bg-[#1e1b4b] text-white border-[#1e1b4b] shadow-xs' : 'bg-[#171717] text-white border-[#171717] shadow-xs') : ''
                   }`}
               >
                 {label}
@@ -874,7 +874,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterModel('all')}
-                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
               >
                 <span>Model: {filterModel}</span>
                 <X className="w-3 h-3" />
@@ -885,7 +885,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterVariant('all')}
-                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
               >
                 <span>{isBed ? 'Size' : 'Seater'}: {filterVariant}</span>
                 <X className="w-3 h-3" />
@@ -896,7 +896,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterFabric('all')}
-                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
               >
                 <span>Fabric: {filterFabric}</span>
                 <X className="w-3 h-3" />
@@ -907,7 +907,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterColor('all')}
-                className="inline-flex items-center gap-1.5 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+                className={`inline-flex items-center gap-1.5 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full border border-white/40"
@@ -922,7 +922,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="inline-flex items-center gap-1 text-[11px] bg-[#171717] text-white px-2.5 py-0.5 rounded-full cursor-pointer hover:bg-neutral-800 transition-colors"
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
               >
                 <span>&quot;{searchQuery}&quot;</span>
                 <X className="w-3 h-3" />
@@ -942,7 +942,8 @@ export const SofaSelector: React.FC = () => {
 
       {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
       {selectedSofa && !customSofaImage && selectedSofa.options && selectedSofa.options.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-white shadow-sm space-y-4 animate-in fade-in duration-300">
+        <div className={`p-4 sm:p-5 rounded-2xl border bg-white shadow-sm space-y-4 animate-in fade-in duration-300 ${isBed ? "border-indigo-200 shadow-[0_2px_12px_rgba(99,102,241,0.06)]" : "border-amber-200 shadow-[0_2px_12px_rgba(245,158,11,0.06)]"}`}>
+          {/* Bar Header with Dynamic Pricing */}
           {/* Bar Header with Dynamic Pricing */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
             <div>
@@ -1457,7 +1458,7 @@ export const SofaSelector: React.FC = () => {
                     </span>
                   )}
                   {isSelected && (
-                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#171717] text-white flex items-center justify-center shadow-md">
+                    <div className={`absolute top-2 right-2 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-md ${isBed ? "bg-[#1e1b4b]" : "bg-[#171717]"}`}>
                       <Check className="w-3 h-3 text-white" />
                     </div>
                   )}
