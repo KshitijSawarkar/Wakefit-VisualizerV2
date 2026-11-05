@@ -27,7 +27,8 @@ import {
   Tag,
   DollarSign,
   Palette,
-  Linkedin
+  Linkedin,
+  Sparkles
 } from 'lucide-react';
 
 interface VariantRow {
@@ -93,6 +94,7 @@ export default function AdminPage() {
   // Modal states for Variant Edit/Add
   const [isVariantModalOpen, setIsVariantModalOpen] = useState<boolean>(false);
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+  const [editingOriginalSku, setEditingOriginalSku] = useState<string>('');
   const [variantFormData, setVariantFormData] = useState<VariantRow>({
     sku: '',
     model_name: 'Tuvalu',
@@ -267,6 +269,7 @@ export default function AdminPage() {
   // Open Add Variant modal
   const openAddVariantModal = () => {
     setModalMode('add');
+    setEditingOriginalSku('');
     const defaultModel = models[0]?.model_name || 'Tuvalu';
     const resolvedDim = resolveDimensions('3 Seater', defaultModel, 'sofa');
     const resolvedUrl = resolveProductUrl(defaultModel, 'sofa');
@@ -294,6 +297,7 @@ export default function AdminPage() {
   // Open Edit Variant modal
   const openEditVariantModal = (row: VariantRow) => {
     setModalMode('edit');
+    setEditingOriginalSku(row.sku);
     const resolvedDim = resolveDimensions(row.variant, row.model_name, undefined, row.length, row.width, row.height);
     const resolvedUrl = resolveProductUrl(row.model_name, undefined, row.product_url || row.product_link);
     setVariantFormData({
@@ -313,47 +317,56 @@ export default function AdminPage() {
     if (!supabase) return;
 
     try {
-        let toSend: any = { ...variantFormData };
-        let { error } = (modalMode === 'add')
-          ? await supabase.from('variants').insert([toSend])
-          : await supabase.from('variants').update(toSend).eq('sku', toSend.sku);
+      let toSend: any = { ...variantFormData };
+      const targetSku = (modalMode === 'edit' && editingOriginalSku) ? editingOriginalSku : toSend.sku;
 
-        // Gracefully handle missing dimension/link columns if user hasn't run add_product_columns.sql yet
-        if (error && error.message && error.message.includes('Could not find the') && error.message.includes('column')) {
-          const safeVariantCols = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'gallery_images', 'swatch_image', 'is_available'];
-          const fallback: any = {};
-          for (const k of safeVariantCols) {
-            if (toSend[k] !== undefined) fallback[k] = toSend[k];
-          }
-          const retry = (modalMode === 'add')
-            ? await supabase.from('variants').insert([fallback])
-            : await supabase.from('variants').update(fallback).eq('sku', fallback.sku);
-          if (retry.error) throw retry.error;
+      let { error } = (modalMode === 'add')
+        ? await supabase.from('variants').insert([toSend])
+        : await supabase.from('variants').update(toSend).eq('sku', targetSku);
 
-          triggerToast(`Saved SKU: ${toSend.sku} (Run add_product_columns.sql to save dimensions)`);
-          setIsVariantModalOpen(false);
-          fetchData();
-          return;
+      // Gracefully handle missing dimension/link columns if user hasn't run add_product_columns.sql yet
+      if (error && error.message && error.message.includes('Could not find the') && error.message.includes('column')) {
+        const safeVariantCols = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'gallery_images', 'swatch_image', 'is_available'];
+        const fallback: any = {};
+        for (const k of safeVariantCols) {
+          if (toSend[k] !== undefined) fallback[k] = toSend[k];
         }
+        const retry = (modalMode === 'add')
+          ? await supabase.from('variants').insert([fallback])
+          : await supabase.from('variants').update(fallback).eq('sku', targetSku);
+        if (retry.error) throw retry.error;
 
-        if (error) throw error;
-        triggerToast(modalMode === 'add' ? `Added SKU: ${variantFormData.sku}` : `Updated SKU: ${variantFormData.sku}`);
-
+        triggerToast(`Saved SKU: ${toSend.sku} (Run add_product_columns.sql to save dimensions)`);
         setIsVariantModalOpen(false);
         fetchData();
-      } catch (err: any) {
-        console.error('Error saving variant:', err);
-        if (err.code === '42501') {
-          alert(
-            'Supabase Row-Level Security blocked this update.\n\nPlease run the SQL snippet in supabase/enable_admin_writes.sql inside your Supabase SQL editor once to grant admin write permissions.'
-          );
-        } else {
-          alert(`Error saving variant: ${err.message || 'Unknown error'}`);
-        }
+        return;
       }
-    };
 
-    // Delete handler
+      if (error) {
+        if (error.code === '23505') {
+          alert(`SKU "${toSend.sku}" already exists in the database. Please provide a unique SKU code.`);
+          return;
+        }
+        throw error;
+      }
+
+      triggerToast(modalMode === 'add' ? `Added SKU: ${variantFormData.sku}` : `Updated SKU: ${variantFormData.sku}`);
+
+      setIsVariantModalOpen(false);
+      fetchData();
+    } catch (err: any) {
+      console.error('Error saving variant:', err);
+      if (err.code === '42501') {
+        alert(
+          'Supabase Row-Level Security blocked this update.\n\nPlease run the SQL snippet in supabase/enable_admin_writes.sql inside your Supabase SQL editor once to grant admin write permissions.'
+        );
+      } else {
+        alert(`Error saving variant: ${err.message || 'Unknown error'}`);
+      }
+    }
+  };
+
+  // Delete handler
     const confirmDelete = async () => {
       if (!deleteTarget || !supabase) return;
       try {
@@ -784,18 +797,27 @@ export default function AdminPage() {
 
                             {/* SKU */}
                             <td className="px-4 py-3 font-mono text-[11px] text-[#171717] font-medium">
-                              <button
-                                onClick={() => copyToClipboard(v.sku)}
-                                className="flex items-center gap-1.5 hover:text-black cursor-pointer group/copy"
-                                title="Click to copy SKU"
-                              >
-                                <span>{v.sku}</span>
-                                {copiedSku === v.sku ? (
-                                  <Check className="w-3 h-3 text-emerald-600" />
-                                ) : (
-                                  <Copy className="w-3 h-3 text-[#a1a1a1] opacity-0 group-hover/copy:opacity-100 transition-opacity" />
-                                )}
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => copyToClipboard(v.sku)}
+                                  className="flex items-center gap-1.5 hover:text-black cursor-pointer group/copy"
+                                  title="Click to copy SKU"
+                                >
+                                  <span>{v.sku}</span>
+                                  {copiedSku === v.sku ? (
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="w-3 h-3 text-[#a1a1a1] opacity-0 group-hover/copy:opacity-100 transition-opacity" />
+                                  )}
+                                </button>
+                                <button
+                                  onClick={() => openEditVariantModal(v)}
+                                  className="text-[#a1a1a1] hover:text-[#171717] p-1 rounded hover:bg-[#ebebeb] opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                                  title="Edit SKU code & details"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                              </div>
                             </td>
 
                             {/* Model */}
@@ -1168,20 +1190,43 @@ export default function AdminPage() {
 
                 {/* Row 2: SKU */}
                 <div>
-                  <label className="block font-medium text-[#4d4d4d] mb-1">
-                    SKU Code (Unique Primary Key)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-medium text-[#4d4d4d]">
+                      SKU Code (Unique Primary Key)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const generated = generateSku(
+                          variantFormData.model_name,
+                          variantFormData.variant,
+                          variantFormData.fabric,
+                          variantFormData.color
+                        );
+                        setVariantFormData((prev) => ({ ...prev, sku: generated }));
+                      }}
+                      className="text-[11px] text-[#0070f3] hover:underline flex items-center gap-1 cursor-pointer font-sans"
+                      title="Generate standardized SKU code"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Auto-generate SKU</span>
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={variantFormData.sku}
-                    disabled={modalMode === 'edit'}
                     onChange={(e) =>
                       setVariantFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
                     }
                     placeholder="e.g. WF-TUV-3S-BOU-OAT"
-                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs font-mono text-[#171717] focus:outline-none focus:border-[#171717] disabled:bg-[#f2f2f2]"
+                    className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs font-mono font-medium text-[#171717] focus:outline-none focus:border-[#171717]"
                     required
                   />
+                  {modalMode === 'edit' && editingOriginalSku && editingOriginalSku !== variantFormData.sku && (
+                    <p className="text-[10px] text-amber-600 mt-1 font-mono">
+                      Changing SKU from <strong>{editingOriginalSku}</strong> → <strong>{variantFormData.sku}</strong>
+                    </p>
+                  )}
                 </div>
 
                 {/* Row 3: Fabric & Color Name */}
