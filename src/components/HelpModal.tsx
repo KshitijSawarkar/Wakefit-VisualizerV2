@@ -106,7 +106,7 @@ ${furnitureImageUrl && !furnitureImageUrl.startsWith('data:') ? `- Furniture Ima
 ${hasRoom || hasResult ? '(Note: Local images have been downloaded to the customer device for direct attachment to this mail.)' : ''}
 
 --- DIAGNOSTICS ---
-- URL: ${typeof window !== 'undefined' ? window.location.href : 'https://sofa-visualizer.pages.dev'}
+- URL: ${typeof window !== 'undefined' ? window.location.href : 'https://wakefit-visualizer.pages.dev'}
 - Browser: ${typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown'}
 - Timestamp: ${new Date().toISOString()}
 `;

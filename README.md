@@ -5,7 +5,7 @@ An AI-powered furniture visualizer web application built with **Next.js**, **Clo
 Upload a photo of your actual room, choose any sofa or bed (or upload your own custom reference design), and let the **OpenAI Image Editing Engine** realistically place or replace the furniture in your space—faithfully preserving room architecture, layout, camera angles, perspective, materials, and lighting.
 
 📦 **GitHub Repository:** [https://github.com/KshitijSawarkar/Wakefit-Visualizer](https://github.com/KshitijSawarkar/Wakefit-Visualizer)  
-🔗 **Live Deployment:** [https://sofa-visualizer.pages.dev](https://sofa-visualizer.pages.dev)  
+🔗 **Live Deployment:** [https://wakefit-visualizer.pages.dev](https://wakefit-visualizer.pages.dev)  
 
 ---
 
@@ -95,7 +95,7 @@ Cloudflare Pages Functions look for a `.dev.vars` file in the project root durin
 2. **Deploy to Cloudflare Pages**:
    Using Wrangler:
    ```bash
-   npx wrangler pages deploy out --project-name=sofa-visualizer
+   npx wrangler pages deploy out --project-name=wakefit-visualizer
    ```
    Or connect your GitHub repository directly in the Cloudflare Pages Dashboard with:
    - **Framework preset**: `Next.js (Static HTML Export)`
