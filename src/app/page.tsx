@@ -5,6 +5,7 @@ import { Header } from '@/components/Header';
 import { HeroSection } from '@/components/HeroSection';
 import { VisualizerStudio } from '@/components/VisualizerStudio';
 import { SettingsModal } from '@/components/SettingsModal';
+import { HelpModal, FloatingHelpButton } from '@/components/HelpModal';
 import { Footer } from '@/components/Footer';
 
 export default function Home() {
@@ -26,6 +27,8 @@ export default function Home() {
 
       <Footer />
       <SettingsModal />
+      <HelpModal />
+      <FloatingHelpButton />
     </main>
   );
 }

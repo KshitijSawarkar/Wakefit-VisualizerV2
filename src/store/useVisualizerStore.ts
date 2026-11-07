@@ -71,6 +71,7 @@ interface VisualizerState {
   userApiKey: string;
   isMockMode: boolean;
   isSettingsOpen: boolean;
+  isHelpOpen: boolean;
 
   // Navigation & Step management
   activeStep: 1 | 2;
@@ -86,6 +87,7 @@ interface VisualizerState {
   setUserApiKey: (key: string) => void;
   setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setHelpOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
   runVisualizer: () => Promise<void>;
@@ -126,6 +128,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   userApiKey: '',
   isMockMode: false,
   isSettingsOpen: false,
+  isHelpOpen: false,
 
   activeStep: 1,
   viewResultDirectly: false,
@@ -174,6 +177,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   setUserApiKey: (key) => set({ userApiKey: key }),
   setMockMode: (mock) => set({ isMockMode: mock }),
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
+  setHelpOpen: (open) => set({ isHelpOpen: open }),
   setActiveStep: (step) => set({ activeStep: step }),
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
 

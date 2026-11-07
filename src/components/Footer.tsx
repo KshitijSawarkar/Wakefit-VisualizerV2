@@ -2,9 +2,11 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Database, ExternalLink, Linkedin } from 'lucide-react';
+import { Database, ExternalLink, Linkedin, HelpCircle } from 'lucide-react';
+import { useVisualizerStore } from '@/store/useVisualizerStore';
 
 export const Footer: React.FC = () => {
+  const { setHelpOpen } = useVisualizerStore();
   return (
     <footer className="w-full bg-[#fafafa] border-t border-[#ebebeb] mt-8 py-4 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto flex flex-col lg:grid lg:grid-cols-[1fr_auto_1fr] items-center gap-3 text-xs text-[#8f8f8f]">
@@ -44,8 +46,17 @@ export const Footer: React.FC = () => {
           </a>
         </div>
 
-        {/* Right: Catalog Admin Link & Copyright */}
+        {/* Right: Catalog Admin Link, Help & Copyright */}
         <div className="flex items-center justify-center lg:justify-end gap-3 text-[11px]">
+          <button
+            onClick={() => setHelpOpen(true)}
+            className="flex items-center gap-1.5 text-[#4d4d4d] hover:text-[#171717] transition-colors py-1 px-2 rounded-md hover:bg-[#f2f2f2] border border-transparent hover:border-[#ebebeb] cursor-pointer"
+            title="Report an issue or get help"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-[#0070f3]" />
+            <span>Help & Support</span>
+          </button>
+          <span className="text-[#d4d4d4]">•</span>
           <Link
             href="/admin"
             className="flex items-center gap-1.5 text-[#4d4d4d] hover:text-[#171717] transition-colors py-1 px-2 rounded-md hover:bg-[#f2f2f2] border border-transparent hover:border-[#ebebeb]"

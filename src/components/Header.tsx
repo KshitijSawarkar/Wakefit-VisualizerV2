@@ -3,10 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Settings, Sparkles, Armchair, Bed, Database } from 'lucide-react';
+import { Settings, Sparkles, Armchair, Bed, Database, HelpCircle } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { mode, setMode, setSettingsOpen, userApiKey } = useVisualizerStore();
+  const { mode, setMode, setSettingsOpen, setHelpOpen, userApiKey } = useVisualizerStore();
 
   const isBed = mode === 'bed';
 
@@ -120,6 +120,17 @@ export const Header: React.FC = () => {
               Spatial AI
             </span>
           </div>
+
+          {/* Help & Support Trigger */}
+          <button
+            onClick={() => setHelpOpen(true)}
+            className="btn-square-sm py-1.5 touch-manipulation hover:border-[#171717] transition-all cursor-pointer"
+            aria-label="Help & Support"
+            title="Need help or have an issue? Contact support"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-[#0070f3]" />
+            <span className="hidden sm:inline text-xs font-medium text-[#171717]">Help</span>
+          </button>
 
           {/* Settings Modal Trigger */}
           <button

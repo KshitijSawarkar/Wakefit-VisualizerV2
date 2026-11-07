@@ -19,12 +19,13 @@ import {
   Truck,
   Shield,
   RotateCcw,
-  Layers
+  Layers,
+  HelpCircle
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/services/catalog/catalogService';
 
 export const ResultViewer: React.FC = () => {
-  const { mode, roomImage, selectedSofa, result, resetVisualizer, setViewResultDirectly } = useVisualizerStore();
+  const { mode, roomImage, selectedSofa, result, resetVisualizer, setViewResultDirectly, setHelpOpen } = useVisualizerStore();
   const [showPrompt, setShowPrompt] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
@@ -299,22 +300,33 @@ export const ResultViewer: React.FC = () => {
       </div>
 
       {/* Action Controls */}
-      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#ebebeb]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#ebebeb]">
         <button
-          onClick={() => setViewResultDirectly(false)}
-          className="btn-pill-secondary text-xs"
+          onClick={() => setHelpOpen(true)}
+          className="btn-pill-secondary text-xs text-[#4d4d4d] hover:text-[#171717]"
+          title="Report an issue or send feedback for this visualization"
         >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Stage Another {itemLabel}</span>
+          <HelpCircle className="w-3.5 h-3.5 text-[#0070f3]" />
+          <span>Report Issue</span>
         </button>
 
-        <button
-          onClick={handleDownload}
-          className={`text-xs ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Download High-Res Render</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+          <button
+            onClick={() => setViewResultDirectly(false)}
+            className="btn-pill-secondary text-xs"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Stage Another {itemLabel}</span>
+          </button>
+
+          <button
+            onClick={handleDownload}
+            className={`text-xs ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download High-Res Render</span>
+          </button>
+        </div>
       </div>
     </div>
   );
