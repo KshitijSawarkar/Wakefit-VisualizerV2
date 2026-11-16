@@ -11,7 +11,10 @@ import {
   X,
   RotateCcw,
   AlertCircle,
-  Palette
+  Palette,
+  Ruler,
+  SlidersHorizontal,
+  Info
 } from 'lucide-react';
 import {
   generateDummyRoomDataUrl,
@@ -69,7 +72,14 @@ const SAMPLE_ROOMS: SampleRoom[] = [
 ];
 
 export const RoomUploader: React.FC = () => {
-  const { mode, roomImage, setRoomImage } = useVisualizerStore();
+  const {
+    mode,
+    roomImage,
+    setRoomImage,
+    dimensionEstimate,
+    isEstimatingDimensions,
+    updateWallWidthInches
+  } = useVisualizerStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -77,6 +87,7 @@ export const RoomUploader: React.FC = () => {
 
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showDimensionAdjust, setShowDimensionAdjust] = useState(false);
 
   // Live Camera states
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -580,6 +591,73 @@ export const RoomUploader: React.FC = () => {
                     currentColorName={roomImage.roomColor?.name || dummyColor.name}
                     onColorChange={applyDummyRoomColor}
                   />
+                )}
+
+                {/* SPATIAL WALL DIMENSION ESTIMATOR CARD */}
+                {dimensionEstimate && (
+                  <div className="p-3.5 sm:p-4 rounded-xl border border-[#ebebeb] bg-[#fafafa] space-y-2.5 animate-in fade-in">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+                          <Ruler className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-[#171717]">
+                              Estimated Wall Width:
+                            </span>
+                            <span className="font-mono text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                              {dimensionEstimate.estimatedWallWidthFormatted} ({Math.round(dimensionEstimate.estimatedWallWidthInches)}″)
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-[#8f8f8f] mt-0.5 flex items-center gap-1">
+                            <span>Calibrated from photo using existing {isBed ? 'bed height (23.0″)' : 'sofa height (17.5″)'} reference</span>
+                            {isEstimatingDimensions && (
+                              <span className="inline-flex items-center gap-1 text-blue-600 ml-1">
+                                <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                                <span>Refining...</span>
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowDimensionAdjust(!showDimensionAdjust)}
+                        className="btn-square-sm text-[11px] py-1 px-2.5 text-[#4d4d4d] hover:text-[#171717] cursor-pointer"
+                        title="Fine tune or calibrate wall width"
+                      >
+                        <SlidersHorizontal className="w-3 h-3 text-[#8f8f8f]" />
+                        <span>{showDimensionAdjust ? 'Done' : 'Calibrate Wall'}</span>
+                      </button>
+                    </div>
+
+                    {showDimensionAdjust && (
+                      <div className="p-3 bg-white rounded-lg border border-[#ebebeb] space-y-2 mt-2 animate-in fade-in">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[#8f8f8f]">Adjust Wall Width:</span>
+                          <span className="font-mono font-bold text-[#171717]">
+                            {dimensionEstimate.estimatedWallWidthFormatted} ({Math.round(dimensionEstimate.estimatedWallWidthInches)}″)
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={72}
+                          max={264}
+                          step={2}
+                          value={dimensionEstimate.estimatedWallWidthInches}
+                          onChange={(e) => updateWallWidthInches(parseFloat(e.target.value))}
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                        <div className="flex justify-between text-[10px] font-mono text-[#8f8f8f]">
+                          <span>6 ft (72″)</span>
+                          <span>Standard ~12 ft (144″)</span>
+                          <span>22 ft (264″)</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
               ) : (

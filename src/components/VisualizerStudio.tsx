@@ -15,7 +15,9 @@ import {
   ShieldCheck,
   ArrowRight,
   Sun,
-  Moon
+  Moon,
+  Key,
+  ExternalLink
 } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
@@ -30,7 +32,11 @@ export const VisualizerStudio: React.FC = () => {
     setActiveStep,
     runVisualizer,
     stage,
-    statusMessage
+    statusMessage,
+    setMockMode,
+    setSettingsOpen,
+    userApiKey,
+    isMockMode
   } = useVisualizerStore();
 
   const [fakeProgress, setFakeProgress] = useState(15);
@@ -191,6 +197,84 @@ export const VisualizerStudio: React.FC = () => {
             </div>
           </div>
 
+          {/* Universal Error & Balance Notification Banner */}
+          {stage === 'error' && (
+            <div className="p-4 sm:p-5 bg-red-50/95 border-2 border-red-300 rounded-2xl space-y-3.5 text-red-950 text-xs shadow-sm animate-in fade-in duration-200">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-red-100 flex items-center justify-center shrink-0 text-red-600 mt-0.5">
+                  <AlertCircle className="w-4 h-4" />
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-red-950">
+                      OpenAI API Notification: Credential / Quota Issue
+                    </span>
+                    {userApiKey ? (
+                      <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-red-200 text-red-900 font-semibold">
+                        Key Active: {userApiKey.length > 10 ? `${userApiKey.slice(0, 7)}...${userApiKey.slice(-4)}` : 'Set'}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-red-200 text-neutral-600">
+                        Using Default Server Key
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-red-900 leading-relaxed text-xs font-medium">
+                    {statusMessage}
+                  </p>
+
+                  {(statusMessage.toLowerCase().includes('credit') || statusMessage.toLowerCase().includes('quota') || statusMessage.toLowerCase().includes('balance')) && (
+                    <div className="bg-white/80 p-3 rounded-xl border border-red-200/80 space-y-1.5 text-[11px] text-red-900">
+                      <span className="font-semibold text-red-950 block">Why this error appears even if you have $7 balance on OpenAI:</span>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>
+                          <strong>Project Limits:</strong> In OpenAI's new Project structure, individual Projects can have a $0 monthly budget limit. Check <a href="https://platform.openai.com/settings/organization/limits" target="_blank" rel="noopener noreferrer" className="underline font-bold text-red-950">platform.openai.com/settings/organization/limits</a>.
+                        </li>
+                        <li>
+                          <strong>Organization Mismatch:</strong> Your $7 balance may belong to a different Organization than the one this API key was generated under. Check the top-left Organization selector at <a href="https://platform.openai.com/settings/organization/billing" target="_blank" rel="noopener noreferrer" className="underline font-bold text-red-950">platform.openai.com</a>.
+                        </li>
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Instant Solution Actions */}
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-red-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMockMode(true);
+                    runVisualizer();
+                  }}
+                  className="btn-pill-primary bg-[#171717] hover:bg-black text-white text-xs px-4 py-2 flex items-center gap-2 shadow-sm cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  <span className="font-semibold">Switch to Simulated Studio (Zero Cost) & Generate Now</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="btn-square-sm text-xs px-3.5 py-2 text-red-950 hover:text-black border-red-300 hover:border-red-500 bg-white flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Key className="w-3.5 h-3.5 text-[#0070f3]" />
+                  <span>Configure API Key in Settings</span>
+                </button>
+
+                <a
+                  href="https://platform.openai.com/settings/organization/billing"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-800 hover:underline px-2 py-1 ml-auto"
+                >
+                  <span>OpenAI Prepaid Billing</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          )}
+
           {/* Active Step Content */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
             {/* Main Interactive Stage (Columns 1-7 on desktop, 12 on tablet) */}
@@ -314,17 +398,6 @@ export const VisualizerStudio: React.FC = () => {
 
                   <SofaSelector />
 
-                  {/* Error Notification Banner */}
-                  {stage === 'error' && (
-                    <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2.5 text-red-800 text-xs">
-                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-semibold block">Visualization Notice</span>
-                        <span>{statusMessage}</span>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Processing Status Banner with Multi-stage Progress tailored to theme */}
                   {isProcessing && (
                     <div
@@ -374,6 +447,31 @@ export const VisualizerStudio: React.FC = () => {
                       </div>
                     </div>
                   )}
+
+                  {/* AI Generation Mode Indicator & Fast Switcher */}
+                  <div className="p-2.5 rounded-xl bg-[#fafafa] border border-[#ebebeb] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isMockMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
+                      <span className="font-semibold text-[#171717]">
+                        Engine: {isMockMode ? 'Simulated Studio (Zero Cost)' : 'Live OpenAI API Model'}
+                      </span>
+                      {userApiKey && !isMockMode && (
+                        <span className="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 font-medium">
+                          Key: ...{userApiKey.slice(-4)}
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setMockMode(!isMockMode)}
+                      className={`text-[11px] font-semibold underline cursor-pointer transition-colors ${
+                        isMockMode ? 'text-[#0070f3] hover:text-blue-800' : 'text-[#8f8f8f] hover:text-[#171717]'
+                      }`}
+                    >
+                      {isMockMode ? '⚡ Switch to Live OpenAI API →' : 'Switch to Zero-Cost Simulated Mode'}
+                    </button>
+                  </div>
 
                   {/* Action Bar with Primary "Visualizer" Button */}
                   <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-[#ebebeb] gap-3">
@@ -651,6 +749,21 @@ export const VisualizerStudio: React.FC = () => {
                     ) : (
                       /* When already in Stage 2 (Customizing Sofa/Bed), Primary CTA is Generate */
                       <>
+                        {/* Sidebar Mode Toggle */}
+                        <div className="p-2 rounded-lg bg-[#fafafa] border border-[#ebebeb] flex items-center justify-between text-[11px]">
+                          <span className="flex items-center gap-1.5 font-medium text-[#171717]">
+                            <span className={`w-2 h-2 rounded-full ${isMockMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
+                            <span>{isMockMode ? 'Simulated Studio' : 'Live OpenAI API'}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setMockMode(!isMockMode)}
+                            className="font-bold text-[#0070f3] hover:underline cursor-pointer"
+                          >
+                            {isMockMode ? 'Use Live API →' : 'Use Simulated'}
+                          </button>
+                        </div>
+
                         <button
                           onClick={runVisualizer}
                           disabled={isProcessing || !selectedSofa}

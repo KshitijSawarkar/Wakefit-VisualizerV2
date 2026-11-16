@@ -1,14 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Header } from '@/components/Header';
 import { HeroSection } from '@/components/HeroSection';
 import { VisualizerStudio } from '@/components/VisualizerStudio';
 import { SettingsModal } from '@/components/SettingsModal';
 import { HelpModal, FloatingHelpButton } from '@/components/HelpModal';
 import { Footer } from '@/components/Footer';
+import { useVisualizerStore } from '@/store/useVisualizerStore';
 
 export default function Home() {
+  const { initializeFromStorage } = useVisualizerStore();
+
+  useEffect(() => {
+    initializeFromStorage();
+  }, [initializeFromStorage]);
+
   const scrollToStudio = () => {
     const el = document.getElementById('studio');
     if (el) {
@@ -19,7 +26,7 @@ export default function Home() {
   return (
     <main className="min-h-screen flex flex-col justify-between bg-[#fafafa]">
       <Header />
-      
+
       <div className="flex-1">
         <HeroSection onStartClick={scrollToStudio} />
         <VisualizerStudio />

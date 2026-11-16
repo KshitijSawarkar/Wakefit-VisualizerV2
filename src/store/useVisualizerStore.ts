@@ -11,6 +11,12 @@ import {
 } from '@/types/visualizer';
 import { SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { MockVisualizerService } from '@/services/ai/MockVisualizerService';
+import {
+  DimensionEstimate,
+  estimateWallFromImageHeuristic,
+  parseFurnitureDimensions,
+  formatInchesToFeet
+} from '@/utils/dimensionEstimator';
 
 async function convertImageToJpegDataUrl(url: string): Promise<string | null> {
   if (!url || typeof window === 'undefined') return null;
@@ -77,6 +83,10 @@ interface VisualizerState {
   activeStep: 1 | 2;
   viewResultDirectly: boolean;
 
+  // Dimension Estimation
+  dimensionEstimate: DimensionEstimate | null;
+  isEstimatingDimensions: boolean;
+
   // Actions
   setRoomImage: (room: RoomImage | null) => void;
   setSelectedSofa: (sofa: SofaItem | null) => void;
@@ -90,6 +100,10 @@ interface VisualizerState {
   setHelpOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
+  setDimensionEstimate: (estimate: DimensionEstimate | null) => void;
+  updateWallWidthInches: (inches: number) => void;
+  estimateDimensionsFromRoom: (room: RoomImage | null, customMode?: VisualizerMode) => Promise<void>;
+  initializeFromStorage: () => void;
   runVisualizer: () => Promise<void>;
   resetVisualizer: () => void;
 }
@@ -111,6 +125,12 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       stage: 'idle',
       statusMessage: ''
     });
+
+    // Re-estimate dimensions for the new mode with updated reference height (23" for bed, 17.5" for sofa)
+    const currentRoom = get().roomImage;
+    if (currentRoom) {
+      get().estimateDimensionsFromRoom(currentRoom, mode);
+    }
   },
 
   // Clean initialization: user must upload room and choose sofa
@@ -130,10 +150,20 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   isSettingsOpen: false,
   isHelpOpen: false,
 
+  dimensionEstimate: null,
+  isEstimatingDimensions: false,
+
   activeStep: 1,
   viewResultDirectly: false,
 
-  setRoomImage: (room) => set({ roomImage: room, result: null, viewResultDirectly: false }),
+  setRoomImage: (room) => {
+    set({ roomImage: room, result: null, viewResultDirectly: false });
+    if (room) {
+      get().estimateDimensionsFromRoom(room);
+    } else {
+      set({ dimensionEstimate: null });
+    }
+  },
   setSelectedSofa: (sofa) => set({ selectedSofa: sofa, customSofaImage: null, result: null }),
   setCustomSofaImage: (dataUrl) => {
     if (!dataUrl) {
@@ -174,12 +204,127 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     set({ alignment, placementHint: hintMap[alignment] || 'center' });
   },
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
-  setUserApiKey: (key) => set({ userApiKey: key }),
-  setMockMode: (mock) => set({ isMockMode: mock }),
+  setUserApiKey: (key) => {
+    const cleanKey = (key || '').trim();
+    if (typeof window !== 'undefined') {
+      if (cleanKey) {
+        localStorage.setItem('wakefit_user_api_key', cleanKey);
+        // Automatically switch to live OpenAI API mode when key is entered
+        localStorage.setItem('wakefit_mock_mode', 'false');
+      } else {
+        localStorage.removeItem('wakefit_user_api_key');
+      }
+    }
+    set({
+      userApiKey: cleanKey,
+      isMockMode: cleanKey ? false : get().isMockMode
+    });
+  },
+  setMockMode: (mock) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('wakefit_mock_mode', String(mock));
+    }
+    set({ isMockMode: mock });
+  },
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setHelpOpen: (open) => set({ isHelpOpen: open }),
   setActiveStep: (step) => set({ activeStep: step }),
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
+
+  setDimensionEstimate: (estimate) => set({ dimensionEstimate: estimate }),
+
+  updateWallWidthInches: (inches) => {
+    const current = get().dimensionEstimate;
+    if (!current) return;
+    const safeInches = Math.max(48, Math.min(360, Math.round(inches)));
+    set({
+      dimensionEstimate: {
+        ...current,
+        estimatedWallWidthInches: safeInches,
+        estimatedWallWidthFormatted: formatInchesToFeet(safeInches),
+        confidence: 'user_calibrated'
+      }
+    });
+  },
+
+  estimateDimensionsFromRoom: async (room, customMode) => {
+    if (!room) {
+      set({ dimensionEstimate: null });
+      return;
+    }
+    const mode = customMode || get().mode;
+    const isBed = mode === 'bed';
+    const refHeight = isBed ? 23.0 : 17.5;
+
+    // 1. Instant heuristic first for immediate UI responsiveness
+    const instantHeuristic = estimateWallFromImageHeuristic(room.width || 1200, room.height || 800, mode);
+    set({ dimensionEstimate: instantHeuristic, isEstimatingDimensions: true });
+
+    // 2. Query backend vision API (/api/estimate-wall)
+    try {
+      const apiEndpoint = (typeof window !== 'undefined' && window.location.port === '3000')
+        ? 'http://127.0.0.1:8788/api/estimate-wall'
+        : '/api/estimate-wall';
+
+      const effectiveVisionKey = (
+        get().userApiKey ||
+        (typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') : '') ||
+        ''
+      ).trim();
+
+      const res = await fetch(apiEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl: room.dataUrl,
+          mode,
+          referenceHeightInches: refHeight,
+          userApiKey: effectiveVisionKey || undefined
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.estimatedWallWidthInches) {
+          set({
+            dimensionEstimate: {
+              furnitureType: mode,
+              referenceHeightInches: refHeight,
+              estimatedWallWidthInches: data.estimatedWallWidthInches,
+              estimatedWallWidthFormatted: data.estimatedWallWidthFormatted || formatInchesToFeet(data.estimatedWallWidthInches),
+              wallXPctStart: data.wallXPctStart ?? instantHeuristic.wallXPctStart,
+              wallXPctEnd: data.wallXPctEnd ?? instantHeuristic.wallXPctEnd,
+              wallYPct: data.wallYPct ?? instantHeuristic.wallYPct,
+              furnitureXPctStart: data.furnitureXPctStart ?? instantHeuristic.furnitureXPctStart,
+              furnitureXPctEnd: data.furnitureXPctEnd ?? instantHeuristic.furnitureXPctEnd,
+              furnitureYPct: data.furnitureYPct ?? instantHeuristic.furnitureYPct,
+              confidence: data.confidence || 'ai_detected'
+            },
+            isEstimatingDimensions: false
+          });
+          return;
+        }
+      }
+    } catch {
+      // Keep instant heuristic active
+    } finally {
+      set({ isEstimatingDimensions: false });
+    }
+  },
+
+  initializeFromStorage: () => {
+    if (typeof window === 'undefined') return;
+    try {
+      const storedKey = (localStorage.getItem('wakefit_user_api_key') || '').trim();
+      const storedMock = localStorage.getItem('wakefit_mock_mode');
+      set({
+        userApiKey: storedKey,
+        isMockMode: storedMock === 'true'
+      });
+    } catch {
+      // Ignore localStorage access restrictions
+    }
+  },
 
   runVisualizer: async () => {
     const { mode, roomImage, selectedSofa, customSofaImage, placementHint, alignment, customPrompt, userApiKey } = get();
@@ -248,6 +393,15 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         }
       }
 
+      const effectiveApiKey = (
+        userApiKey ||
+        (typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') : '') ||
+        ''
+      ).trim();
+
+      const parsedFurn = parseFurnitureDimensions(selectedSofa, mode === 'bed');
+      const currentEstimate = get().dimensionEstimate;
+
       const requestPayload: VisualizerRequest = {
         roomImage: roomImage.dataUrl,
         roomWidth: roomImage.width,
@@ -257,10 +411,13 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         placementHint: placementHint || 'center',
         alignment: alignment || 'center',
         customPrompt: customPrompt ? customPrompt.trim() : undefined,
-        userApiKey: userApiKey ? userApiKey.trim() : undefined,
+        userApiKey: effectiveApiKey || undefined,
         forceMock: get().isMockMode,
         mode,
-        roomColor: roomImage.roomColor
+        roomColor: roomImage.roomColor,
+        dimensionEstimate: currentEstimate || undefined,
+        furnitureWidthInches: parsedFurn.widthInches,
+        furnitureWidthFormatted: parsedFurn.formatted
       };
 
       let data: VisualizerResponse;
@@ -298,7 +455,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         }
 
         if (!response.ok || !data.success) {
-          throw new Error(data.error || `Failed to complete visualization (HTTP ${response.status})`);
+          const detail = (data as any)?.detailedHelp || data.error || `Failed to complete visualization (HTTP ${response.status})`;
+          throw new Error(detail);
         }
       }
 
@@ -307,6 +465,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         stage: 'success',
         statusMessage: 'Visualization complete!',
         result: data,
+        dimensionEstimate: data.dimensionEstimate || get().dimensionEstimate,
         viewResultDirectly: true
       });
     } catch (err: unknown) {

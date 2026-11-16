@@ -6,7 +6,12 @@ import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { Settings, Sparkles, Armchair, Bed, Database, HelpCircle } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { mode, setMode, setSettingsOpen, setHelpOpen, userApiKey } = useVisualizerStore();
+  const { mode, setMode, setSettingsOpen, setHelpOpen, userApiKey, isMockMode } = useVisualizerStore();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const isBed = mode === 'bed';
 
@@ -108,18 +113,29 @@ export const Header: React.FC = () => {
           </Link>
 
           {/* Engine Status Badge */}
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 px-2.5 sm:px-3 py-1.5 rounded-[6px]">
-            <span className="relative flex h-2 w-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-            </span>
-            <span className="font-medium hidden lg:inline">
-              OpenAI Spatial Engine {userApiKey ? '(BYOK)' : ''}
-            </span>
-            <span className="font-medium inline lg:hidden">
-              Spatial AI
-            </span>
-          </div>
+          {mounted && isMockMode ? (
+            <div
+              className="flex items-center gap-1.5 text-[11px] sm:text-xs text-amber-900 bg-amber-50/90 border border-amber-300 px-2.5 sm:px-3 py-1.5 rounded-[6px]"
+              title="Simulated studio mode active (Zero OpenAI cost)"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <span className="font-semibold hidden lg:inline">Simulated Studio (Zero Cost)</span>
+              <span className="font-semibold inline lg:hidden">Simulated</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 px-2.5 sm:px-3 py-1.5 rounded-[6px]">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <span className="font-medium hidden lg:inline">
+                OpenAI Spatial Engine {mounted && userApiKey ? `(BYOK: ...${userApiKey.slice(-4)})` : ''}
+              </span>
+              <span className="font-medium inline lg:hidden">
+                Spatial AI
+              </span>
+            </div>
+          )}
 
           {/* Help & Support Trigger */}
           <button

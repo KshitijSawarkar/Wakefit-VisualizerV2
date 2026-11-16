@@ -29,6 +29,7 @@ export const HelpModal: React.FC = () => {
     selectedSofa,
     customSofaImage,
     alignment,
+    dimensionEstimate,
     result
   } = useVisualizerStore();
 
@@ -92,6 +93,7 @@ ${issueDescription.trim() || 'No additional description provided.'}
 --- VISUALIZER SESSION STATE ---
 - Visualizer Mode: ${selectedSubject.includes('Bed') ? 'Bed Visualizer (Sleep Sanctuary)' : 'Sofa Visualizer (Living Room Lounge)'}
 - Room Alignment: ${alignment.toUpperCase()}
+- Estimated Wall Width: ${dimensionEstimate ? `${dimensionEstimate.estimatedWallWidthFormatted} (${Math.round(dimensionEstimate.estimatedWallWidthInches)}″, Reference: ${dimensionEstimate.referenceHeightInches}″)` : 'N/A'}
 - Selected Product: ${furnitureName} (${furnitureVariant})
 - Fabric & Color: ${furnitureFabric} | ${furnitureColor}
 - SKU Code: ${furnitureSku}

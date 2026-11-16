@@ -9,13 +9,27 @@ export async function onRequestOptions() {
   });
 }
 
+function maskKey(key) {
+  if (!key || typeof key !== 'string') return '';
+  const trimmed = key.trim();
+  if (trimmed.length <= 12) return 'sk-***';
+  return `${trimmed.slice(0, 7)}...${trimmed.slice(-4)}`;
+}
+
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
     const env = context.env || {};
-    // Check both context.env (Cloudflare Pages environment) and user-provided key
-    const apiKey = body.userApiKey || env.OPENAI_API_KEY;
+    // Check both user-provided key and context.env (Cloudflare Pages environment)
+    const rawUserKey = (body.userApiKey || '').trim();
+    const rawEnvKey = (env.OPENAI_API_KEY || '').trim();
+    const isUserKey = Boolean(rawUserKey && rawUserKey !== 'your_openai_api_key_here' && !rawUserKey.includes('your_actual_openai_api_key_here'));
+    const apiKey = isUserKey ? rawUserKey : rawEnvKey;
+    const keySource = isUserKey ? 'user_settings' : 'server_env';
     const isBed = body.mode === 'bed';
+
+    console.log(`[Visualize] Key Source: ${isUserKey ? 'User BYOK (Settings)' : 'Server Environment'}`);
+    console.log(`[Visualize] Key Preview: ${maskKey(apiKey)}`);
 
     if (!body.roomImage) {
       return json({ success: false, error: 'A room image is required.' }, 400);
@@ -80,15 +94,16 @@ export async function onRequestPost(context) {
         resultImageUrl: candidates[Math.floor(Math.random() * candidates.length)],
         promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}\n\n${alignmentPrompt}`,
         executionTimeMs: 1500,
-        isMock: true
+        isMock: true,
+        dimensionEstimate: body.dimensionEstimate
       });
     }
 
     // Live OpenAI Mode: Ensure API key exists
-    if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openai_api_key_here') {
+    if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openai_api_key_here' || apiKey.includes('your_actual_openai_api_key_here')) {
       return json({
         success: false,
-        error: 'OpenAI API key was not detected in Cloudflare environment or request. Please ensure OPENAI_API_KEY is configured in Cloudflare Pages (under Settings -> Environment variables -> Production & Preview), or enter your key in the app Settings modal.'
+        error: 'No valid OpenAI API key detected. Please enter your OpenAI API key in Settings (gear icon at top right), or enable Simulated Studio mode.'
       }, 400);
     }
 
@@ -259,7 +274,18 @@ Return only the final edited image.`;
     if (body.customPrompt && body.customPrompt.trim()) {
       promptUsed += `\n\n${body.customPrompt.trim()}`;
     }
+    if (body.dimensionEstimate && body.dimensionEstimate.estimatedWallWidthInches) {
+      const wallInches = body.dimensionEstimate.estimatedWallWidthInches;
+      const wallFmt = body.dimensionEstimate.estimatedWallWidthFormatted || `${Math.round(wallInches / 12)} ft`;
+      const furnInches = body.furnitureWidthInches || (isBed ? 72 : 84);
+      const furnFmt = body.furnitureWidthFormatted || `${Math.round(furnInches / 12)} ft`;
+      const covPct = Math.min(95, Math.round((furnInches / wallInches) * 100));
+
+      promptUsed += `\n\n### ARCHITECTURAL DIMENSIONAL SCALE CONSTRAINTS:\n- Estimated primary back wall width: ${wallFmt} (${wallInches} inches), estimated from customer's uploaded room reference of existing ${isBed ? 'bed (23 in reference height)' : 'sofa (17.5 in reference height)'}.\n- New ${isBed ? 'Bed' : 'Sofa'} width: ${furnFmt} (${furnInches} inches).\n- Proportionally, the new ${isBed ? 'Bed' : 'Sofa'} must occupy approximately ${covPct}% of the back wall width. Render with physically accurate real-world scale and ground contact adhering to these dimensions.`;
+    }
     promptUsed += `\n\n${alignmentPrompt}`;
+
+    const cleanApiKey = apiKey.replace(/^Bearer\s+/i, '').trim();
 
     const [roomBlob, sofaBlob] = await Promise.all([
       toBlob(body.roomImage, 'room'),
@@ -275,6 +301,8 @@ Return only the final edited image.`;
     const sofaExt = sofaBlob.type === 'image/png' ? 'png' : 'jpg';
     const safeRoomBlob = roomBlob.type === 'image/png' ? roomBlob : new Blob([await roomBlob.arrayBuffer()], { type: 'image/jpeg' });
     const safeSofaBlob = sofaBlob.type === 'image/png' ? sofaBlob : new Blob([await sofaBlob.arrayBuffer()], { type: 'image/jpeg' });
+
+    // OpenAI /v1/images/edits array syntax for multiple input images: 'image[]'
     form.append('image[]', safeRoomBlob, `room.${roomExt}`);
     form.append('image[]', safeSofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
 
@@ -283,20 +311,86 @@ Return only the final edited image.`;
     // input_fidelity only exists on gpt-image-1.x; 2.x models are high-fidelity by default
     if (model.startsWith('gpt-image-1')) form.append('input_fidelity', 'high');
 
-    const openaiRes = await fetch('https://api.openai.com/v1/images/edits', {
+    let openaiRes = await fetch('https://api.openai.com/v1/images/edits', {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${apiKey.trim()}` },
+      headers: { 'Authorization': `Bearer ${cleanApiKey}` },
       body: form
     });
-    const resJson = await openaiRes.json();
+    let resJson = await openaiRes.json();
+    let orgId = openaiRes.headers.get('openai-organization') || 'unknown';
+    let projId = openaiRes.headers.get('openai-project') || 'default';
+
+    console.log('[OpenAI Response Status]:', openaiRes.status);
+    console.log(`[OpenAI Org/Proj]: Org: ${orgId}, Proj: ${projId}`);
+    console.log('[OpenAI Response Body]:', JSON.stringify(resJson));
+
+    // If sunburst model is not recognized or not available on this tier, gracefully fallback to gpt-image-1
+    if (!openaiRes.ok && (resJson.error?.message?.includes('model') || resJson.error?.message?.includes('not found') || openaiRes.status === 404)) {
+      console.log('[OpenAI Fallback] Retrying with gpt-image-1...');
+      const fallbackForm = new FormData();
+      fallbackForm.append('model', 'gpt-image-1');
+      fallbackForm.append('prompt', promptUsed);
+      fallbackForm.append('image[]', safeRoomBlob, `room.${roomExt}`);
+      fallbackForm.append('image[]', safeSofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
+      fallbackForm.append('size', matchSize(body.roomWidth, body.roomHeight));
+      fallbackForm.append('quality', 'high');
+      fallbackForm.append('input_fidelity', 'high');
+
+      const fallbackRes = await fetch('https://api.openai.com/v1/images/edits', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${cleanApiKey}` },
+        body: fallbackForm
+      });
+      openaiRes = fallbackRes;
+      resJson = await fallbackRes.json();
+      orgId = fallbackRes.headers.get('openai-organization') || orgId;
+      projId = fallbackRes.headers.get('openai-project') || projId;
+      console.log('[OpenAI Fallback Status]:', openaiRes.status);
+      console.log('[OpenAI Fallback Response Body]:', JSON.stringify(resJson));
+    }
 
     if (!openaiRes.ok) {
       const errMsg = resJson.error?.message || `HTTP ${openaiRes.status}`;
       const errCode = resJson.error?.code || '';
-      if (errCode === 'insufficient_quota' || errCode === 'billing_hard_limit_reached' || openaiRes.status === 429) {
-        return json({ success: false, error: `OpenAI billing/rate limit: ${errMsg}. Add credits at https://platform.openai.com/settings/organization/billing` }, 402);
+      const keyPreview = maskKey(apiKey);
+
+      if (errCode === 'credit_balance_exhausted' || errCode === 'insufficient_quota' || errCode === 'billing_hard_limit_reached') {
+        const detailedHelp = isUserKey
+          ? `Your key (${keyPreview}) belongs to Project "${projId}" under Organization "${orgId}". OpenAI reports this project has no remaining balance. If you have $7 on OpenAI, check whether the balance was loaded into this exact Organization/Project at platform.openai.com/settings/organization/billing and check Project limits at platform.openai.com/settings/organization/limits.`
+          : `The server environment OpenAI key has no credits remaining. Please add your own OpenAI API key in Settings (gear icon at top right), or switch to Simulated Studio (Zero Cost).`;
+
+        return json({
+          success: false,
+          errorCode: 'credit_balance_exhausted',
+          keySource,
+          keyPreview,
+          organization: orgId,
+          project: projId,
+          detailedHelp,
+          error: `OpenAI API Credit Balance Exhausted: ${errMsg}. ${detailedHelp}`
+        }, 402);
       }
-      return json({ success: false, error: `OpenAI Error: ${errMsg}` }, 400);
+
+      if (openaiRes.status === 429 || errCode === 'rate_limit_exceeded') {
+        return json({
+          success: false,
+          errorCode: 'rate_limit_exceeded',
+          keySource,
+          keyPreview,
+          organization: orgId,
+          project: projId,
+          error: `OpenAI Rate Limit Exceeded: ${errMsg}. Please wait 10 seconds before generating again.`
+        }, 429);
+      }
+
+      return json({
+        success: false,
+        keySource,
+        keyPreview,
+        organization: orgId,
+        project: projId,
+        error: `OpenAI Error: ${errMsg}`
+      }, 400);
     }
 
     const b64 = resJson.data?.[0]?.b64_json;
@@ -310,7 +404,8 @@ Return only the final edited image.`;
       resultImageUrl,
       promptUsed,
       executionTimeMs: Date.now() - startTime,
-      isMock: false
+      isMock: false,
+      dimensionEstimate: body.dimensionEstimate
     });
   } catch (err) {
     return json({ success: false, error: err.message || 'Server error' }, 500);
@@ -360,9 +455,9 @@ function sanitizeFurnitureImageUrl(rawUrl) {
 
     // 1. Wakefit & ImageKit (images.wakefit.co, *.imagekit.io, or ?tr=)
     // Wakefit uses ImageKit which defaults to AVIF/WebP unless f-jpg is explicitly instructed.
-    const isImageKit = parsed.hostname.includes('wakefit.co') || 
-                       parsed.hostname.includes('imagekit.io') || 
-                       parsed.searchParams.has('tr');
+    const isImageKit = parsed.hostname.includes('wakefit.co') ||
+      parsed.hostname.includes('imagekit.io') ||
+      parsed.searchParams.has('tr');
     if (isImageKit) {
       let tr = parsed.searchParams.get('tr') || '';
       if (tr) {

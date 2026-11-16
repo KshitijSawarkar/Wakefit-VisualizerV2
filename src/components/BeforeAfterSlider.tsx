@@ -8,13 +8,15 @@ interface BeforeAfterSliderProps {
   afterImage: string;
   beforeLabel?: string;
   afterLabel?: string;
+  children?: React.ReactNode;
 }
 
 export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
   beforeImage,
   afterImage,
   beforeLabel = 'Original Room',
-  afterLabel = 'AI Visualized Room'
+  afterLabel = 'AI Visualized Room',
+  children
 }) => {
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
@@ -168,6 +170,9 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
             <ChevronsLeftRight className="w-4 h-4 text-[#171717]" />
           </div>
         </div>
+
+        {/* Injected Overlay Elements (e.g. Architectural Dimension Markers) */}
+        {children}
       </div>
 
       {/* Snap quick-controls & indicator bar */}

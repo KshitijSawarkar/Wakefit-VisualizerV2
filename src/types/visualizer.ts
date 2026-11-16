@@ -1,3 +1,5 @@
+import type { DimensionEstimate } from '@/utils/dimensionEstimator';
+
 export type VisualizerMode = 'sofa' | 'bed';
 
 export type SofaCategory = 
@@ -78,6 +80,7 @@ export interface RoomImage {
     hex: string;
     name: string;
   };
+  dimensionEstimate?: DimensionEstimate;
 }
 
 export type PlacementOption = 'center' | 'left_wall' | 'right_wall' | 'near_window' | 'under_light';
@@ -103,6 +106,9 @@ export interface VisualizerRequest {
     hex: string;
     name: string;
   };
+  dimensionEstimate?: DimensionEstimate;
+  furnitureWidthInches?: number;
+  furnitureWidthFormatted?: string;
 }
 
 export interface VisualizerResponse {
@@ -112,6 +118,7 @@ export interface VisualizerResponse {
   executionTimeMs?: number;
   error?: string;
   isMock?: boolean;
+  dimensionEstimate?: DimensionEstimate;
 }
 
 export type VisualizerStage = 
