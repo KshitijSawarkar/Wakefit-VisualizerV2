@@ -1,9 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "sofa-visualizer",
+  "name": "wakefit-visualizer",
   "compatibility_date": "2024-09-23",
   "compatibility_flags": [
     "nodejs_compat"
   ],
-  "pages_build_output_dir": ".next"
+  "pages_build_output_dir": "out"
 }
