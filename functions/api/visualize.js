@@ -1,3 +1,4 @@
+// @ts-nocheck
 export async function onRequestOptions() {
   return new Response(null, {
     status: 204,

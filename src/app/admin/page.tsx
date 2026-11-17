@@ -2,15 +2,13 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { resolveDimensions, resolveProductUrl } from '@/services/catalog/catalogService';
 import {
   Armchair,
   Plus,
   Search,
-  Filter,
   Download,
-  Upload,
   RefreshCw,
   Edit2,
   Trash2,
@@ -19,14 +17,10 @@ import {
   ExternalLink,
   Lock,
   LogOut,
-  ChevronRight,
   Layers,
   Copy,
   CheckCircle2,
   Image as ImageIcon,
-  Tag,
-  DollarSign,
-  Palette,
   Linkedin,
   Sparkles
 } from 'lucide-react';
@@ -510,6 +504,15 @@ export default function AdminPage() {
           <div className="fixed bottom-6 right-6 z-50 bg-[#171717] text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <span>{successToast}</span>
+          </div>
+        )}
+
+        {/* Error Toast Notification */}
+        {errorMsg && (
+          <div className="fixed bottom-20 right-6 z-50 bg-rose-900 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <AlertCircle className="w-4 h-4 text-rose-300" />
+            <span>{errorMsg}</span>
+            <button onClick={() => setErrorMsg('')} className="ml-2 underline text-[11px] opacity-80 hover:opacity-100">Dismiss</button>
           </div>
         )}
 

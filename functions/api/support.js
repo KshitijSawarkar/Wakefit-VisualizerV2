@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Cloudflare Pages Function: Support Issue Submission
 // Endpoint: /api/support
 

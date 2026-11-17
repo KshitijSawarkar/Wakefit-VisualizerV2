@@ -253,7 +253,7 @@ export async function drawDimensionsOnCanvas(
   furniture: SofaItem,
   alignment: AlignmentOption = 'center'
 ): Promise<string> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
 
@@ -401,7 +401,6 @@ function drawBadge(
   ctx.font = font;
   const metrics = ctx.measureText(text);
   const padX = 14;
-  const padY = 7;
   const bw = metrics.width + (padX * 2);
   const bh = 26;
   const rx = cx - (bw / 2);

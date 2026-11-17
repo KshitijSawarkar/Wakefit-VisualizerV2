@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Cloudflare Pages Function: OpenAI API Key & Quota Validator
 // Endpoint: /api/check-key
 

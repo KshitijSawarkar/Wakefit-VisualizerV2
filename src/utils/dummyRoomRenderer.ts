@@ -53,7 +53,6 @@ export function generateDummyRoomDataUrl({
 
   // Key perspective coordinates
   const vpX = width / 2;       // 600
-  const vpY = height * 0.52;   // 416
   const backLeft = width * 0.125;   // 150
   const backRight = width * 0.875;  // 1050
   const ceilingY = height * 0.11;   // 88

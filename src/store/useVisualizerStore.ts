@@ -9,7 +9,7 @@ import {
   VisualizerRequest,
   VisualizerMode
 } from '@/types/visualizer';
-import { SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
+import { CatalogService, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { MockVisualizerService } from '@/services/ai/MockVisualizerService';
 import {
   DimensionEstimate,
@@ -114,8 +114,9 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     const currentMode = get().mode;
     if (currentMode === mode) return;
 
-    // Switch default catalog selection to the new mode
-    const defaultItem = mode === 'bed' ? BED_CATALOG[0] : SOFA_CATALOG[0];
+    // Switch default catalog selection to the new mode using immediate cache (no delay or mismatch)
+    const cachedCatalog = CatalogService.getCachedCatalog(mode);
+    const defaultItem = cachedCatalog[0] || null;
     set({
       mode,
       selectedSofa: defaultItem,
@@ -315,6 +316,15 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   initializeFromStorage: () => {
     if (typeof window === 'undefined') return;
     try {
+      // Warm up both sofa and bed catalogs in background immediately
+      CatalogService.preloadCatalogs();
+
+      const initialMode = get().mode;
+      const cached = CatalogService.getCachedCatalog(initialMode);
+      if (!get().selectedSofa && cached.length > 0) {
+        set({ selectedSofa: cached[0] });
+      }
+
       const storedKey = (localStorage.getItem('wakefit_user_api_key') || '').trim();
       const storedMock = localStorage.getItem('wakefit_mock_mode');
       set({

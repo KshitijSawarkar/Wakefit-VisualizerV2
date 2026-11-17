@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Layers, Database, Cpu, Sparkles, Server, Terminal, ShieldCheck } from 'lucide-react';
+import { Layers, Database, Cpu, Sparkles, Server } from 'lucide-react';
 
 export const TechArchitectureBanner: React.FC = () => {
   return (

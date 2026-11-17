@@ -14,10 +14,7 @@ import {
   Bed,
   Image as ImageIcon,
   Sparkles,
-  Info,
-  CheckCircle2,
-  AlertCircle,
-  Send
+  CheckCircle2
 } from 'lucide-react';
 
 export const HelpModal: React.FC = () => {
@@ -54,7 +51,6 @@ export const HelpModal: React.FC = () => {
   const [customerContact, setCustomerContact] = useState('');
   const [issueCategory, setIssueCategory] = useState<string>('Quality / AI Output');
   const [issueDescription, setIssueDescription] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
@@ -147,7 +143,7 @@ ${hasRoom || hasResult ? '(Note: Local images have been downloaded to the custom
 
   // 1. Send via Mailto (Default Mail Client)
   const handleSendMailto = async () => {
-    const downloaded = triggerImageDownloads();
+    triggerImageDownloads();
     const body = buildEmailBody();
     const mailtoUrl = `mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(selectedSubject)}&body=${encodeURIComponent(body)}`;
 

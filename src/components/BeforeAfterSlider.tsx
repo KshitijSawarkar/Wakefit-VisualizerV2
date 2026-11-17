@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { ChevronsLeftRight, Split, Eye } from 'lucide-react';
+import { ChevronsLeftRight, Split } from 'lucide-react';
 
 interface BeforeAfterSliderProps {
   beforeImage: string;

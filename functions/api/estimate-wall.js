@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Cloudflare Pages Function: Spatial Wall Length Estimator
 // Endpoint: /api/estimate-wall
 

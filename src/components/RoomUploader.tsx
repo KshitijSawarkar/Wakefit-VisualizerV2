@@ -13,8 +13,7 @@ import {
   AlertCircle,
   Palette,
   Ruler,
-  SlidersHorizontal,
-  Info
+  SlidersHorizontal
 } from 'lucide-react';
 import {
   generateDummyRoomDataUrl,

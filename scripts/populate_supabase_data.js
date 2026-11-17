@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Utility script to populate or verify dimensions and product URLs in Supabase.
  * Run with: node scripts/populate_supabase_data.js

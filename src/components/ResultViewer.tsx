@@ -3,26 +3,20 @@
 import React, { useState } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { BeforeAfterSlider } from './BeforeAfterSlider';
-import { 
-  Download, 
-  RefreshCw, 
-  Code2, 
-  Sparkles, 
-  Check, 
-  ArrowLeft, 
-  Wand2, 
-  ShieldCheck, 
+import {
+  Download,
+  RefreshCw,
+  ArrowLeft,
+  Wand2,
+  ShieldCheck,
   Share2,
   ShoppingBag,
   ExternalLink,
-  Tag,
   Truck,
   Shield,
   RotateCcw,
-  Layers,
   HelpCircle,
-  Ruler,
-  FileImage
+  Ruler
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/services/catalog/catalogService';
 import { DimensionOverlay } from './DimensionOverlay';
@@ -41,12 +35,9 @@ export const ResultViewer: React.FC = () => {
     alignment,
     dimensionEstimate,
     result,
-    resetVisualizer,
     setViewResultDirectly,
     setHelpOpen
   } = useVisualizerStore();
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [showDimensions, setShowDimensions] = useState(true);
   const [isDownloadingDimensions, setIsDownloadingDimensions] = useState(false);
@@ -104,12 +95,6 @@ export const ResultViewer: React.FC = () => {
   const parsedFurn = parseFurnitureDimensions(selectedSofa, isBed);
   const fit = calculateWallFit(activeEstimate.estimatedWallWidthInches, parsedFurn.widthInches, alignment);
 
-  const handleCopyPrompt = () => {
-    navigator.clipboard.writeText(result.promptUsed);
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 2000);
-  };
-
   const handleDownload = () => {
     const link = document.createElement('a');
     link.href = result.resultImageUrl;
@@ -147,7 +132,7 @@ export const ResultViewer: React.FC = () => {
         title: `Wakefit ${itemLabel} Staging Visualization`,
         text: `Check out how this ${selectedSofa.name} looks in the room with AI staging!`,
         url: window.location.href
-      }).catch(() => {});
+      }).catch(() => { });
     } else {
       navigator.clipboard.writeText(window.location.href);
       setCopiedShare(true);
@@ -288,7 +273,7 @@ export const ResultViewer: React.FC = () => {
             <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider block">
               New {itemLabel} Width
             </span>
-            <div className="font-mono text-lg font-bold text-blue-600">
+            <div className={`font-mono text-lg font-bold ${isBed ? 'text-[#502880]' : 'text-[#ea580c]'}`}>
               {parsedFurn.formatted}
             </div>
             <span className="text-[10px] text-[#8f8f8f] block truncate">
@@ -304,9 +289,8 @@ export const ResultViewer: React.FC = () => {
             </div>
             <div className="w-full h-2 rounded-full bg-[#ebebeb] overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  fit.fitAssessment === 'tight' ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
+                className={`h-full rounded-full transition-all duration-500 ${fit.fitAssessment === 'tight' ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
                 style={{ width: `${Math.min(100, fit.coveragePct)}%` }}
               />
             </div>
@@ -460,7 +444,10 @@ export const ResultViewer: React.FC = () => {
               href={buyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`text-xs px-5 py-2.5 flex items-center gap-2 shrink-0 hover:scale-[1.02] transition-transform ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
+              className={`text-xs px-5 py-2.5 rounded-full font-bold flex items-center gap-2 shrink-0 hover:scale-[1.02] transition-transform shadow-md text-white ${isBed
+                  ? 'bg-[#502880] hover:bg-[#381c5a] shadow-purple-900/20'
+                  : 'bg-[#ea580c] hover:bg-[#c2410c] shadow-orange-900/20'
+                }`}
             >
               <ShoppingBag className="w-4 h-4" />
               <span>Order on Wakefit</span>
@@ -502,7 +489,10 @@ export const ResultViewer: React.FC = () => {
 
           <button
             onClick={handleDownload}
-            className={`text-xs ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
+            className={`text-xs rounded-full font-bold px-4 py-2 text-white transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${isBed
+                ? 'bg-[#502880] hover:bg-[#381c5a]'
+                : 'bg-[#ea580c] hover:bg-[#c2410c]'
+              }`}
           >
             <Download className="w-3.5 h-3.5" />
             <span>Download High-Res Render</span>

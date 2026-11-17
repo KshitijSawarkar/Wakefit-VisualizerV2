@@ -2,16 +2,14 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { CatalogService, SOFA_CATALOG, BED_CATALOG, normalizeImageUrl } from '@/services/catalog/catalogService';
-import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
+import { CatalogService, normalizeImageUrl } from '@/services/catalog/catalogService';
+import { SofaCategory, SofaItem } from '@/types/visualizer';
 import {
   Check,
-  Plus,
   Upload,
   Sparkles,
   X,
   Layers,
-  Tag,
   Camera,
   RotateCcw,
   AlertCircle,
@@ -21,9 +19,7 @@ import {
   ExternalLink,
   SlidersHorizontal,
   Search,
-  ChevronDown,
-  Palette,
-  Armchair
+  ChevronDown
 } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
@@ -47,7 +43,9 @@ const BED_CATEGORIES: { label: string; value: SofaCategory }[] = [
 export const SofaSelector: React.FC = () => {
   const { mode, selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage, alignment, setAlignment } = useVisualizerStore();
   const [activeCategory, setActiveCategory] = useState<SofaCategory>('all');
-  const [catalogItems, setCatalogItems] = useState<SofaItem[]>(mode === 'bed' ? BED_CATALOG : SOFA_CATALOG);
+  
+  // Fast cache-first initialization to prevent stale/old images jumping when visiting or switching
+  const [catalogItems, setCatalogItems] = useState<SofaItem[]>(() => CatalogService.getCachedCatalog(mode));
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
 
   // Advanced Filter states
@@ -74,6 +72,47 @@ export const SofaSelector: React.FC = () => {
 
   const isBed = mode === 'bed';
   const categories = isBed ? BED_CATEGORIES : SOFA_CATEGORIES;
+
+  // Differentiated Theme Tokens for Bed (Purple) vs Sofa (Amber Terracotta)
+  const theme = isBed ? {
+    primaryText: 'text-[#502880]',
+    primaryBg: 'bg-[#502880]',
+    primaryHoverBg: 'hover:bg-[#381c5a]',
+    primaryBorder: 'border-[#502880]',
+    primaryRing: 'ring-[#502880]/20',
+    softBg: 'bg-[#f5f2fb]',
+    softBorder: 'border-[#ede7f6]',
+    activePill: 'bg-[#502880] text-white border-[#502880] shadow-sm font-semibold',
+    inactivePill: 'bg-white text-[#4d4d4d] border-[#e9ecef] hover:border-[#502880] hover:text-[#502880]',
+    activeCard: 'border-2 border-[#502880] bg-[#faf8fd]/50 ring-2 ring-[#502880]/20 shadow-sm',
+    hoverBorder: 'hover:border-[#502880]',
+    checkBg: 'bg-[#502880]',
+    btnClass: 'bg-[#502880] hover:bg-[#381c5a] text-white',
+    btnSecondary: 'bg-white hover:bg-[#f5f2fb] text-[#502880] border-[#ede7f6]',
+    chipBg: 'bg-[#f5f2fb] text-[#502880] border-[#ede7f6]',
+    focusRing: 'focus:border-[#502880] focus:ring-1 focus:ring-[#502880]/20',
+    configBg: 'bg-gradient-to-br from-white via-[#fcfbff] to-[#f5f2fb]/40 border-[#ede7f6]',
+    accentColor: '#502880'
+  } : {
+    primaryText: 'text-[#ea580c]',
+    primaryBg: 'bg-[#ea580c]',
+    primaryHoverBg: 'hover:bg-[#c2410c]',
+    primaryBorder: 'border-[#ea580c]',
+    primaryRing: 'ring-[#ea580c]/25',
+    softBg: 'bg-[#fff7ed]',
+    softBorder: 'border-[#fed7aa]',
+    activePill: 'bg-[#ea580c] text-white border-[#ea580c] shadow-sm font-semibold',
+    inactivePill: 'bg-white text-[#4d4d4d] border-[#e9ecef] hover:border-[#ea580c] hover:text-[#ea580c]',
+    activeCard: 'border-2 border-[#ea580c] bg-[#fffaf5]/50 ring-2 ring-[#ea580c]/25 shadow-sm',
+    hoverBorder: 'hover:border-[#ea580c]',
+    checkBg: 'bg-[#ea580c]',
+    btnClass: 'bg-[#ea580c] hover:bg-[#c2410c] text-white',
+    btnSecondary: 'bg-white hover:bg-[#fff7ed] text-[#ea580c] border-[#fed7aa]',
+    chipBg: 'bg-[#fff7ed] text-[#ea580c] border-[#fed7aa]',
+    focusRing: 'focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c]/20',
+    configBg: 'bg-gradient-to-br from-white via-[#fffdfb] to-[#fff7ed]/50 border-[#fed7aa]',
+    accentColor: '#ea580c'
+  };
 
   // Stop camera media stream helper
   const stopCamera = useCallback(() => {
@@ -215,17 +254,41 @@ export const SofaSelector: React.FC = () => {
     }
   };
 
-  // Load items (fetches from Supabase if configured, or falls back to master local list)
+  // Synchronously sync cached items on mount or mode switch (zero delay / no stale images)
+  // then revalidate in background from Supabase
   useEffect(() => {
+    // 1. Immediately display cached items without any wait
+    const cached = CatalogService.getCachedCatalog(mode);
+    setCatalogItems(cached);
+
+    if (!selectedSofa || !cached.some((i) => i.id === selectedSofa.id)) {
+      if (cached.length > 0) {
+        setSelectedSofa(cached[0]);
+      }
+    }
+
+    // 2. Background revalidation from database
     let isMounted = true;
     CatalogService.fetchCatalogLive(mode).then((items) => {
-      if (isMounted && items.length > 0) {
+      if (isMounted && items && items.length > 0) {
         setCatalogItems(items);
-        if (!selectedSofa || !items.some((i) => i.id === selectedSofa.id)) {
+        const current = useVisualizerStore.getState().selectedSofa;
+        if (!current || !items.some((i) => i.id === current.id)) {
           setSelectedSofa(items[0]);
+        } else {
+          const matched = items.find((i) => i.id === current.id);
+          if (matched) {
+            setSelectedSofa({
+              ...current,
+              imageUrl: matched.imageUrl,
+              price: matched.price,
+              variants: matched.variants
+            });
+          }
         }
       }
     });
+
     return () => {
       isMounted = false;
     };
@@ -609,8 +672,9 @@ export const SofaSelector: React.FC = () => {
               <button
                 key={cat.value}
                 onClick={() => setActiveCategory(cat.value)}
-                className={`btn-category-pill whitespace-nowrap text-xs ${activeCategory === cat.value ? (isBed ? 'bg-[#1e1b4b] text-white border-[#1e1b4b] shadow-xs' : 'bg-[#171717] text-white border-[#171717] shadow-xs') : ''
-                  }`}
+                className={`whitespace-nowrap text-xs px-4 py-1.5 rounded-full font-medium transition-all cursor-pointer border ${
+                  activeCategory === cat.value ? theme.activePill : theme.inactivePill
+                }`}
               >
                 {label}
               </button>
@@ -623,39 +687,39 @@ export const SofaSelector: React.FC = () => {
           <button
             type="button"
             onClick={() => startCamera('environment')}
-            className="btn-square-sm text-xs flex items-center gap-1.5 text-[#171717] hover:border-[#171717] bg-white cursor-pointer shadow-2xs"
+            className={`text-xs flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 bg-white cursor-pointer transition-colors shadow-2xs font-medium border ${theme.softBorder} ${theme.primaryText}`}
             title={`Snap live photo of any ${isBed ? 'bed' : 'sofa'}`}
           >
-            <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
+            <Camera className={`w-3.5 h-3.5 ${theme.primaryText}`} />
             <span className="hidden sm:inline">Camera</span>
           </button>
 
           {/* Cloud database sync indicator */}
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-[#ebebeb] bg-[#fafafa] text-[#8f8f8f] shrink-0">
-            {isSupabaseConfigured ? '🟢 Supabase Cloud DB' : '⚡ Local Catalog Mode'}
+          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border shrink-0 font-medium ${theme.chipBg}`}>
+            {isSupabaseConfigured ? '🟢 Supabase Cloud' : '⚡ Wakefit Catalog'}
           </span>
         </div>
       </div>
 
       {/* SEARCH & ADVANCED FILTERS BAR (COLOR, FABRIC, MODEL, SEATER VARIANT) */}
-      <div className="bg-white border border-[#ebebeb] rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+      <div className="bg-white border border-[#e9ecef] rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
         {/* Top Control Bar: Search Input, Quick Filter Toggle, Count, Reset */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#737373] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${isBed ? 'beds' : 'sofas'} by model, fabric, color, or variant...`}
-              className="w-full pl-9 pr-8 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-xl text-xs text-[#171717] placeholder:text-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all"
+              placeholder={`Search Wakefit ${isBed ? 'beds' : 'sofas'} by model, fabric, color, or variant...`}
+              className={`w-full pl-9 pr-8 py-2 bg-[#faf8fd] border border-[#e9ecef] rounded-xl text-xs text-[#101137] placeholder:text-[#8f8f8f] focus:outline-none transition-all ${theme.focusRing}`}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8f8f8f] hover:text-[#171717] p-0.5 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#737373] hover:text-[#101137] p-0.5 cursor-pointer"
                 title="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
@@ -668,16 +732,16 @@ export const SofaSelector: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsFilterExpanded(!isFilterExpanded)}
-              className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
                 isFilterExpanded || activeFilterCount > 0
-                  ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                  : 'bg-white text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                  ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs`
+                  : `bg-white text-[#4d4d4d] border-[#e9ecef] hover:${theme.primaryBorder} hover:${theme.primaryText}`
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Filters</span>
               {activeFilterCount > 0 && (
-                <span className="bg-white text-[#171717] text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono">
+                <span className="bg-[#f87614] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono">
                   {activeFilterCount}
                 </span>
               )}
@@ -685,7 +749,7 @@ export const SofaSelector: React.FC = () => {
             </button>
 
             {/* Results Counter */}
-            <span className="text-[11px] font-medium text-[#8f8f8f] font-mono px-2.5 py-1.5 bg-[#fafafa] rounded-lg border border-[#ebebeb]">
+            <span className={`text-[11px] font-semibold font-mono px-2.5 py-1.5 rounded-lg border ${theme.chipBg}`}>
               {filteredItems.length} {filteredItems.length === 1 ? (isBed ? 'bed' : 'sofa') : (isBed ? 'beds' : 'sofas')}
             </span>
 
@@ -694,7 +758,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="text-xs text-[#ee0000] hover:underline font-medium px-2 py-1 cursor-pointer flex items-center gap-1"
+                className="text-xs text-[#f87614] hover:underline font-semibold px-2 py-1 cursor-pointer flex items-center gap-1"
                 title="Reset all filters"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -874,7 +938,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterModel('all')}
-                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
               >
                 <span>Model: {filterModel}</span>
                 <X className="w-3 h-3" />
@@ -885,7 +949,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterVariant('all')}
-                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
               >
                 <span>{isBed ? 'Size' : 'Seater'}: {filterVariant}</span>
                 <X className="w-3 h-3" />
@@ -896,7 +960,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterFabric('all')}
-                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
               >
                 <span>Fabric: {filterFabric}</span>
                 <X className="w-3 h-3" />
@@ -907,7 +971,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterColor('all')}
-                className={`inline-flex items-center gap-1.5 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
+                className={`inline-flex items-center gap-1.5 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full border border-white/40"
@@ -922,7 +986,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${isBed ? "bg-[#1e1b4b] hover:bg-[#151238]" : "bg-[#171717] hover:bg-neutral-800"}`}
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
               >
                 <span>&quot;{searchQuery}&quot;</span>
                 <X className="w-3 h-3" />
@@ -932,7 +996,7 @@ export const SofaSelector: React.FC = () => {
             <button
               type="button"
               onClick={resetAllFilters}
-              className="text-[11px] text-[#0070f3] hover:underline font-medium px-1.5 py-0.5 cursor-pointer ml-auto"
+              className={`text-[11px] font-semibold hover:underline px-1.5 py-0.5 cursor-pointer ml-auto ${theme.primaryText}`}
             >
               Clear all
             </button>
@@ -942,18 +1006,17 @@ export const SofaSelector: React.FC = () => {
 
       {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
       {selectedSofa && !customSofaImage && selectedSofa.options && selectedSofa.options.length > 0 && (
-        <div className={`p-4 sm:p-5 rounded-2xl border bg-white shadow-sm space-y-4 animate-in fade-in duration-300 ${isBed ? "border-indigo-200 shadow-[0_2px_12px_rgba(99,102,241,0.06)]" : "border-amber-200 shadow-[0_2px_12px_rgba(245,158,11,0.06)]"}`}>
-          {/* Bar Header with Dynamic Pricing */}
+        <div className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 animate-in fade-in duration-300 ${theme.configBg}`}>
           {/* Bar Header with Dynamic Pricing */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
             <div>
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#171717]" />
+                <Layers className={`w-4 h-4 ${theme.primaryText}`} />
                 <span className="text-sm font-semibold text-[#171717]">
                   Configure {selectedSofa.name}
                 </span>
                 {selectedSofa.sku && (
-                  <span className="font-mono text-[10px] bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                  <span className={`font-mono text-[10px] px-2 py-0.5 rounded border ${theme.chipBg}`}>
                     SKU: <strong>{selectedSofa.sku}</strong>
                   </span>
                 )}
@@ -964,13 +1027,13 @@ export const SofaSelector: React.FC = () => {
             </div>
 
             {/* Prominent Live Price & MRP */}
-            <div className="flex items-center gap-3 bg-[#fafafa] border border-[#ebebeb] px-3.5 py-1.5 rounded-xl">
+            <div className={`flex items-center gap-3 bg-white border px-3.5 py-1.5 rounded-xl shadow-2xs ${theme.softBorder}`}>
               <div className="flex flex-col items-end">
                 <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
                   Configured Price
                 </span>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-lg sm:text-xl font-bold text-[#171717] font-mono">
+                  <span className={`text-lg sm:text-xl font-bold font-mono ${theme.primaryText}`}>
                     {selectedSofa.price}
                   </span>
                   {selectedSofa.selectedVariant?.mrp && (
@@ -994,15 +1057,13 @@ export const SofaSelector: React.FC = () => {
           {/* Render Dynamic Options (Seating, Fabric, Colors) + Room Alignment */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {selectedSofa.options.map((option) => {
-              const isSeatingOrSize = option.name === 'Variant' || option.name === 'Size';
-
               return (
                 <div key={option.name} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
                       {option.name}
                     </span>
-                    <span className="text-[11px] text-[#171717] font-medium font-mono">
+                    <span className={`text-[11px] font-medium font-mono ${theme.primaryText}`}>
                       {selectedAttributes[option.name] || ''}
                     </span>
                   </div>
@@ -1023,7 +1084,7 @@ export const SofaSelector: React.FC = () => {
                             title={`${val.label} (${hexColor})${colorPrice ? ` • ${colorPrice}` : ''}`}
                             style={{ backgroundColor: hexColor }}
                             className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs touch-manipulation active:scale-95 ${isOptionActive
-                                ? 'border-[#171717] ring-2 ring-black/20 scale-110'
+                                ? `border-[#171717] ring-2 ${theme.primaryRing} scale-110`
                                 : 'border-white hover:scale-105'
                               }`}
                           >
@@ -1047,15 +1108,15 @@ export const SofaSelector: React.FC = () => {
                             type="button"
                             onClick={() => handleOptionChange(option.name, val.code)}
                             className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${isOptionActive
-                                ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                                : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                                ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                                : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                               }`}
                           >
                             <span>{val.label}</span>
                             {optionPrice && (
                               <span
                                 className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isOptionActive
-                                    ? 'bg-white/20 text-white'
+                                    ? 'bg-white/25 text-white'
                                     : 'bg-white text-[#171717] border border-[#ebebeb]'
                                   }`}
                               >
@@ -1077,7 +1138,7 @@ export const SofaSelector: React.FC = () => {
                 <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
                   Alignment
                 </span>
-                <span className="text-[11px] text-[#171717] font-medium font-mono capitalize">
+                <span className={`text-[11px] font-medium font-mono capitalize ${theme.primaryText}`}>
                   {alignment}
                 </span>
               </div>
@@ -1088,8 +1149,8 @@ export const SofaSelector: React.FC = () => {
                   onClick={() => setAlignment('left')}
                   className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'left'
-                      ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                      ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                      : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                   }`}
                   title="Align the sofa or bed with respect to the left side"
                 >
@@ -1102,8 +1163,8 @@ export const SofaSelector: React.FC = () => {
                   onClick={() => setAlignment('center')}
                   className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'center'
-                      ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                      ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                      : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                   }`}
                   title="Align the sofa or bed with respect to center position"
                 >
@@ -1116,8 +1177,8 @@ export const SofaSelector: React.FC = () => {
                   onClick={() => setAlignment('right')}
                   className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'right'
-                      ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                      ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                      : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                   }`}
                   title="Align the sofa or bed with respect to right wall"
                 >
@@ -1132,16 +1193,16 @@ export const SofaSelector: React.FC = () => {
 
       {/* If selected sofa has no complex variants, still render header & alignment option */}
       {selectedSofa && !customSofaImage && (!selectedSofa.options || selectedSofa.options.length === 0) && (
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-white shadow-sm space-y-4 animate-in fade-in duration-300">
+        <div className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 animate-in fade-in duration-300 ${theme.configBg}`}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <Layers className="w-4 h-4 text-[#171717]" />
+                <Layers className={`w-4 h-4 ${theme.primaryText}`} />
                 <span className="text-sm font-semibold text-[#171717]">
                   Selected: {selectedSofa.name}
                 </span>
                 {selectedSofa.sku && (
-                  <span className="font-mono text-[10px] bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                  <span className={`font-mono text-[10px] px-2 py-0.5 rounded border ${theme.chipBg}`}>
                     SKU: <strong>{selectedSofa.sku}</strong>
                   </span>
                 )}
@@ -1150,7 +1211,7 @@ export const SofaSelector: React.FC = () => {
                     href={selectedSofa.selectedVariant?.product_url || selectedSofa.selectedVariant?.product_link || selectedSofa.product_url || selectedSofa.product_link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[10px] font-medium text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
                     title="View official product page on Wakefit"
                   >
                     <span>View Product</span>
@@ -1163,12 +1224,12 @@ export const SofaSelector: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 bg-[#fafafa] border border-[#ebebeb] px-3.5 py-1.5 rounded-xl">
+            <div className={`flex items-center gap-3 bg-white border px-3.5 py-1.5 rounded-xl shadow-2xs ${theme.softBorder}`}>
               <div className="flex flex-col items-end">
                 <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
                   Price
                 </span>
-                <span className="text-lg sm:text-xl font-bold text-[#171717] font-mono">
+                <span className={`text-lg sm:text-xl font-bold font-mono ${theme.primaryText}`}>
                   {selectedSofa.price}
                 </span>
               </div>
@@ -1190,8 +1251,8 @@ export const SofaSelector: React.FC = () => {
                 onClick={() => setAlignment('left')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'left'
-                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                    : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                 }`}
                 title="Align the sofa or bed with respect to the left side"
               >
@@ -1204,8 +1265,8 @@ export const SofaSelector: React.FC = () => {
                 onClick={() => setAlignment('center')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'center'
-                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                    : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                 }`}
                 title="Align the sofa or bed with respect to center position"
               >
@@ -1218,8 +1279,8 @@ export const SofaSelector: React.FC = () => {
                 onClick={() => setAlignment('right')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'right'
-                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                    : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                 }`}
                 title="Align the sofa or bed with respect to right wall"
               >
@@ -1233,14 +1294,14 @@ export const SofaSelector: React.FC = () => {
 
       {/* If custom photo is active, show custom status bar with Alignment */}
       {customSofaImage && (
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#171717] bg-[#fcfcfc] shadow-sm flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300">
+        <div className={`p-4 sm:p-5 rounded-2xl border ${theme.primaryBorder} ${theme.softBg} shadow-sm flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300`}>
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-200 border border-[#ebebeb] shrink-0">
               <img src={customSofaImage} alt="Custom reference" className="w-full h-full object-cover" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#171717]" />
+                <Sparkles className={`w-4 h-4 ${theme.primaryText}`} />
                 <span className="text-sm font-semibold text-[#171717]">
                   Custom {isBed ? 'Bed' : 'Sofa'} Reference Active
                 </span>
@@ -1261,8 +1322,8 @@ export const SofaSelector: React.FC = () => {
                 onClick={() => setAlignment('left')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'left'
-                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                    : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                 }`}
                 title="Align the sofa or bed with respect to the left side"
               >
@@ -1275,8 +1336,8 @@ export const SofaSelector: React.FC = () => {
                 onClick={() => setAlignment('center')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'center'
-                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                    : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                 }`}
                 title="Align the sofa or bed with respect to center position"
               >
@@ -1289,8 +1350,8 @@ export const SofaSelector: React.FC = () => {
                 onClick={() => setAlignment('right')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'right'
-                    ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
-                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717] hover:text-[#171717]'
+                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                    : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
                 }`}
                 title="Align the sofa or bed with respect to right wall"
               >
@@ -1325,8 +1386,8 @@ export const SofaSelector: React.FC = () => {
         <div
           className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-between text-center min-h-[230px] transition-all group ${
             customSofaImage
-              ? 'border-[#171717] bg-[#fcfcfc] shadow-xs'
-              : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
+              ? `${theme.primaryBorder} ${theme.softBg} shadow-xs`
+              : `border-[#ebebeb] hover:${theme.primaryBorder} bg-white`
           }`}
         >
           {customSofaImage ? (
@@ -1357,7 +1418,7 @@ export const SofaSelector: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => startCamera('environment')}
-                    className="btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 text-[#171717] cursor-pointer"
+                    className={`btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 cursor-pointer font-medium ${theme.primaryText}`}
                   >
                     <Camera className="w-3 h-3 text-[#0070f3]" />
                     <span>Retake</span>
@@ -1376,8 +1437,8 @@ export const SofaSelector: React.FC = () => {
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-between py-1">
               <div className="w-full flex flex-col items-center">
-                <div className="w-11 h-11 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                  <Camera className="w-5 h-5 text-[#171717]" />
+                <div className={`w-11 h-11 rounded-full bg-white border border-[#ebebeb] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform ${theme.softBorder}`}>
+                  <Camera className={`w-5 h-5 ${theme.primaryText}`} />
                 </div>
                 <p className="text-xs font-semibold text-[#171717] mb-0.5">
                   {isBed ? 'Add Any Custom Bed' : 'Add Any Custom Sofa'}
@@ -1392,7 +1453,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => startCamera('environment')}
-                  className="w-full py-1.5 px-3 rounded-lg bg-[#171717] hover:bg-black text-white text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                  className={`w-full py-1.5 px-3 rounded-lg ${theme.primaryBg} hover:opacity-90 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all`}
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>Take Photo</span>
@@ -1401,7 +1462,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => customFileInputRef.current?.click()}
-                  className="w-full py-1.5 px-3 rounded-lg bg-[#fafafa] hover:bg-neutral-100 text-[#4d4d4d] hover:text-[#171717] border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                  className={`w-full py-1.5 px-3 rounded-lg bg-white hover:bg-neutral-50 text-[#4d4d4d] hover:${theme.primaryText} border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all`}
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload</span>
@@ -1438,8 +1499,9 @@ export const SofaSelector: React.FC = () => {
             <div
               key={item.id}
               onClick={() => handleSelectItem(item)}
-              className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative group ${isSelected ? 'hairline-card-active' : ''
-                }`}
+              className={`hairline-card p-3 cursor-pointer flex flex-col justify-between transition-all relative group ${
+                isSelected ? theme.activeCard : `hover:${theme.primaryBorder}`
+              }`}
             >
               <div>
                 {/* Image & Tag */}
@@ -1458,8 +1520,8 @@ export const SofaSelector: React.FC = () => {
                     </span>
                   )}
                   {isSelected && (
-                    <div className={`absolute top-2 right-2 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-md ${isBed ? "bg-[#1e1b4b]" : "bg-[#171717]"}`}>
-                      <Check className="w-3 h-3 text-white" />
+                    <div className={`absolute top-2 right-2 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-md ${theme.checkBg}`}>
+                      <Check className="w-3 h-3 text-white stroke-[3]" />
                     </div>
                   )}
                 </div>
@@ -1469,7 +1531,7 @@ export const SofaSelector: React.FC = () => {
                   <h4 className="font-semibold text-xs text-[#171717] leading-tight">
                     {item.name}
                   </h4>
-                  <span className="text-xs font-semibold text-[#171717] shrink-0 font-mono">
+                  <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
                     {item.price}
                   </span>
                 </div>
@@ -1505,7 +1567,7 @@ export const SofaSelector: React.FC = () => {
             <button
               type="button"
               onClick={resetAllFilters}
-              className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+              className={`px-4 py-2 ${theme.primaryBg} hover:opacity-90 text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset All Filters</span>

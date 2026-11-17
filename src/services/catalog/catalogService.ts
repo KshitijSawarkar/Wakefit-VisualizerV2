@@ -1,304 +1,7 @@
 import { SofaItem, ProductOption, ProductVariant, SofaCategory } from '@/types/visualizer';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-
-// ===================================================================
-// 8 SOFAS MASTER CATALOG (WITH FULL MULTI-TIER VARIANTS)
-// ===================================================================
-export const SOFA_CATALOG: SofaItem[] = [
-  {
-    id: 'model-tuvalu',
-    name: 'Tuvalu',
-    category: 'minimalist',
-    style: 'Contemporary Comfort',
-    dimensions: '88" W x 38" D x 29" H',
-    fabric: 'Textured Bouclé',
-    colors: ['#e4ded5', '#768571'],
-    price: '₹24,999',
-    imageUrl: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Best Seller',
-    description: 'Plush, deep-seated silhouette with tailored backrests and premium high-resilience foam cushioning.',
-    sku: 'WF-TUV-3S-BOU-OAT',
-    options: [
-      {
-        name: 'Variant',
-        type: 'pills',
-        values: [
-          { label: '2 Seater', code: '2 Seater' },
-          { label: '3 Seater', code: '3 Seater' },
-          { label: 'Left Sectional', code: 'Left Sectional' }
-        ]
-      },
-      {
-        name: 'Fabric',
-        type: 'pills',
-        values: [
-          { label: 'Textured Bouclé', code: 'Textured Bouclé' },
-          { label: 'Royal Velvet', code: 'Royal Velvet' }
-        ]
-      },
-      {
-        name: 'Color',
-        type: 'color_swatch',
-        values: [
-          { label: 'Oatmeal Cream', code: 'Oatmeal Cream', metadata: { hex: '#e4ded5' } },
-          { label: 'Forest Sage', code: 'Forest Sage', metadata: { hex: '#768571' } }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'model-lille',
-    name: 'Lille',
-    category: 'minimalist',
-    style: 'Scandinavian Minimalist',
-    dimensions: '82" W x 36" D x 30" H',
-    fabric: 'Breathe Flax Linen',
-    colors: ['#d7cfc5', '#4a5568'],
-    price: '₹22,999',
-    imageUrl: 'https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Popular',
-    description: 'Clean Nordic architectural lines, tapered solid wood legs, and breathable structured upholstery.',
-    sku: 'WF-LIL-3S-LIN-NAT'
-  },
-  {
-    id: 'model-mirabel',
-    name: 'Mirabel',
-    category: 'boucle',
-    style: 'Modern Elegant',
-    dimensions: '86" W x 38" D x 31" H',
-    fabric: 'Royal Velvet',
-    colors: ['#2c3e50', '#f4f1ea'],
-    price: '₹27,999',
-    imageUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Trend',
-    description: 'Refined shelter silhouette with supportive lumber cushions and handcrafted seam details.',
-    sku: 'WF-MIR-3S-VEL-NVY'
-  },
-  {
-    id: 'model-samos',
-    name: 'Samos',
-    category: 'minimalist',
-    style: 'Compact Versatile',
-    dimensions: '78" W x 35" D x 30" H',
-    fabric: 'Resilient Weave',
-    colors: ['#8a8d91'],
-    price: '₹19,999',
-    imageUrl: 'https://images.unsplash.com/photo-1540518614846-7ede433c4ef4?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Compact',
-    description: 'Ergonomic proportioned silhouette perfect for versatile urban living rooms without compromising lounging depth.',
-    sku: 'WF-SAM-3S-WEV-GRY'
-  },
-  {
-    id: 'model-curacao',
-    name: 'Curacao',
-    category: 'sectional',
-    style: 'Organic Modern',
-    dimensions: '94" W x 40" D x 30" H',
-    fabric: 'Chenille Weave',
-    colors: ['#b57946'],
-    price: '₹31,999',
-    imageUrl: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Architectural',
-    description: 'Soft flowing contours with relaxed proportions, deep seats, and wrap-around cushioned comfort.',
-    sku: 'WF-CUR-3S-CHN-AMB'
-  },
-  {
-    id: 'model-naxos',
-    name: 'Naxos',
-    category: 'sectional',
-    style: 'European Low-Profile',
-    dimensions: '110" W x 65" D x 28" H',
-    fabric: 'Textured Bouclé',
-    colors: ['#e4ded5'],
-    price: '₹36,999',
-    imageUrl: 'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Modern',
-    description: 'Low-slung architectural profile with expansive chaise options and modern European living styling.',
-    sku: 'WF-NAX-LSEC-BOU-OAT'
-  },
-  {
-    id: 'model-lumara',
-    name: 'Lumara',
-    category: 'boucle',
-    style: 'Plush Cloud Lounge',
-    dimensions: '90" W x 42" D x 32" H',
-    fabric: 'Plush Cloud Bouclé',
-    colors: ['#fafafa'],
-    price: '₹29,999',
-    imageUrl: 'https://images.unsplash.com/photo-1567016432779-094069958ea5?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Luxury',
-    description: 'Supreme comfort with multi-layered down-like padding, broad track arms, and cloud-soft feel.',
-    sku: 'WF-LUM-3S-BOU-WHT'
-  },
-  {
-    id: 'model-ovelo',
-    name: 'Ovelo',
-    category: 'minimalist',
-    style: 'Sculptural Curved',
-    dimensions: '96" W x 44" D x 30" H',
-    fabric: 'Fine Texture Chenille',
-    colors: ['#ece8e1'],
-    price: '₹34,999',
-    imageUrl: 'https://images.unsplash.com/photo-1550581190-9c1c48d21d6c?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Statement',
-    description: 'Striking curved arc silhouette that serves as a commanding centerpiece for contemporary spaces.',
-    sku: 'WF-OVE-3S-CHN-IVR'
-  },
-  {
-    id: 'model-todi',
-    name: 'Todi',
-    category: 'leather',
-    style: 'Urban Tailored',
-    dimensions: '84" W x 36" D x 30" H',
-    fabric: 'Matte Tan Leatherette',
-    colors: ['#9c6f44'],
-    price: '₹28,999',
-    imageUrl: 'https://images.unsplash.com/photo-1618219908412-a29a1bb7b86e?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Urban',
-    description: 'Crisp geometric contours with sturdy internal hardwood framing and clean, modern piping lines.',
-    sku: 'WF-TOD-3S-LTH-TAN'
-  },
-  {
-    id: 'model-barcelona-plus',
-    name: 'Barcelona Plus',
-    category: 'leather',
-    style: 'Classic Lounger',
-    dimensions: '88" W x 38" D x 34" H',
-    fabric: 'Classic Leatherette',
-    colors: ['#8d4d29'],
-    price: '₹32,999',
-    imageUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Heritage',
-    description: 'High-back ergonomic support with expansive armrests and heavy-duty, daily-use durability.',
-    sku: 'WF-BAR-3S-LTH-COG'
-  },
-  {
-    id: 'model-talini',
-    name: 'Talini',
-    category: 'minimalist',
-    style: 'Mid-Century Poise',
-    dimensions: '82" W x 36" D x 31" H',
-    fabric: 'Woven Bamboo Linen',
-    colors: ['#d7cfc5'],
-    price: '₹23,999',
-    imageUrl: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Retro Modern',
-    description: 'Tailored retro-modern silhouette with button-accented cushions and slender architectural profile.',
-    sku: 'WF-TAL-3S-LIN-FLX'
-  }
-];
-
-export const BED_CATALOG: SofaItem[] = [
-  {
-    id: 'bed-aurora',
-    name: 'Wakefit Aurora Nordic Platform Bed',
-    category: 'platform',
-    style: 'Scandinavian Zen',
-    dimensions: '84" L x 76" W x 38" H',
-    fabric: 'Natural Oak Hardwood & Linen',
-    colors: ['#c49a6c', '#5c4033', '#8f8f8f'],
-    price: '₹19,999',
-    imageUrl: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Best Seller',
-    description: 'Low-profile solid hardwood platform with floating side ledges and integrated posture slats.',
-    sku: 'WF-AUR-KING-OAK',
-    options: [
-      {
-        name: 'Size',
-        type: 'pills',
-        values: [
-          { label: 'Single', code: 'Single' },
-          { label: 'Queen (78x60)', code: 'Queen' },
-          { label: 'King (78x72)', code: 'King' }
-        ]
-      },
-      {
-        name: 'Finish',
-        type: 'color_swatch',
-        values: [
-          { label: 'Natural Oak', code: 'Natural Oak', metadata: { hex: '#c49a6c' } },
-          { label: 'Dark Walnut', code: 'Dark Walnut', metadata: { hex: '#5c4033' } },
-          { label: 'Ash Grey', code: 'Ash Grey', metadata: { hex: '#8f8f8f' } }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'bed-milan',
-    name: 'Wakefit Milan Bouclé Wingback Bed',
-    category: 'boucle',
-    style: 'Modern Luxury',
-    dimensions: '88" L x 72" W x 52" H',
-    fabric: 'Plush Heavyweight Wool Bouclé',
-    colors: ['#f5f2eb', '#dfdad1', '#4a4744'],
-    price: '₹28,499',
-    imageUrl: 'https://images.unsplash.com/photo-1540518614846-7ede433c4ef7?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Trend',
-    description: 'Statement tall upholstered wingback headboard with gentle organic curves and recessed platform base.',
-    sku: 'WF-MIL-KING-BOU-IVR',
-    options: [
-      {
-        name: 'Size',
-        type: 'pills',
-        values: [
-          { label: 'Queen (78x60)', code: 'Queen' },
-          { label: 'King (78x72)', code: 'King' }
-        ]
-      },
-      {
-        name: 'Color',
-        type: 'color_swatch',
-        values: [
-          { label: 'Ivory Bouclé', code: 'Ivory Bouclé', metadata: { hex: '#f5f2eb' } },
-          { label: 'Oatmeal', code: 'Oatmeal', metadata: { hex: '#dfdad1' } },
-          { label: 'Charcoal', code: 'Charcoal', metadata: { hex: '#4a4744' } }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'bed-manhattan',
-    name: 'Wakefit Manhattan Channel Leather Bed',
-    category: 'leather',
-    style: 'Mid-Century Atelier',
-    dimensions: '86" L x 68" W x 46" H',
-    fabric: 'Italian Channel Leatherette',
-    colors: ['#7c4b2c', '#2c1e18', '#b57946'],
-    price: '₹32,999',
-    imageUrl: 'https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Heritage',
-    description: 'Vertical channel-tufted headboard upholstered in vegetable-tanned cognac leatherette with slender bronze frame.',
-    sku: 'WF-MAN-KING-LTH-COG'
-  },
-  {
-    id: 'bed-havana',
-    name: 'Wakefit Havana Hydraulic Storage Bed',
-    category: 'storage',
-    style: 'Contemporary Functional',
-    dimensions: '85" L x 65" W x 44" H',
-    fabric: 'Belgian Washed Linen',
-    colors: ['#c9c2b7', '#4f555e', '#888278'],
-    price: '₹26,999',
-    imageUrl: 'https://images.unsplash.com/photo-1582582621959-48d27397dc69?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Smart Living',
-    description: 'Smooth pneumatic gas-lift mechanism revealing cavernous under-mattress storage without sacrificing elegance.',
-    sku: 'WF-HAV-HYD-LIN-GRY'
-  },
-  {
-    id: 'bed-kyoto',
-    name: 'Wakefit Kyoto Tatami Platform Bed',
-    category: 'minimalist',
-    style: 'Japandi Zen',
-    dimensions: '90" L x 74" W x 18" H',
-    fabric: 'Smoked Walnut & Woven Flax',
-    colors: ['#5a4638', '#d6cec2', '#2f2823'],
-    price: '₹23,999',
-    imageUrl: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80',
-    tag: 'Eco-Crafted',
-    description: 'Ultra-low minimalist platform bed with extended perimeter ledges crafted from natural grain wood.',
-    sku: 'WF-KYO-PLT-WAL-NAT'
-  }
-];
+import { SOFA_CATALOG, BED_CATALOG } from './defaultCatalogData';
+export { SOFA_CATALOG, BED_CATALOG } from './defaultCatalogData';
 
 export function normalizeImageUrl(url: string | null | undefined): string {
   if (!url || typeof url !== 'string') return '';
@@ -454,42 +157,125 @@ export function resolveDimensions(
 }
 
 export class CatalogService {
+  private static _memoryCache: Record<'sofa' | 'bed', SofaItem[] | null> = {
+    sofa: null,
+    bed: null
+  };
+
+  private static _inFlight: Record<'sofa' | 'bed', Promise<SofaItem[]> | null> = {
+    sofa: null,
+    bed: null
+  };
+
+  /**
+   * Fast synchronous getter: checks in-memory cache -> localStorage -> master default list.
+   * Eliminates the delay, mismatch, and image jumping when opening the selector or switching modes.
+   */
+  static getCachedCatalog(mode: 'sofa' | 'bed' = 'sofa'): SofaItem[] {
+    if (this._memoryCache[mode] && this._memoryCache[mode]!.length > 0) {
+      return this._memoryCache[mode]!;
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(`wakefit_catalog_cache_${mode}`);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            this._memoryCache[mode] = parsed;
+            return parsed;
+          }
+        }
+      } catch {
+        // Fallback to static catalog if localStorage error or quota
+      }
+    }
+
+    const fallback = mode === 'bed' ? BED_CATALOG : SOFA_CATALOG;
+    this._memoryCache[mode] = fallback;
+    return fallback;
+  }
+
   static getSofaCatalog(category: string = 'all'): SofaItem[] {
-    if (category === 'all') return SOFA_CATALOG;
-    return SOFA_CATALOG.filter(item => item.category === category);
+    const catalog = this.getCachedCatalog('sofa');
+    if (category === 'all') return catalog;
+    return catalog.filter(item => item.category === category);
   }
 
   static getBedCatalog(category: string = 'all'): SofaItem[] {
-    if (category === 'all') return BED_CATALOG;
-    return BED_CATALOG.filter(item => item.category === category);
+    const catalog = this.getCachedCatalog('bed');
+    if (category === 'all') return catalog;
+    return catalog.filter(item => item.category === category);
   }
 
   static getCatalog(mode: 'sofa' | 'bed' = 'sofa', category: string = 'all'): SofaItem[] {
-    const catalog = mode === 'bed' ? BED_CATALOG : SOFA_CATALOG;
+    const catalog = this.getCachedCatalog(mode);
     if (category === 'all') return catalog;
     return catalog.filter(item => item.category === category);
   }
 
   static getSofaById(id: string): SofaItem | undefined {
-    return SOFA_CATALOG.find(item => item.id === id);
+    return this.getCachedCatalog('sofa').find(item => item.id === id);
   }
 
   static getBedById(id: string): SofaItem | undefined {
-    return BED_CATALOG.find(item => item.id === id);
+    return this.getCachedCatalog('bed').find(item => item.id === id);
+  }
+
+  /**
+   * Preload both sofa and bed catalogs in background on app startup.
+   */
+  static preloadCatalogs(): void {
+    if (typeof window === 'undefined') return;
+    this.fetchCatalogLive('sofa').catch(() => {});
+    this.fetchCatalogLive('bed').catch(() => {});
   }
 
   /**
    * Fetches real-time catalog from Supabase Free Tier if configured,
-   * otherwise falls back smoothly to the rich in-memory catalog.
+   * updates the cache (memory + localStorage), and falls back gracefully.
    */
-  static async fetchCatalogLive(mode: 'sofa' | 'bed' = 'sofa'): Promise<SofaItem[]> {
+  static async fetchCatalogLive(mode: 'sofa' | 'bed' = 'sofa', force = false): Promise<SofaItem[]> {
     if (!isSupabaseConfigured || !supabase) {
-      return this.getCatalog(mode);
+      return this.getCachedCatalog(mode);
     }
 
-    try {
-      const categoryId = mode === 'bed' ? 'bed' : 'sofa';
+    if (!force && this._inFlight[mode]) {
+      return this._inFlight[mode]!;
+    }
 
+    const fetchPromise = (async () => {
+      try {
+        const items = await this._queryDatabaseCatalog(mode);
+        if (items && items.length > 0) {
+          this._memoryCache[mode] = items;
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`wakefit_catalog_cache_${mode}`, JSON.stringify(items));
+            } catch {
+              // Ignore localStorage quota errors
+            }
+          }
+          return items;
+        }
+        return this.getCachedCatalog(mode);
+      } catch (err) {
+        console.warn(`[CatalogService] Error fetching ${mode} catalog from Supabase:`, err);
+        return this.getCachedCatalog(mode);
+      } finally {
+        this._inFlight[mode] = null;
+      }
+    })();
+
+    this._inFlight[mode] = fetchPromise;
+    return fetchPromise;
+  }
+
+  private static async _queryDatabaseCatalog(mode: 'sofa' | 'bed'): Promise<SofaItem[]> {
+    if (!supabase) return [];
+    const categoryId = mode === 'bed' ? 'bed' : 'sofa';
+
+    try {
       // 1. Check for 2-Sheet Architecture: "models" + "variants"
       let query = supabase
         .from('models')

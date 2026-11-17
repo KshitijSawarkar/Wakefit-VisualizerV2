@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Ruler, Sparkles, Check, Info } from 'lucide-react';
+import { Ruler } from 'lucide-react';
 import { DimensionEstimate, parseFurnitureDimensions, calculateWallFit } from '@/utils/dimensionEstimator';
 import { SofaItem, AlignmentOption } from '@/types/visualizer';
 
@@ -121,26 +121,26 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
             {/* Horizontal Line with Arrowheads and End Caps */}
             <div className="relative w-full flex items-center">
               {/* Left End-Cap Tick */}
-              <div className={`absolute -left-1 -top-3 w-[2px] h-7 ${isBed ? 'bg-indigo-500' : 'bg-amber-400'} shadow-[0_0_8px_rgba(245,158,11,0.8)]`} />
+              <div className={`absolute -left-1 -top-3 w-[2px] h-7 ${isBed ? 'bg-[#502880] shadow-[0_0_8px_rgba(80,40,128,0.9)]' : 'bg-[#ea580c] shadow-[0_0_8px_rgba(234,88,12,0.9)]'}`} />
               {/* Left Arrowhead */}
-              <div className={`absolute left-0 w-0 h-0 border-y-[5px] border-y-transparent ${isBed ? 'border-r-[8px] border-r-indigo-400' : 'border-r-[8px] border-r-amber-400'}`} />
+              <div className={`absolute left-0 w-0 h-0 border-y-[5px] border-y-transparent ${isBed ? 'border-r-[8px] border-r-[#502880]' : 'border-r-[8px] border-r-[#ea580c]'}`} />
 
               {/* Dashed Connecting Line */}
-              <div className={`w-full h-[2px] border-t-2 border-dashed ${isBed ? 'border-indigo-400/90 shadow-[0_0_6px_rgba(99,102,241,0.6)]' : 'border-amber-400/90 shadow-[0_0_6px_rgba(245,158,11,0.6)]'}`} />
+              <div className={`w-full h-[2px] border-t-2 border-dashed ${isBed ? 'border-[#502880]/90 shadow-[0_0_6px_rgba(80,40,128,0.6)]' : 'border-[#ea580c]/90 shadow-[0_0_6px_rgba(234,88,12,0.6)]'}`} />
 
               {/* Right Arrowhead */}
-              <div className={`absolute right-0 w-0 h-0 border-y-[5px] border-y-transparent ${isBed ? 'border-l-[8px] border-l-indigo-400' : 'border-l-[8px] border-l-amber-400'}`} />
+              <div className={`absolute right-0 w-0 h-0 border-y-[5px] border-y-transparent ${isBed ? 'border-l-[8px] border-l-[#502880]' : 'border-l-[8px] border-l-[#ea580c]'}`} />
               {/* Right End-Cap Tick */}
-              <div className={`absolute -right-1 -top-3 w-[2px] h-7 ${isBed ? 'bg-indigo-500' : 'bg-amber-400'} shadow-[0_0_8px_rgba(245,158,11,0.8)]`} />
+              <div className={`absolute -right-1 -top-3 w-[2px] h-7 ${isBed ? 'bg-[#502880] shadow-[0_0_8px_rgba(80,40,128,0.9)]' : 'bg-[#ea580c] shadow-[0_0_8px_rgba(234,88,12,0.9)]'}`} />
 
               {/* Center Floating Badge */}
               <div className="absolute left-1/2 -translate-x-1/2 -top-5 flex flex-col items-center">
                 <div className={`border shadow-xl px-3 py-1 rounded-full flex items-center gap-1.5 backdrop-blur-md ${
                   isBed
-                    ? 'bg-[#1e1b4b]/95 border-indigo-400/60'
-                    : 'bg-[#171717]/95 border-amber-400/60'
+                    ? 'bg-[#502880]/95 border-purple-300/60 shadow-purple-950/30'
+                    : 'bg-[#ea580c]/95 border-orange-300/60 shadow-orange-950/30'
                 }`}>
-                  <span className={`w-2 h-2 rounded-full ${isBed ? 'bg-indigo-400' : 'bg-amber-400'}`} />
+                  <span className={`w-2 h-2 rounded-full ${isBed ? 'bg-purple-200' : 'bg-orange-200'}`} />
                   <span className="text-[10px] sm:text-[11px] font-mono font-bold tracking-tight text-white whitespace-nowrap">
                     NEW {isBed ? 'BED' : 'SOFA'}: {sofaItem.name.toUpperCase()} • {parsedFurn.formatted}
                   </span>
