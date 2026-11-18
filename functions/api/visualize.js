@@ -93,7 +93,7 @@ export async function onRequestPost(context) {
       return json({
         success: true,
         resultImageUrl: candidates[Math.floor(Math.random() * candidates.length)],
-        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}\n\n${alignmentPrompt}`,
+        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}\n\nIf the image uploaded from sofa selector or bed selector has multiple sofa or bed, then generate multiple sofas or beds in the image with exact multiple order.\n\n${alignmentPrompt}`,
         executionTimeMs: 1500,
         isMock: true,
         dimensionEstimate: body.dimensionEstimate
@@ -113,14 +113,14 @@ export async function onRequestPost(context) {
     // Exact Master Prompt for Sofa Visualizer
     const sofaPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 
-Your task is to place the exact sofa from Image 2 into the room shown in Image 1, specifically ${alignmentPlacementClause}. Remove any existing sofa in Image 1 and seamlessly restore the wall and floor where it was. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.
+Your task is to place the exact sofa (or multiple sofas if a set is shown) from Image 2 into the room shown in Image 1, specifically ${alignmentPlacementClause}. Remove any existing sofa in Image 1 and seamlessly restore the wall and floor where it was. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.
 
 ### INPUT IMAGES
 - Image 1: The original room photograph. This is the base image and must remain unchanged except for removing any old sofa, placing the new sofa, and tasteful aesthetic decor additions.
-- Image 2: The reference photograph of the new sofa. It must be placed in Image 1.
+- Image 2: The reference photograph of the new sofa (or sofa set). It must be placed in Image 1.
 
 ### PRIMARY OBJECTIVE
-Remove any existing sofa from Image 1 (including its cushions and throws, seamlessly repainting the uncovered floor and wall). Place the sofa from Image 2 in the room, ${alignmentPlacementClause}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa. The result must look like the actual sofa has been physically placed inside the original room and photographed there.
+Remove any existing sofa from Image 1 (including its cushions and throws, seamlessly repainting the uncovered floor and wall). Place the sofa from Image 2 in the room, ${alignmentPlacementClause}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa. If the image uploaded or selected from the sofa selector contains multiple sofas (such as a 3-seater + 2-seater, 3+1+1 set, sectional with armchairs, or multiple seating units), generate all of those multiple sofas into the room in their exact multiple order and relative arrangement. The result must look like the actual furniture has been physically placed inside the original room and photographed there.
 
 ### RULE 1: PRESERVE THE ORIGINAL ROOM
 Image 1 is the authoritative source for the entire room.
@@ -138,9 +138,9 @@ Do not change:
 - Any other existing element in the room.
 Where the old sofa was removed, cleanly reconstruct and blend the wall and floor texture that continues around it. Integrate the new sofa seamlessly onto the floor at its assigned alignment position.
 
-### RULE 2: PRESERVE THE EXACT SOFA
-Image 2 is the authoritative reference for the sofa's identity and appearance.
-Use the actual sofa shown in Image 2. Do not generate a similar sofa, substitute another model, or redesign the furniture.
+### RULE 2: PRESERVE THE EXACT SOFA (AND ALL MULTIPLE SOFAS IF PRESENT)
+Image 2 is the authoritative reference for the sofa's identity, count, and appearance.
+Use the actual sofa or sofa set shown in Image 2. Do not generate a similar sofa, substitute another model, or redesign the furniture.
 Preserve the sofa's:
 - Exact original color and color variations.
 - Upholstery material and fabric texture.
@@ -154,6 +154,9 @@ Preserve the sofa's:
 Do not recolor, beautify, stylize, smooth, redesign, or replace any part of the sofa.
 Do not add or remove cushions, pillows, buttons, seams, or other sofa components.
 The sofa must remain faithful to Image 2, even if its original color or texture differs from the room's existing color scheme.
+
+CRITICAL - MULTIPLE SOFAS IN REFERENCE PHOTO:
+If the image uploaded or selected from the sofa selector has multiple sofas (for example: a 3-seater sofa + 2-seater sofa, a 3+1+1 sofa set, an L-shaped sectional with single-seater armchair/ottoman, modular pieces, or multiple sofas), then generate all of those multiple sofas into the image with their exact multiple order, count, and arrangement as shown in Image 2. Do not drop, omit, or generate only one sofa. Place every sofa piece visible in Image 2 into the room preserving the exact multiple order and spatial layout.
 
 ### RULE 3: POSITION AND ALIGN THE SOFA (CRITICAL)
 ${alignmentRule3}
@@ -194,14 +197,14 @@ Return only the final edited image.`;
     // Master Prompt for Bed Visualizer
     const bedPrompt = `You are a professional interior furniture visualization and photorealistic image-editing AI.
 
-Your task is to place the exact Bed from Image 2 into the room shown in Image 1, specifically ${alignmentPlacementClause}. Remove any existing Bed in Image 1 and seamlessly restore the wall and floor where it was. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
+Your task is to place the exact Bed (or multiple beds if multiple are shown) from Image 2 into the room shown in Image 1, specifically ${alignmentPlacementClause}. Remove any existing Bed in Image 1 and seamlessly restore the wall and floor where it was. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.
 
 ### INPUT IMAGES
 - Image 1: The original room photograph. This is the base image and must remain unchanged except for removing any old Bed, placing the new Bed, and tasteful aesthetic decor additions.
-- Image 2: The reference photograph of the new Bed. It must be placed in Image 1.
+- Image 2: The reference photograph of the new Bed (or multiple beds). It must be placed in Image 1.
 
 ### PRIMARY OBJECTIVE
-Remove any existing Bed from Image 1 (including cushions, pillows, and throws, seamlessly repainting the uncovered floor and wall). Place the Bed from Image 2 in the room, ${alignmentPlacementClause}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
+Remove any existing Bed from Image 1 (including cushions, pillows, and throws, seamlessly repainting the uncovered floor and wall). Place the Bed from Image 2 in the room, ${alignmentPlacementClause}. Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed. If the image uploaded or selected from the bed selector contains multiple beds (such as twin beds, two single beds, bunk beds, or a pair of beds), generate all of those multiple beds into the room in their exact multiple order and relative arrangement. The result must look like the actual Bed has been physically placed inside the original room and photographed there.
 
 ### RULE 1: PRESERVE THE ORIGINAL ROOM
 Image 1 is the authoritative source for the entire room.
@@ -217,9 +220,9 @@ Do not change:
 - Brightness, exposure, white balance, saturation, or overall color grading of the original room.
 Where the old Bed was removed, cleanly reconstruct and blend the wall and floor texture that continues around it. Integrate the new Bed seamlessly onto the floor at its assigned alignment position.
 
-### RULE 2: PRESERVE THE EXACT BED
-Image 2 is the authoritative reference for the Bed's identity and appearance.
-Use the actual Bed shown in Image 2. Do not generate a similar Bed, substitute another model, or redesign the furniture.
+### RULE 2: PRESERVE THE EXACT BED (AND ALL MULTIPLE BEDS IF PRESENT)
+Image 2 is the authoritative reference for the Bed's identity, count, and appearance.
+Use the actual Bed or multiple beds shown in Image 2. Do not generate a similar Bed, substitute another model, or redesign the furniture.
 Preserve the Bed's:
 - Exact original color and color variations.
 - Upholstery material and fabric texture.
@@ -230,6 +233,9 @@ Preserve the Bed's:
 - Legs, feet, and visible hardware.
 Do not recolor, beautify, stylize, smooth, redesign, or replace any part of the Bed.
 The Bed must remain faithful to Image 2, even if its original color or texture differs from the room's existing color scheme.
+
+CRITICAL - MULTIPLE BEDS IN REFERENCE PHOTO:
+If the image uploaded or selected from the bed selector has multiple beds (for example: twin beds, two single beds, bunk beds, or a pair of beds), then generate all of those multiple beds into the room image with their exact multiple order, count, and arrangement as shown in Image 2. Do not drop, omit, or generate only one bed. Place every bed unit visible in Image 2 into the room preserving the exact multiple order and spatial layout.
 
 ### RULE 3: POSITION AND ALIGN THE BED (CRITICAL)
 ${alignmentRule3}
@@ -284,6 +290,7 @@ Return only the final edited image.`;
 
       promptUsed += `\n\n### ARCHITECTURAL DIMENSIONAL SCALE CONSTRAINTS:\n- Estimated primary back wall width: ${wallFmt} (${wallInches} inches), estimated from customer's uploaded room reference of existing ${isBed ? 'bed (23 in reference height)' : 'sofa (17.5 in reference height)'}.\n- New ${isBed ? 'Bed' : 'Sofa'} width: ${furnFmt} (${furnInches} inches).\n- Proportionally, the new ${isBed ? 'Bed' : 'Sofa'} must occupy approximately ${covPct}% of the back wall width. Render with physically accurate real-world scale and ground contact adhering to these dimensions.`;
     }
+    promptUsed += `\n\n### MANDATORY MULTIPLE FURNITURE ORDER CONSTRAINT:\nIf the image uploaded from sofa selector or bed selector has multiple sofa or bed, then generate multiple sofas or beds into the image with exact multiple order, count, and arrangement as shown in the reference photo. Do not omit any sofa or bed.`;
     promptUsed += `\n\n${alignmentPrompt}`;
 
     const cleanApiKey = apiKey.replace(/^Bearer\s+/i, '').trim();
