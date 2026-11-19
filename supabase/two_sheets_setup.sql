@@ -71,6 +71,42 @@ CREATE POLICY "Allow public read on models" ON models FOR SELECT USING (is_activ
 DROP POLICY IF EXISTS "Allow public read on variants" ON variants;
 CREATE POLICY "Allow public read on variants" ON variants FOR SELECT USING (is_available = true);
 
+-- Step 5: Automatic Upsert on duplicate SKU (updates with newest data)
+CREATE OR REPLACE FUNCTION handle_variant_sku_upsert()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM variants WHERE sku = NEW.sku) THEN
+        UPDATE variants
+        SET
+            model_name     = COALESCE(NEW.model_name, variants.model_name),
+            variant        = COALESCE(NEW.variant, variants.variant),
+            fabric         = COALESCE(NEW.fabric, variants.fabric),
+            color          = COALESCE(NEW.color, variants.color),
+            color_hex      = COALESCE(NEW.color_hex, variants.color_hex),
+            price          = COALESCE(NEW.price, variants.price),
+            mrp            = COALESCE(NEW.mrp, variants.mrp),
+            image_url      = COALESCE(NEW.image_url, variants.image_url),
+            gallery_images = COALESCE(NEW.gallery_images, variants.gallery_images),
+            swatch_image   = COALESCE(NEW.swatch_image, variants.swatch_image),
+            product_url    = COALESCE(NEW.product_url, variants.product_url),
+            product_link   = COALESCE(NEW.product_link, variants.product_link),
+            length         = COALESCE(NEW.length, variants.length),
+            width          = COALESCE(NEW.width, variants.width),
+            height         = COALESCE(NEW.height, variants.height),
+            is_available   = COALESCE(NEW.is_available, variants.is_available)
+        WHERE sku = NEW.sku;
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_variant_sku_upsert ON variants;
+CREATE TRIGGER trg_variant_sku_upsert
+BEFORE INSERT ON variants
+FOR EACH ROW
+EXECUTE FUNCTION handle_variant_sku_upsert();
+
 
 -- ===================================================================
 -- SEED DATA: 8 SOFAS & 5 BEDS

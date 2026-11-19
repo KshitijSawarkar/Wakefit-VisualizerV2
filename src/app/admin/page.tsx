@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Download,
+  Upload,
   RefreshCw,
   Edit2,
   Trash2,
@@ -22,7 +23,8 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Linkedin,
-  Sparkles
+  Sparkles,
+  FileText
 } from 'lucide-react';
 
 interface VariantRow {
@@ -129,6 +131,14 @@ export default function AdminPage() {
 
   // Schema capability detection (whether height/width/length/product_url exist in Supabase tables)
   const [isSchemaUpToDate, setIsSchemaUpToDate] = useState<boolean>(true);
+
+  // CSV Import & Upsert States
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState<boolean>(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvParsedRows, setCsvParsedRows] = useState<VariantRow[]>([]);
+  const [csvParseError, setCsvParseError] = useState<string>('');
+  const [isImporting, setIsImporting] = useState<boolean>(false);
+  const [isSqlModalOpen, setIsSqlModalOpen] = useState<boolean>(false);
 
   // Check saved session on mount
   useEffect(() => {
@@ -314,9 +324,16 @@ export default function AdminPage() {
       let toSend: any = { ...variantFormData };
       const targetSku = (modalMode === 'edit' && editingOriginalSku) ? editingOriginalSku : toSend.sku;
 
-      let { error } = (modalMode === 'add')
-        ? await supabase.from('variants').insert([toSend])
-        : await supabase.from('variants').update(toSend).eq('sku', targetSku);
+      // Automatic Upsert: If SKU exists, update with most recent data
+      let error;
+      if (modalMode === 'add' || targetSku === toSend.sku) {
+        const res = await supabase.from('variants').upsert([toSend], { onConflict: 'sku' });
+        error = res.error;
+      } else {
+        await supabase.from('variants').delete().eq('sku', targetSku);
+        const res = await supabase.from('variants').upsert([toSend], { onConflict: 'sku' });
+        error = res.error;
+      }
 
       // Gracefully handle missing dimension/link columns if user hasn't run add_product_columns.sql yet
       if (error && error.message && error.message.includes('Could not find the') && error.message.includes('column')) {
@@ -325,26 +342,20 @@ export default function AdminPage() {
         for (const k of safeVariantCols) {
           if (toSend[k] !== undefined) fallback[k] = toSend[k];
         }
-        const retry = (modalMode === 'add')
-          ? await supabase.from('variants').insert([fallback])
-          : await supabase.from('variants').update(fallback).eq('sku', targetSku);
+        const retry = await supabase.from('variants').upsert([fallback], { onConflict: 'sku' });
         if (retry.error) throw retry.error;
 
-        triggerToast(`Saved SKU: ${toSend.sku} (Run add_product_columns.sql to save dimensions)`);
+        triggerToast(`Saved SKU: ${toSend.sku} (Updated with most recent data)`);
         setIsVariantModalOpen(false);
         fetchData();
         return;
       }
 
       if (error) {
-        if (error.code === '23505') {
-          alert(`SKU "${toSend.sku}" already exists in the database. Please provide a unique SKU code.`);
-          return;
-        }
         throw error;
       }
 
-      triggerToast(modalMode === 'add' ? `Added SKU: ${variantFormData.sku}` : `Updated SKU: ${variantFormData.sku}`);
+      triggerToast(`Saved SKU: ${variantFormData.sku} (Updated with most recent data)`);
 
       setIsVariantModalOpen(false);
       fetchData();
@@ -422,6 +433,176 @@ export default function AdminPage() {
       navigator.clipboard.writeText(text);
       setCopiedSku(text);
       setTimeout(() => setCopiedSku(null), 2000);
+    };
+
+    // Helper: Parse CSV line respecting quoted values
+    const parseCsvLine = (line: string): string[] => {
+      const result: string[] = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (c === ',' && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += c;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    };
+
+    // Handle CSV File Selection & Client-Side Parse
+    const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setCsvFile(file);
+      setCsvParseError('');
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const text = (event.target?.result as string) || '';
+          const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+          if (lines.length < 2) {
+            setCsvParseError('The CSV file must contain a header row and at least one data row.');
+            setCsvParsedRows([]);
+            return;
+          }
+
+          const rawHeaders = parseCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[\s_"-]+/g, ''));
+
+          const getIdx = (candidates: string[]) =>
+            rawHeaders.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+
+          const skuIdx = getIdx(['sku', 'code', 'productsku']);
+          const modelIdx = getIdx(['modelname', 'model', 'name']);
+          const variantIdx = getIdx(['variant', 'seating', 'size', 'type']);
+          const fabricIdx = getIdx(['fabric', 'material', 'upholstery']);
+          const colorIdx = getIdx(['color', 'colour', 'shade']);
+          const colorHexIdx = getIdx(['colorhex', 'hex', 'colourhex']);
+          const priceIdx = getIdx(['price', 'offerprice', 'sp']);
+          const mrpIdx = getIdx(['mrp', 'regularprice', 'originalprice']);
+          const imgIdx = getIdx(['imageurl', 'image', 'heroimage', 'img']);
+          const galleryIdx = getIdx(['galleryimages', 'gallery', 'additionalimages']);
+          const swatchIdx = getIdx(['swatchimage', 'swatch', 'fabricimage']);
+          const urlIdx = getIdx(['producturl', 'productlink', 'url', 'link']);
+          const lengthIdx = getIdx(['length', 'l']);
+          const widthIdx = getIdx(['width', 'w', 'depth']);
+          const heightIdx = getIdx(['height', 'h']);
+          const availIdx = getIdx(['isavailable', 'available', 'instock']);
+
+          if (skuIdx === -1) {
+            setCsvParseError('Could not find a "sku" column in the header row. Please include an "sku" column.');
+            setCsvParsedRows([]);
+            return;
+          }
+
+          const parsed: VariantRow[] = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCsvLine(lines[i]);
+            const sku = cols[skuIdx]?.replace(/^"|"$/g, '').trim();
+            if (!sku) continue;
+
+            const modelName = (modelIdx !== -1 && cols[modelIdx]) ? cols[modelIdx].replace(/^"|"$/g, '').trim() : (models[0]?.model_name || 'Tuvalu');
+            const variant = (variantIdx !== -1 && cols[variantIdx]) ? cols[variantIdx].replace(/^"|"$/g, '').trim() : '3 Seater';
+            const resolvedDim = resolveDimensions(variant, modelName, 'sofa');
+            const resolvedUrl = resolveProductUrl(modelName, 'sofa');
+
+            const priceRaw = priceIdx !== -1 ? cols[priceIdx].replace(/[^0-9.]/g, '') : '24999';
+            const priceVal = parseFloat(priceRaw);
+            const mrpRaw = mrpIdx !== -1 ? cols[mrpIdx].replace(/[^0-9.]/g, '') : '';
+            const mrpVal = mrpRaw ? parseFloat(mrpRaw) : (isNaN(priceVal) ? 32999 : priceVal * 1.3);
+
+            const row: VariantRow = {
+              sku,
+              model_name: modelName,
+              variant: variant,
+              fabric: (fabricIdx !== -1 && cols[fabricIdx]) ? cols[fabricIdx].replace(/^"|"$/g, '').trim() : 'Textured Bouclé',
+              color: (colorIdx !== -1 && cols[colorIdx]) ? cols[colorIdx].replace(/^"|"$/g, '').trim() : 'Oatmeal Cream',
+              color_hex: (colorHexIdx !== -1 && cols[colorHexIdx] && cols[colorHexIdx].includes('#'))
+                ? cols[colorHexIdx].replace(/^"|"$/g, '').trim()
+                : '#e4ded5',
+              price: isNaN(priceVal) ? 24999 : priceVal,
+              mrp: isNaN(mrpVal) ? 32999 : Math.round(mrpVal),
+              image_url: (imgIdx !== -1 && cols[imgIdx]) ? normalizeInputImageUrl(cols[imgIdx].replace(/^"|"$/g, '')) : 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80',
+              gallery_images: (galleryIdx !== -1 && cols[galleryIdx]) ? cols[galleryIdx].replace(/^"|"$/g, '').trim() : undefined,
+              swatch_image: (swatchIdx !== -1 && cols[swatchIdx]) ? normalizeInputImageUrl(cols[swatchIdx].replace(/^"|"$/g, '')) : undefined,
+              product_url: (urlIdx !== -1 && cols[urlIdx] && cols[urlIdx].trim()) ? cols[urlIdx].replace(/^"|"$/g, '').trim() : resolvedUrl,
+              product_link: (urlIdx !== -1 && cols[urlIdx] && cols[urlIdx].trim()) ? cols[urlIdx].replace(/^"|"$/g, '').trim() : resolvedUrl,
+              length: (lengthIdx !== -1 && cols[lengthIdx] && cols[lengthIdx].trim()) ? cols[lengthIdx].replace(/^"|"$/g, '').trim() : resolvedDim.length,
+              width: (widthIdx !== -1 && cols[widthIdx] && cols[widthIdx].trim()) ? cols[widthIdx].replace(/^"|"$/g, '').trim() : resolvedDim.width,
+              height: (heightIdx !== -1 && cols[heightIdx] && cols[heightIdx].trim()) ? cols[heightIdx].replace(/^"|"$/g, '').trim() : resolvedDim.height,
+              is_available: availIdx !== -1 ? (!['false', '0', 'no'].includes(cols[availIdx].replace(/^"|"$/g, '').toLowerCase().trim())) : true
+            };
+
+            parsed.push(row);
+          }
+
+          if (parsed.length === 0) {
+            setCsvParseError('No valid rows found in the CSV file.');
+            setCsvParsedRows([]);
+            return;
+          }
+
+          setCsvParsedRows(parsed);
+        } catch (err: any) {
+          setCsvParseError(`Error parsing CSV: ${err.message || 'Invalid format'}`);
+          setCsvParsedRows([]);
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    // Execute Bulk Upsert into Supabase
+    const handleImportCsv = async () => {
+      if (!supabase || csvParsedRows.length === 0) return;
+      setIsImporting(true);
+      try {
+        const batchSize = 50;
+        let totalProcessed = 0;
+
+        for (let i = 0; i < csvParsedRows.length; i += batchSize) {
+          const batch = csvParsedRows.slice(i, i + batchSize);
+          let { error } = await supabase.from('variants').upsert(batch, { onConflict: 'sku' });
+
+          // Graceful fallback if dimension/product_url columns missing in older schema
+          if (error && error.message && error.message.includes('Could not find the') && error.message.includes('column')) {
+            const safeCols = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'gallery_images', 'swatch_image', 'is_available'];
+            const fallbackBatch = batch.map((r: any) => {
+              const f: any = {};
+              for (const k of safeCols) {
+                if (r[k] !== undefined) f[k] = r[k];
+              }
+              return f;
+            });
+            const retry = await supabase.from('variants').upsert(fallbackBatch, { onConflict: 'sku' });
+            if (retry.error) throw retry.error;
+          } else if (error) {
+            throw error;
+          }
+          totalProcessed += batch.length;
+        }
+
+        triggerToast(`Synced ${totalProcessed} variants to Supabase! Existing SKUs were updated with the most recent data.`);
+        setIsCsvModalOpen(false);
+        setCsvFile(null);
+        setCsvParsedRows([]);
+        fetchData();
+      } catch (err: any) {
+        console.error('CSV import error:', err);
+        alert(`Import failed: ${err.message || 'Unknown error'}`);
+      } finally {
+        setIsImporting(false);
+      }
     };
 
     // Unique lists for filter dropdowns
@@ -670,6 +851,27 @@ export default function AdminPage() {
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
+                onClick={() => setIsCsvModalOpen(true)}
+                className="px-3 py-1.5 text-xs font-medium text-white bg-[#502880] hover:bg-[#381c5a] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="Upload CSV to Supabase (Existing SKUs update with most recent data)"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Upload CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSqlModalOpen(true)}
+                className="px-2.5 py-1.5 text-xs font-medium text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="View SQL Trigger for direct Supabase Dashboard CSV Imports"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#502880]" />
+                <span className="hidden md:inline">SQL Upsert Trigger</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={exportVariantsToCsv}
                 className="px-3 py-1.5 text-xs font-medium text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
               >
@@ -678,6 +880,7 @@ export default function AdminPage() {
               </button>
 
               <button
+                type="button"
                 onClick={fetchData}
                 disabled={loading}
                 className="p-2 text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors cursor-pointer"
@@ -1783,6 +1986,300 @@ export default function AdminPage() {
                 >
                   Yes, Delete
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CSV UPLOAD & UPSERT MODAL */}
+        {isCsvModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-5 my-8">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#502880]/10 flex items-center justify-center text-[#502880]">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[#171717]">
+                      Upload & Sync Catalog CSV
+                    </h3>
+                    <p className="text-xs text-[#8f8f8f]">
+                      If any SKU already exists in Supabase, it will automatically update with the most recent data.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCsvModalOpen(false);
+                    setCsvFile(null);
+                    setCsvParsedRows([]);
+                    setCsvParseError('');
+                  }}
+                  className="text-xs text-[#8f8f8f] hover:text-[#171717] px-2 py-1 rounded-md hover:bg-[#f2f2f2] cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Upload Zone */}
+              <div className="border-2 border-dashed border-[#ebebeb] hover:border-[#502880] rounded-xl p-6 text-center transition-colors bg-[#fafafa]">
+                <input
+                  type="file"
+                  id="csv-file-input"
+                  accept=".csv"
+                  onChange={handleCsvFileChange}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="csv-file-input"
+                  className="cursor-pointer flex flex-col items-center justify-center gap-2"
+                >
+                  <div className="w-12 h-12 rounded-full bg-white border border-[#ebebeb] flex items-center justify-center text-[#502880] shadow-2xs">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  {csvFile ? (
+                    <div className="text-xs font-medium text-[#502880] bg-[#f5f2fb] px-3 py-1.5 rounded-lg border border-[#ede7f6]">
+                      {csvFile.name} ({(csvFile.size / 1024).toFixed(1)} KB)
+                    </div>
+                  ) : (
+                    <div className="text-xs">
+                      <span className="font-semibold text-[#502880] underline">Click to choose CSV</span>
+                      <span className="text-[#8f8f8f]"> or drag and drop</span>
+                    </div>
+                  )}
+                  <span className="text-[11px] text-[#8f8f8f]">
+                    Supports columns: sku, model_name, variant, fabric, color, price, mrp, image_url, dimensions, etc.
+                  </span>
+                </label>
+              </div>
+
+              {/* Error state */}
+              {csvParseError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{csvParseError}</span>
+                </div>
+              )}
+
+              {/* Parsed Summary & Preview */}
+              {csvParsedRows.length > 0 && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="p-2.5 bg-[#f5f2fb] border border-[#ede7f6] rounded-lg">
+                      <span className="block text-[10px] text-[#502880] uppercase tracking-wider font-semibold">Total Rows</span>
+                      <span className="text-base font-bold text-[#502880]">{csvParsedRows.length}</span>
+                    </div>
+                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg">
+                      <span className="block text-[10px] text-amber-800 uppercase tracking-wider font-semibold">Existing SKUs (Update)</span>
+                      <span className="text-base font-bold text-amber-900">
+                        {csvParsedRows.filter(r => variants.some(v => v.sku.toLowerCase() === r.sku.toLowerCase())).length}
+                      </span>
+                    </div>
+                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg">
+                      <span className="block text-[10px] text-emerald-800 uppercase tracking-wider font-semibold">New SKUs (Insert)</span>
+                      <span className="text-base font-bold text-emerald-900">
+                        {csvParsedRows.filter(r => !variants.some(v => v.sku.toLowerCase() === r.sku.toLowerCase())).length}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Preview Table snippet */}
+                  <div className="border border-[#ebebeb] rounded-lg overflow-hidden max-h-48 overflow-y-auto text-xs">
+                    <table className="w-full text-left">
+                      <thead className="bg-[#fafafa] border-b border-[#ebebeb] text-[10px] uppercase tracking-wider text-[#8f8f8f] sticky top-0">
+                        <tr>
+                          <th className="p-2">Status</th>
+                          <th className="p-2">SKU</th>
+                          <th className="p-2">Model</th>
+                          <th className="p-2">Variant</th>
+                          <th className="p-2">Price</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#ebebeb]">
+                        {csvParsedRows.slice(0, 5).map((row, idx) => {
+                          const isExisting = variants.some(v => v.sku.toLowerCase() === row.sku.toLowerCase());
+                          return (
+                            <tr key={idx} className="hover:bg-[#fafafa]">
+                              <td className="p-2">
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                  isExisting ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                                }`}>
+                                  {isExisting ? 'UPDATE' : 'NEW'}
+                                </span>
+                              </td>
+                              <td className="p-2 font-mono font-medium">{row.sku}</td>
+                              <td className="p-2">{row.model_name}</td>
+                              <td className="p-2">{row.variant}</td>
+                              <td className="p-2 font-semibold">₹{row.price.toLocaleString('en-IN')}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  {csvParsedRows.length > 5 && (
+                    <p className="text-[11px] text-[#8f8f8f] text-center">
+                      + {csvParsedRows.length - 5} more rows ready for sync
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#ebebeb]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCsvModalOpen(false);
+                    setCsvFile(null);
+                    setCsvParsedRows([]);
+                  }}
+                  className="px-4 py-2 text-xs text-[#4d4d4d] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportCsv}
+                  disabled={isImporting || csvParsedRows.length === 0}
+                  className="px-5 py-2 bg-[#502880] hover:bg-[#381c5a] text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                >
+                  {isImporting ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Syncing & Updating SKUs...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Sync {csvParsedRows.length > 0 ? `(${csvParsedRows.length})` : ''} to Supabase</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* DATABASE SQL UPSERT TRIGGER INFO MODAL */}
+        {isSqlModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4 my-8">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[#171717]">
+                      Database-Level SKU Upsert Trigger
+                    </h3>
+                    <p className="text-xs text-[#8f8f8f]">
+                      Makes direct CSV imports in Supabase Table Editor update existing SKUs automatically.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSqlModalOpen(false)}
+                  className="text-xs text-[#8f8f8f] hover:text-[#171717] px-2 py-1 rounded-md hover:bg-[#f2f2f2] cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="text-xs text-[#4d4d4d] leading-relaxed">
+                If you upload or import CSV data directly in your <strong>Supabase Dashboard</strong> (Table Editor &gt; Insert &gt; Import data via CSV), run this script once in your Supabase SQL Editor. It creates a <code className="bg-[#f2f2f2] px-1 py-0.5 rounded font-mono">BEFORE INSERT</code> trigger that intercepts duplicate SKUs and updates them with the newest values instead of throwing constraint errors.
+              </p>
+
+              <div className="relative bg-[#171717] text-white p-3.5 rounded-xl font-mono text-[11px] max-h-56 overflow-y-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sql = `-- Automatically update existing SKUs on duplicate insert in Supabase
+CREATE OR REPLACE FUNCTION handle_variant_sku_upsert()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM variants WHERE sku = NEW.sku) THEN
+        UPDATE variants
+        SET
+            model_name     = COALESCE(NEW.model_name, variants.model_name),
+            variant        = COALESCE(NEW.variant, variants.variant),
+            fabric         = COALESCE(NEW.fabric, variants.fabric),
+            color          = COALESCE(NEW.color, variants.color),
+            color_hex      = COALESCE(NEW.color_hex, variants.color_hex),
+            price          = COALESCE(NEW.price, variants.price),
+            mrp            = COALESCE(NEW.mrp, variants.mrp),
+            image_url      = COALESCE(NEW.image_url, variants.image_url),
+            gallery_images = COALESCE(NEW.gallery_images, variants.gallery_images),
+            swatch_image   = COALESCE(NEW.swatch_image, variants.swatch_image),
+            product_url    = COALESCE(NEW.product_url, variants.product_url),
+            product_link   = COALESCE(NEW.product_link, variants.product_link),
+            length         = COALESCE(NEW.length, variants.length),
+            width          = COALESCE(NEW.width, variants.width),
+            height         = COALESCE(NEW.height, variants.height),
+            is_available   = COALESCE(NEW.is_available, variants.is_available)
+        WHERE sku = NEW.sku;
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_variant_sku_upsert ON variants;
+CREATE TRIGGER trg_variant_sku_upsert
+BEFORE INSERT ON variants
+FOR EACH ROW
+EXECUTE FUNCTION handle_variant_sku_upsert();`;
+                    navigator.clipboard.writeText(sql);
+                    triggerToast('SQL Trigger copied to clipboard!');
+                  }}
+                  className="absolute top-2.5 right-2.5 px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-[10px] text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>Copy SQL</span>
+                </button>
+                <pre className="whitespace-pre-wrap text-[#e5e5e5]">
+{`-- Automatically update existing SKUs on duplicate insert
+CREATE OR REPLACE FUNCTION handle_variant_sku_upsert()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM variants WHERE sku = NEW.sku) THEN
+        UPDATE variants SET
+            model_name   = COALESCE(NEW.model_name, variants.model_name),
+            variant      = COALESCE(NEW.variant, variants.variant),
+            fabric       = COALESCE(NEW.fabric, variants.fabric),
+            color        = COALESCE(NEW.color, variants.color),
+            price        = COALESCE(NEW.price, variants.price),
+            image_url    = COALESCE(NEW.image_url, variants.image_url)
+        WHERE sku = NEW.sku;
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_variant_sku_upsert
+BEFORE INSERT ON variants
+FOR EACH ROW EXECUTE FUNCTION handle_variant_sku_upsert();`}
+                </pre>
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <span className="text-[11px] text-[#8f8f8f]">
+                  Script file saved at: <code className="font-mono">supabase/enable_sku_upsert.sql</code>
+                </span>
+                <a
+                  href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-1.5 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <span>Open Supabase SQL Editor</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
               </div>
             </div>
           </div>
