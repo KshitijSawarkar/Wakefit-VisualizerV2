@@ -292,16 +292,48 @@ export class CatalogService {
       }
 
       const { data: modelsData, error: modelsErr } = await query;
+      const { data: variantsData } = await supabase
+        .from('variants')
+        .select('*')
+        .eq('is_available', true);
 
-      if (!modelsErr && modelsData && modelsData.length > 0) {
-        const { data: variantsData } = await supabase
-          .from('variants')
-          .select('*')
-          .eq('is_available', true);
+      const allVariants = variantsData || [];
 
-        const allVariants = variantsData || [];
+      // Auto-synthesize models for any variants whose model is not in modelsData
+      const existingModelNames = new Set((modelsData || []).map((m: any) => m.model_name));
+      const syntheticModels: any[] = [];
+      const seenModels = new Set<string>();
 
-        return modelsData.map((m: any) => {
+      for (const v of allVariants) {
+        if (v.model_name && !existingModelNames.has(v.model_name) && !seenModels.has(v.model_name)) {
+          seenModels.add(v.model_name);
+          const isBed = ['queen', 'king', 'single', 'double'].includes((v.variant || '').toLowerCase()) ||
+                        (v.model_name || '').toLowerCase().includes('bed');
+
+          if ((mode === 'bed' && isBed) || (mode === 'sofa' && !isBed)) {
+            syntheticModels.push({
+              model_name: v.model_name,
+              category: isBed ? 'bed' : 'sofa',
+              style: 'Modern Minimalist',
+              hero_image: v.image_url,
+              tag: 'Best Seller',
+              description: `${v.model_name} with customizable configurations and premium comfort.`,
+              product_url: v.product_url || v.product_link,
+              product_link: v.product_link || v.product_url,
+              length: v.length,
+              width: v.width,
+              height: v.height,
+              is_active: true,
+              sort_order: 999
+            });
+          }
+        }
+      }
+
+      const effectiveModels = [...(modelsData || []), ...syntheticModels];
+
+      if (effectiveModels.length > 0) {
+        return effectiveModels.map((m: any) => {
           const modelVariants = allVariants.filter((v: any) => v.model_name === m.model_name);
           const firstVar = modelVariants[0];
 

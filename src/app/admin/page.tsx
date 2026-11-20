@@ -567,6 +567,39 @@ export default function AdminPage() {
       if (!supabase || csvParsedRows.length === 0) return;
       setIsImporting(true);
       try {
+        // Step 1: Automatically ensure all parent models exist in "models" table first
+        // to prevent any foreign key constraint violations
+        const uniqueModelsMap = new Map<string, any>();
+        csvParsedRows.forEach((r) => {
+          if (r.model_name && !uniqueModelsMap.has(r.model_name)) {
+            const isBed = ['queen', 'king', 'single', 'double'].includes((r.variant || '').toLowerCase()) ||
+                          r.model_name.toLowerCase().includes('bed');
+            uniqueModelsMap.set(r.model_name, {
+              model_name: r.model_name,
+              category: isBed ? 'bed' : 'sofa',
+              style: 'Modern Minimalist',
+              hero_image: r.image_url,
+              tag: 'Best Seller',
+              product_url: r.product_url || r.product_link,
+              product_link: r.product_link || r.product_url,
+              length: r.length,
+              width: r.width,
+              height: r.height,
+              is_active: true
+            });
+          }
+        });
+
+        if (uniqueModelsMap.size > 0) {
+          const modelsBatch = Array.from(uniqueModelsMap.values());
+          try {
+            await supabase.from('models').upsert(modelsBatch, { onConflict: 'model_name' });
+          } catch (modelErr) {
+            console.warn('Auto-upsert models warning:', modelErr);
+          }
+        }
+
+        // Step 2: Upsert variants in batches
         const batchSize = 50;
         let totalProcessed = 0;
 

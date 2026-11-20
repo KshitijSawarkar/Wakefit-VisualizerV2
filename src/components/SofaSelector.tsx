@@ -20,7 +20,10 @@ import {
   SlidersHorizontal,
   Search,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Maximize2,
+  Minimize2,
+  Smartphone
 } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import {
@@ -78,6 +81,9 @@ export const SofaSelector: React.FC = () => {
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [forceRotatedLandscape, setForceRotatedLandscape] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
 
   const isBed = mode === 'bed';
   const categories = isBed ? BED_CATEGORIES : SOFA_CATEGORIES;
@@ -123,7 +129,28 @@ export const SofaSelector: React.FC = () => {
     accentColor: '#ea580c'
   };
 
-  // Stop camera media stream helper
+  // Detect screen orientation & fullscreen changes
+  useEffect(() => {
+    const checkViewport = () => {
+      if (typeof window !== 'undefined') {
+        setIsPortrait(window.innerHeight > window.innerWidth);
+        setIsNativeFullscreen(!!document.fullscreenElement || !!(document as any).webkitFullscreenElement);
+      }
+    };
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+    window.addEventListener('orientationchange', checkViewport);
+    document.addEventListener('fullscreenchange', checkViewport);
+    document.addEventListener('webkitfullscreenchange', checkViewport);
+    return () => {
+      window.removeEventListener('resize', checkViewport);
+      window.removeEventListener('orientationchange', checkViewport);
+      document.removeEventListener('fullscreenchange', checkViewport);
+      document.removeEventListener('webkitfullscreenchange', checkViewport);
+    };
+  }, []);
+
+  // Stop camera media stream helper & exit fullscreen
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -134,7 +161,36 @@ export const SofaSelector: React.FC = () => {
     }
     setIsCameraActive(false);
     setIsCameraLoading(false);
+    setForceRotatedLandscape(false);
+
+    // Release orientation lock if supported
+    try {
+      if (screen.orientation && 'unlock' in screen.orientation) {
+        (screen.orientation as any).unlock();
+      }
+    } catch {}
+
+    // Exit native fullscreen if active
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if ((document as any).webkitFullscreenElement && (document as any).webkitExitFullscreen) {
+        (document as any).webkitExitFullscreen();
+      }
+    } catch {}
   }, []);
+
+  // Keyboard shortcut to close camera on Esc
+  useEffect(() => {
+    if (!isCameraActive) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        stopCamera();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCameraActive, stopCamera]);
 
   // Clean up camera stream on unmount
   useEffect(() => {
@@ -143,12 +199,49 @@ export const SofaSelector: React.FC = () => {
     };
   }, [stopCamera]);
 
-  // Launch live camera viewfinder
+  // Toggle Native Fullscreen
+  const toggleNativeFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && !(document as any).webkitFullscreenElement) {
+        const docEl = document.documentElement as any;
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) {
+          await docEl.webkitRequestFullscreen();
+        }
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if ((document as any).webkitExitFullscreen) {
+          await (document as any).webkitExitFullscreen();
+        }
+      }
+    } catch {}
+  };
+
+  // Launch live camera viewfinder in Fullscreen Landscape mode
   const startCamera = async (facing: 'environment' | 'user' = facingMode) => {
     stopCamera();
     setCameraError(null);
     setIsCameraLoading(true);
     setIsCameraActive(true);
+
+    // Request native fullscreen for edge-to-edge experience
+    try {
+      const docEl = document.documentElement as any;
+      if (docEl.requestFullscreen && !document.fullscreenElement) {
+        await docEl.requestFullscreen().catch(() => {});
+      } else if (docEl.webkitRequestFullscreen && !(document as any).webkitFullscreenElement) {
+        await docEl.webkitRequestFullscreen().catch(() => {});
+      }
+    } catch {}
+
+    // Attempt to lock device orientation to landscape
+    try {
+      if (screen.orientation && 'lock' in screen.orientation) {
+        await (screen.orientation as any).lock('landscape').catch(() => {});
+      }
+    } catch {}
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -166,16 +259,28 @@ export const SofaSelector: React.FC = () => {
 
       let stream: MediaStream;
       try {
+        // Enforce 16:9 widescreen landscape constraints
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: facing },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
+            width: { ideal: 1920, min: 1280 },
+            height: { ideal: 1080, min: 720 },
+            aspectRatio: { ideal: 16 / 9 }
           },
           audio: false
         });
       } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: facing },
+              aspectRatio: { ideal: 1.7777777778 }
+            },
+            audio: false
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
       }
 
       streamRef.current = stream;
@@ -220,7 +325,7 @@ export const SofaSelector: React.FC = () => {
     });
   };
 
-  // Capture instant photo from live video stream
+  // Capture instant photo from live video stream in Landscape
   const capturePhoto = () => {
     if (!videoRef.current) return;
 
@@ -231,7 +336,7 @@ export const SofaSelector: React.FC = () => {
     const videoWidth = video.videoWidth || 1280;
     const videoHeight = video.videoHeight || 720;
 
-    const maxDimension = 1024;
+    const maxDimension = 1280;
     let targetWidth = videoWidth;
     let targetHeight = videoHeight;
 
@@ -246,21 +351,32 @@ export const SofaSelector: React.FC = () => {
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    if (ctx) {
+    // Handle force rotated landscape on portrait devices
+    if (forceRotatedLandscape && isPortrait) {
+      canvas.width = targetHeight;
+      canvas.height = targetWidth;
+      ctx.translate(targetHeight / 2, targetWidth / 2);
+      ctx.rotate((90 * Math.PI) / 180);
+      if (facingMode === 'user') {
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, -targetWidth / 2, -targetHeight / 2, targetWidth, targetHeight);
+    } else {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
       if (facingMode === 'user') {
         ctx.translate(targetWidth, 0);
         ctx.scale(-1, 1);
       }
       ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
-      const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-
-      stopCamera();
-      applyCustomPhoto(sanitizedDataUrl, 'camera');
     }
+
+    const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.90);
+    stopCamera();
+    applyCustomPhoto(sanitizedDataUrl, 'camera');
   };
 
   // Synchronously sync cached items on mount or mode switch (zero delay / no stale images)
@@ -1674,8 +1790,8 @@ export const SofaSelector: React.FC = () => {
         )}
       </div>
 
-      {/* Furniture Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+      {/* Furniture Grid with Big Room */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 md:gap-5">
         {/* Custom Upload & Camera Tile */}
         <div
           className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-between text-center min-h-[230px] transition-all group ${
@@ -1891,136 +2007,234 @@ export const SofaSelector: React.FC = () => {
         )}
       </div>
 
-      {/* LIVE CAMERA VIEWFINDER MODAL */}
+      {/* LIVE FULLSCREEN LANDSCAPE CAMERA VIEWFINDER */}
       {isCameraActive && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl bg-neutral-900 rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex flex-col">
-            {/* Video stream container */}
-            <div className="relative aspect-4/3 sm:aspect-16/10 w-full overflow-hidden bg-black flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] w-screen h-[100dvh] bg-black text-white flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
+          {/* Main Fullscreen Video Viewport */}
+          <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
+            {/* Widescreen Video Frame Container */}
+            <div
+              className={`relative flex items-center justify-center transition-all duration-300 ${
+                forceRotatedLandscape && isPortrait
+                  ? 'w-[100dvh] h-[100vw] rotate-90 origin-center'
+                  : 'w-full h-full'
+              }`}
+            >
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className={`w-full h-full object-cover transition-transform duration-200 ${
+                className={`w-full h-full object-cover sm:object-contain transition-transform duration-200 ${
                   facingMode === 'user' ? 'scale-x-[-1]' : ''
                 }`}
+                style={{
+                  maxHeight: '100dvh',
+                  maxWidth: '100vw'
+                }}
               />
 
               {/* Shutter flash animation */}
               {isShutterFlashing && (
-                <div className="absolute inset-0 bg-white z-20 animate-out fade-out duration-200 pointer-events-none" />
+                <div className="absolute inset-0 bg-white z-40 animate-out fade-out duration-200 pointer-events-none" />
               )}
 
-              {/* Camera loading indicator */}
-              {isCameraLoading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 z-10 text-white space-y-3">
-                  <div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                  <p className="text-xs font-medium font-mono text-white/80">Connecting camera sensor...</p>
+              {/* Landscape Rule-of-Thirds Grid & Golden Ratio Framing Guides */}
+              <div className="absolute inset-4 sm:inset-10 pointer-events-none flex flex-col justify-between border-2 border-dashed border-white/20 rounded-2xl z-20">
+                {/* Horizontal rule of thirds */}
+                <div className="absolute inset-x-0 top-1/3 border-b border-white/10" />
+                <div className="absolute inset-x-0 bottom-1/3 border-b border-white/10" />
+                {/* Vertical rule of thirds */}
+                <div className="absolute inset-y-0 left-1/3 border-r border-white/10" />
+                <div className="absolute inset-y-0 right-1/3 border-r border-white/10" />
+
+                {/* Corner guide markers */}
+                <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-amber-400 rounded-tl-lg" />
+                <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-amber-400 rounded-tr-lg" />
+                <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-amber-400 rounded-bl-lg" />
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-amber-400 rounded-br-lg" />
+
+                {/* Top framing metadata */}
+                <div className="flex items-center justify-between p-3 text-[11px] font-mono text-white/70">
+                  <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
+                    [ 16:9 WIDESCREEN LANDSCAPE ]
+                  </span>
+                  <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
+                    {facingMode === 'environment' ? 'REAR SENSOR' : 'FRONT SENSOR'}
+                  </span>
                 </div>
-              )}
 
-              {/* Camera error message */}
-              {cameraError && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-10 text-white p-6 text-center space-y-4">
-                  <AlertCircle className="w-8 h-8 text-rose-400" />
-                  <p className="text-sm font-medium text-white max-w-md">{cameraError}</p>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopCamera();
-                        mobileCameraInputRef.current?.click();
-                      }}
-                      className="btn-pill-primary text-xs"
-                    >
-                      Use Phone Camera App
-                    </button>
-                    <button
-                      type="button"
-                      onClick={stopCamera}
-                      className="btn-pill-secondary text-xs"
-                    >
-                      Cancel
-                    </button>
+                {/* Center Horizon Level Line */}
+                <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 flex items-center justify-between opacity-60">
+                  <div className="h-0.5 w-16 bg-amber-400/80 shadow-sm" />
+                  <div className="text-[10px] font-mono tracking-widest text-amber-300 uppercase px-3 py-0.5 bg-black/60 rounded-full border border-amber-400/30">
+                    ALIGN {isBed ? 'BED' : 'SOFA'} LEVEL
                   </div>
-                </div>
-              )}
-
-              {/* Header toolbar */}
-              <div className="absolute top-3 inset-x-3 flex items-center justify-between z-10 pointer-events-auto">
-                <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-white text-xs">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                  <span className="font-medium">Live {isBed ? 'Bed' : 'Sofa'} Camera</span>
+                  <div className="h-0.5 w-16 bg-amber-400/80 shadow-sm" />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {hasMultipleCameras && (
-                    <button
-                      onClick={toggleCameraFacing}
-                      type="button"
-                      title="Switch Camera (Front/Rear)"
-                      className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  )}
+                <div className="p-3 text-center">
+                  <span className="text-[12px] text-white/90 font-medium bg-black/70 backdrop-blur-md py-1.5 px-4 rounded-full border border-white/20 shadow-lg">
+                    Fit entire {isBed ? 'bed' : 'sofa'} width horizontally inside frame
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Mobile Portrait Orientation Prompt */}
+            {isPortrait && !forceRotatedLandscape && (
+              <div className="absolute top-20 inset-x-4 z-30 flex justify-center pointer-events-auto">
+                <div className="bg-neutral-900/90 backdrop-blur-md border border-amber-500/40 text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 max-w-sm animate-pulse">
+                  <Smartphone className="w-5 h-5 text-amber-400 shrink-0 rotate-90" />
+                  <div className="text-left">
+                    <p className="text-xs font-semibold text-amber-300">Rotate phone to Landscape</p>
+                    <p className="text-[11px] text-white/75">Turn sideways for wide sofa/bed framing, or tap &ldquo;Force Landscape&rdquo;</p>
+                  </div>
                   <button
-                    onClick={stopCamera}
                     type="button"
-                    title="Close Camera"
-                    className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
+                    onClick={() => setForceRotatedLandscape(true)}
+                    className="ml-auto text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-black px-2.5 py-1 rounded-lg shrink-0 cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
+                    Force
                   </button>
                 </div>
               </div>
+            )}
 
-              {/* Framing Guides Overlay */}
-              <div className="absolute inset-8 border border-white/20 rounded-xl pointer-events-none flex flex-col justify-between p-3 z-10">
-                <div className="flex justify-between text-[10px] text-white/60 font-mono">
-                  <span>[ {isBed ? 'BED' : 'SOFA'} LEVEL GUIDE ]</span>
-                  <span>{facingMode === 'environment' ? 'REAR SENSOR' : 'FRONT SENSOR'}</span>
-                </div>
-                <div className="text-center text-[11px] text-white/80 font-medium bg-black/50 backdrop-blur-xs py-1 px-3.5 rounded-full mx-auto">
-                  Position {isBed ? 'bed' : 'sofa'} horizontally in frame
+            {/* Camera loading indicator */}
+            {isCameraLoading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-40 text-white space-y-3">
+                <div className="w-10 h-10 border-3 border-white/20 border-t-amber-400 rounded-full animate-spin" />
+                <p className="text-sm font-medium font-mono text-white/90">Starting Fullscreen Landscape Camera...</p>
+              </div>
+            )}
+
+            {/* Camera error message */}
+            {cameraError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-50 text-white p-6 text-center space-y-4">
+                <AlertCircle className="w-10 h-10 text-rose-400" />
+                <p className="text-base font-medium text-white max-w-md">{cameraError}</p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopCamera();
+                      mobileCameraInputRef.current?.click();
+                    }}
+                    className="btn-pill-primary text-xs"
+                  >
+                    Use Phone Camera App
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="btn-pill-secondary text-xs"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </div>
+            )}
 
-              {/* Bottom Shutter Controls */}
-              <div className="absolute bottom-4 inset-x-0 flex items-center justify-center gap-6 z-10 pointer-events-auto">
+            {/* TOP BAR CONTROLS (Floating Glass Header) */}
+            <div className="absolute top-4 inset-x-4 sm:inset-x-8 flex items-center justify-between z-30 pointer-events-auto">
+              <div className="flex items-center gap-2 bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15 text-white text-xs shadow-lg">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-semibold tracking-wide">
+                  Live {isBed ? 'Bed' : 'Sofa'} Camera
+                </span>
+                <span className="text-white/40 hidden sm:inline">|</span>
+                <span className="font-mono text-[11px] text-amber-300 hidden sm:inline">
+                  16:9 Landscape
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Mobile rotate toggle */}
+                {isPortrait && (
+                  <button
+                    onClick={() => setForceRotatedLandscape((prev) => !prev)}
+                    type="button"
+                    title={forceRotatedLandscape ? 'Reset Orientation' : 'Force Landscape View'}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium backdrop-blur-md border transition-all cursor-pointer ${
+                      forceRotatedLandscape
+                        ? 'bg-amber-500 text-black border-amber-400 font-bold'
+                        : 'bg-black/60 hover:bg-black/90 text-white border-white/20'
+                    }`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{forceRotatedLandscape ? 'Landscape (Locked)' : 'Rotate'}</span>
+                  </button>
+                )}
+
+                {/* Flip camera */}
+                {hasMultipleCameras && (
+                  <button
+                    onClick={toggleCameraFacing}
+                    type="button"
+                    title="Switch Camera (Front/Rear)"
+                    className="p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer shadow-lg"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                )}
+
+                {/* Toggle Native Fullscreen */}
                 <button
+                  onClick={toggleNativeFullscreen}
                   type="button"
+                  title="Toggle Fullscreen"
+                  className="p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer shadow-lg"
+                >
+                  {isNativeFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+
+                {/* Close camera */}
+                <button
                   onClick={stopCamera}
-                  className="text-white/80 hover:text-white text-xs font-medium px-4 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 cursor-pointer"
-                >
-                  Cancel
-                </button>
-
-                <button
                   type="button"
-                  onClick={capturePhoto}
-                  disabled={isCameraLoading}
-                  aria-label="Capture Photo"
-                  className="w-16 h-16 rounded-full bg-white border-4 border-neutral-300 shadow-xl flex items-center justify-center group hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer"
+                  title="Close Camera (Esc)"
+                  className="p-2.5 rounded-full bg-black/60 hover:bg-rose-600 text-white backdrop-blur-md border border-white/20 transition-all active:scale-90 cursor-pointer shadow-lg"
                 >
-                  <div className="w-12 h-12 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
-                    <Camera className="w-6 h-6 text-white" />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopCamera();
-                    mobileCameraInputRef.current?.click();
-                  }}
-                  title="Use phone native camera app"
-                  className="text-white/80 hover:text-white text-xs font-medium px-3.5 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 cursor-pointer"
-                >
-                  Native App
+                  <X className="w-4 h-4" />
                 </button>
               </div>
+            </div>
+
+            {/* BOTTOM SHUTTER & CONTROLS BAR (Floating Pro Bar) */}
+            <div className="absolute bottom-6 inset-x-4 sm:inset-x-8 flex items-center justify-between sm:justify-center gap-4 sm:gap-12 z-30 pointer-events-auto">
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="text-white/80 hover:text-white text-xs font-medium px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 cursor-pointer transition-colors shadow-lg"
+              >
+                Cancel
+              </button>
+
+              {/* Large Circular Shutter Trigger */}
+              <button
+                type="button"
+                onClick={capturePhoto}
+                disabled={isCameraLoading}
+                aria-label="Capture Landscape Photo"
+                className="w-20 h-20 rounded-full bg-white border-4 border-amber-400/80 shadow-2xl flex items-center justify-center group hover:scale-105 active:scale-90 transition-all duration-150 cursor-pointer"
+              >
+                <div className="w-14 h-14 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
+                  <Camera className="w-7 h-7 text-white" />
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  stopCamera();
+                  mobileCameraInputRef.current?.click();
+                }}
+                title="Use phone native camera app"
+                className="text-white/80 hover:text-white text-xs font-medium px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 cursor-pointer transition-colors shadow-lg"
+              >
+                Native App
+              </button>
             </div>
           </div>
         </div>
