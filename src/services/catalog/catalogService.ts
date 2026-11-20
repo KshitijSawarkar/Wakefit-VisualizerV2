@@ -372,7 +372,8 @@ export class CatalogService {
               product_link: resolvedUrl,
               length: resolvedDim.length,
               width: resolvedDim.width,
-              height: resolvedDim.height
+              height: resolvedDim.height,
+              variant_category: (v as any).variant_category || undefined
             };
           });
 
@@ -520,7 +521,8 @@ export class CatalogService {
               product_link: resolvedUrl,
               length: resolvedDim.length,
               width: resolvedDim.width,
-              height: resolvedDim.height
+              height: resolvedDim.height,
+              variant_category: (r as any).variant_category || undefined
             };
           });
 

@@ -43,6 +43,7 @@ export interface ProductVariant {
   length?: string;
   width?: string;
   height?: string;
+  variant_category?: string;
 }
 
 export interface SofaItem {
@@ -66,6 +67,7 @@ export interface SofaItem {
   length?: string;
   width?: string;
   height?: string;
+  variant_category?: string;
 }
 
 export interface RoomImage {

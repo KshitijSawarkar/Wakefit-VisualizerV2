@@ -22,6 +22,11 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import {
+  categorizeVariant,
+  groupVariantsByCategory,
+  SofaVariantCategory
+} from '@/utils/variantCategorizer';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
   { label: 'All Sofas', value: 'all' },
@@ -51,6 +56,7 @@ export const SofaSelector: React.FC = () => {
   // Advanced Filter states
   const [filterModel, setFilterModel] = useState<string>('all');
   const [filterVariant, setFilterVariant] = useState<string>('all');
+  const [filterVariantCategory, setFilterVariantCategory] = useState<string>('all');
   const [filterFabric, setFilterFabric] = useState<string>('all');
   const [filterColor, setFilterColor] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -299,6 +305,7 @@ export const SofaSelector: React.FC = () => {
     setActiveCategory('all');
     setFilterModel('all');
     setFilterVariant('all');
+    setFilterVariantCategory('all');
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
@@ -356,27 +363,18 @@ export const SofaSelector: React.FC = () => {
       }
     });
 
-    const order = [
-      '1 Seater',
-      '2 Seater',
-      '3 Seater',
-      'Set (3+2)',
-      'Left Sectional',
-      'Right Sectional',
-      'Corner',
-      'Single',
-      'Queen',
-      'King'
-    ];
-    return Array.from(set).sort((a, b) => {
-      const aIdx = order.indexOf(a);
-      const bIdx = order.indexOf(b);
-      if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-      if (aIdx !== -1) return -1;
-      if (bIdx !== -1) return 1;
-      return a.localeCompare(b);
-    });
+    return Array.from(set);
   }, [catalogItems]);
+
+  // Categorized variant groups: Regular, Chaise, Corner, Bed Sizes
+  const categorizedVariantGroups = useMemo(() => {
+    return groupVariantsByCategory(availableVariants, isBed);
+  }, [availableVariants, isBed]);
+
+  // Deterministically sorted flat variant list
+  const sortedVariants = useMemo(() => {
+    return categorizedVariantGroups.flatMap((g) => g.variants);
+  }, [categorizedVariantGroups]);
 
   // 3. Available Fabrics
   const availableFabrics = useMemo(() => {
@@ -428,7 +426,7 @@ export const SofaSelector: React.FC = () => {
 
   const activeFilterCount =
     (filterModel !== 'all' ? 1 : 0) +
-    (filterVariant !== 'all' ? 1 : 0) +
+    (filterVariant !== 'all' || filterVariantCategory !== 'all' ? 1 : 0) +
     (filterFabric !== 'all' ? 1 : 0) +
     (filterColor !== 'all' ? 1 : 0) +
     (searchQuery.trim() !== '' ? 1 : 0);
@@ -436,6 +434,7 @@ export const SofaSelector: React.FC = () => {
   const resetAllFilters = () => {
     setFilterModel('all');
     setFilterVariant('all');
+    setFilterVariantCategory('all');
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
@@ -471,12 +470,37 @@ export const SofaSelector: React.FC = () => {
         }
       }
 
-      // 4. Seater Variant / Bed Size filter
+      // 4. Seater Variant / Bed Size filter (supports category grouping & specific variants)
       if (filterVariant !== 'all') {
-        const hasVariant = item.variants && item.variants.length > 0
-          ? item.variants.some((v) => v.attributes['Variant'] === filterVariant || v.attributes['Size'] === filterVariant)
-          : item.options?.some((o) => (o.name === 'Variant' || o.name === 'Size') && o.values.some((val) => val.code === filterVariant || val.label === filterVariant));
-        if (!hasVariant) return false;
+        if (filterVariant.startsWith('category:')) {
+          const targetCat = filterVariant.replace('category:', '');
+          const hasCatVariant = item.variants && item.variants.length > 0
+            ? item.variants.some((v) => {
+                const val = v.attributes['Variant'] || v.attributes['Size'] || '';
+                return categorizeVariant(val, isBed, v.variant_category) === targetCat;
+              })
+            : item.options?.some((o) =>
+                (o.name === 'Variant' || o.name === 'Size') &&
+                o.values.some((val) => categorizeVariant(val.label || val.code, isBed) === targetCat)
+              );
+          if (!hasCatVariant) return false;
+        } else {
+          const hasVariant = item.variants && item.variants.length > 0
+            ? item.variants.some((v) => v.attributes['Variant'] === filterVariant || v.attributes['Size'] === filterVariant)
+            : item.options?.some((o) => (o.name === 'Variant' || o.name === 'Size') && o.values.some((val) => val.code === filterVariant || val.label === filterVariant));
+          if (!hasVariant) return false;
+        }
+      } else if (filterVariantCategory !== 'all') {
+        const hasCatVariant = item.variants && item.variants.length > 0
+          ? item.variants.some((v) => {
+              const val = v.attributes['Variant'] || v.attributes['Size'] || '';
+              return categorizeVariant(val, isBed, v.variant_category) === filterVariantCategory;
+            })
+          : item.options?.some((o) =>
+              (o.name === 'Variant' || o.name === 'Size') &&
+              o.values.some((val) => categorizeVariant(val.label || val.code, isBed) === filterVariantCategory)
+            );
+        if (!hasCatVariant) return false;
       }
 
       // 5. Fabric filter
@@ -497,16 +521,26 @@ export const SofaSelector: React.FC = () => {
 
       return true;
     });
-  }, [catalogItems, activeCategory, filterModel, filterVariant, filterFabric, filterColor, searchQuery]);
+  }, [catalogItems, activeCategory, filterModel, filterVariant, filterVariantCategory, filterFabric, filterColor, searchQuery, isBed]);
 
   const handleSelectItem = (item: SofaItem) => {
     setCustomSofaImage(null);
     let itemToSelect = item;
 
-    // If active filters match a specific variant, pre-select that matching variant
+    // If active filters match a specific variant or category, pre-select that matching variant
     if (item.variants && item.variants.length > 0) {
       const matched = item.variants.find((v) => {
-        const matchV = filterVariant === 'all' || v.attributes['Variant'] === filterVariant || v.attributes['Size'] === filterVariant;
+        const vVal = v.attributes['Variant'] || v.attributes['Size'] || '';
+        let matchV = true;
+        if (filterVariant !== 'all') {
+          if (filterVariant.startsWith('category:')) {
+            matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariant.replace('category:', '');
+          } else {
+            matchV = vVal === filterVariant;
+          }
+        } else if (filterVariantCategory !== 'all') {
+          matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariantCategory;
+        }
         const matchF = filterFabric === 'all' || v.attributes['Fabric'] === filterFabric;
         const matchC = filterColor === 'all' || v.attributes['Color'] === filterColor;
         return matchV && matchF && matchC;
@@ -791,21 +825,42 @@ export const SofaSelector: React.FC = () => {
                 </select>
               </div>
 
-              {/* 2. Seater Variant / Bed Size Filter */}
+              {/* 2. Seater Variant / Bed Size Filter with Category Grouping */}
               <div>
                 <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
                   {isBed ? 'Bed Size' : 'Seater Variant'}
                 </label>
                 <select
                   value={filterVariant}
-                  onChange={(e) => setFilterVariant(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFilterVariant(val);
+                    if (val.startsWith('category:')) {
+                      setFilterVariantCategory(val.replace('category:', ''));
+                    } else if (val === 'all') {
+                      setFilterVariantCategory('all');
+                    } else {
+                      setFilterVariantCategory(categorizeVariant(val, isBed));
+                    }
+                  }}
                   className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
                 >
-                  <option value="all">{isBed ? 'All Bed Sizes' : 'All Seaters'} ({availableVariants.length})</option>
-                  {availableVariants.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
+                  <option value="all">
+                    {isBed ? 'All Bed Sizes' : 'All Seater Variants'} ({sortedVariants.length})
+                  </option>
+                  {categorizedVariantGroups.map((group) => (
+                    <optgroup key={group.category} label={`── ${group.category} (${group.variants.length}) ──`}>
+                      {!isBed && (
+                        <option value={`category:${group.category}`} className="font-semibold text-amber-700">
+                          ★ All {group.category} ({group.variants.length})
+                        </option>
+                      )}
+                      {group.variants.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>
@@ -849,37 +904,100 @@ export const SofaSelector: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick Seater Pills Bar */}
-            {availableVariants.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider mr-1">
-                  Quick {isBed ? 'Size' : 'Seater'}:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setFilterVariant('all')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
-                    filterVariant === 'all'
-                      ? 'bg-[#171717] text-white border-[#171717]'
-                      : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
-                  }`}
-                >
-                  All
-                </button>
-                {availableVariants.map((v) => (
+            {/* Quick Seater & Category Pills Bar */}
+            {categorizedVariantGroups.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-[#f0f0f0]">
+                {/* 1. Category Switcher Tabs: All Types | Regular | Chaise | Corner */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider mr-1">
+                    {isBed ? 'Sizes' : 'Category'}:
+                  </span>
                   <button
-                    key={v}
                     type="button"
-                    onClick={() => setFilterVariant(filterVariant === v ? 'all' : v)}
+                    onClick={() => {
+                      setFilterVariantCategory('all');
+                      setFilterVariant('all');
+                    }}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
-                      filterVariant === v
-                        ? 'bg-[#171717] text-white border-[#171717]'
+                      filterVariantCategory === 'all' && filterVariant === 'all'
+                        ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                         : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
                     }`}
                   >
-                    {v}
+                    All Types
                   </button>
-                ))}
+                  {categorizedVariantGroups.map((grp) => {
+                    const isGroupActive =
+                      filterVariantCategory === grp.category ||
+                      (filterVariant !== 'all' &&
+                        (filterVariant === `category:${grp.category}` ||
+                          categorizeVariant(filterVariant, isBed) === grp.category));
+
+                    return (
+                      <button
+                        key={grp.category}
+                        type="button"
+                        onClick={() => {
+                          if (filterVariantCategory === grp.category && filterVariant === 'all') {
+                            setFilterVariantCategory('all');
+                          } else {
+                            setFilterVariantCategory(grp.category);
+                            setFilterVariant(`category:${grp.category}`);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
+                          isGroupActive
+                            ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                            : 'bg-white text-[#4d4d4d] border-[#e5e5e5] hover:border-[#171717]'
+                        }`}
+                      >
+                        <span>{grp.label}</span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
+                            isGroupActive ? 'bg-white/25 text-white' : 'bg-[#f0f0f0] text-[#737373]'
+                          }`}
+                        >
+                          {grp.variants.length}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 2. Specific Variant Options within Active Category or All */}
+                <div className="flex items-center gap-1.5 flex-wrap pl-0.5">
+                  <span className="text-[10px] uppercase font-semibold text-[#a3a3a3] tracking-wider mr-1">
+                    Variants:
+                  </span>
+                  {(filterVariantCategory === 'all'
+                    ? sortedVariants
+                    : categorizedVariantGroups.find((g) => g.category === filterVariantCategory)?.variants || []
+                  ).map((v) => {
+                    const isSelected = filterVariant === v;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => {
+                          if (filterVariant === v) {
+                            setFilterVariant('all');
+                            setFilterVariantCategory('all');
+                          } else {
+                            setFilterVariant(v);
+                            setFilterVariantCategory(categorizeVariant(v, isBed));
+                          }
+                        }}
+                        className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
+                          isSelected
+                            ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                            : 'bg-[#fafafa] text-[#525252] border-[#ebebeb] hover:border-[#171717]'
+                        }`}
+                      >
+                        {v}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -948,10 +1066,28 @@ export const SofaSelector: React.FC = () => {
             {filterVariant !== 'all' && (
               <button
                 type="button"
-                onClick={() => setFilterVariant('all')}
+                onClick={() => {
+                  setFilterVariant('all');
+                  setFilterVariantCategory('all');
+                }}
                 className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
               >
-                <span>{isBed ? 'Size' : 'Seater'}: {filterVariant}</span>
+                <span>
+                  {filterVariant.startsWith('category:')
+                    ? `Category: ${filterVariant.replace('category:', '')}`
+                    : `${isBed ? 'Size' : 'Variant'}: ${filterVariant}`}
+                </span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {filterVariant === 'all' && filterVariantCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterVariantCategory('all')}
+                className={`inline-flex items-center gap-1 text-[11px] text-white px-2.5 py-0.5 rounded-full cursor-pointer transition-all ${theme.primaryBg} hover:opacity-90 shadow-2xs`}
+              >
+                <span>Category: {filterVariantCategory}</span>
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -1095,6 +1231,59 @@ export const SofaSelector: React.FC = () => {
                         );
                       })}
                     </div>
+                  ) : !isBed && option.name === 'Variant' ? (
+                    /* Categorized Sofa Variant Selector (Regular, Chaise, Corner) */
+                    <div className="space-y-2.5 col-span-full">
+                      {groupVariantsByCategory(option.values.map((v) => v.code), false).map((grp) => {
+                        const grpValues = option.values.filter((v) => grp.variants.includes(v.code));
+                        if (grpValues.length === 0) return null;
+                        const hasMultipleGroups = option.values.some(v => categorizeVariant(v.code, false) !== grp.category);
+
+                        return (
+                          <div key={grp.category} className="space-y-1">
+                            {hasMultipleGroups && (
+                              <div className="flex items-center gap-1.5">
+                                <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${grp.badgeColor}`}>
+                                  {grp.category}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {grpValues.map((val) => {
+                                const isOptionActive = selectedAttributes[option.name] === val.code;
+                                const optionPrice = getOptionPrice(option.name, val.code);
+
+                                return (
+                                  <button
+                                    key={val.code}
+                                    type="button"
+                                    onClick={() => handleOptionChange(option.name, val.code)}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                                      isOptionActive
+                                        ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                                        : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
+                                    }`}
+                                  >
+                                    <span>{val.label}</span>
+                                    {optionPrice && (
+                                      <span
+                                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                                          isOptionActive
+                                            ? 'bg-white/25 text-white'
+                                            : 'bg-white text-[#171717] border border-[#ebebeb]'
+                                        }`}
+                                      >
+                                        {optionPrice}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   ) : (
                     /* Standard Option Pills with live prices */
                     <div className="flex items-center gap-2 flex-wrap">
@@ -1107,18 +1296,20 @@ export const SofaSelector: React.FC = () => {
                             key={val.code}
                             type="button"
                             onClick={() => handleOptionChange(option.name, val.code)}
-                            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${isOptionActive
+                            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                              isOptionActive
                                 ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                                 : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                              }`}
+                            }`}
                           >
                             <span>{val.label}</span>
                             {optionPrice && (
                               <span
-                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isOptionActive
+                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                                  isOptionActive
                                     ? 'bg-white/25 text-white'
                                     : 'bg-white text-[#171717] border border-[#ebebeb]'
-                                  }`}
+                                }`}
                               >
                                 {optionPrice}
                               </span>
@@ -1495,6 +1686,27 @@ export const SofaSelector: React.FC = () => {
         {filteredItems.map((item) => {
           const isSelected = selectedSofa?.id === item.id && !customSofaImage;
 
+          // Find active matching variant for live card preview
+          const previewVariant = item.variants?.find((v) => {
+            const vVal = v.attributes['Variant'] || v.attributes['Size'] || '';
+            let matchV = true;
+            if (filterVariant !== 'all') {
+              if (filterVariant.startsWith('category:')) {
+                matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariant.replace('category:', '');
+              } else {
+                matchV = vVal === filterVariant;
+              }
+            } else if (filterVariantCategory !== 'all') {
+              matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariantCategory;
+            }
+            const matchF = filterFabric === 'all' || v.attributes['Fabric'] === filterFabric;
+            const matchC = filterColor === 'all' || v.attributes['Color'] === filterColor;
+            return matchV && matchF && matchC;
+          });
+
+          const displayImage = previewVariant?.cutoutImage || item.imageUrl;
+          const displayPrice = previewVariant?.price || item.price;
+
           return (
             <div
               key={item.id}
@@ -1507,7 +1719,7 @@ export const SofaSelector: React.FC = () => {
                 {/* Image & Tag */}
                 <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-2.5">
                   <img
-                    src={normalizeImageUrl(item.imageUrl)}
+                    src={normalizeImageUrl(displayImage)}
                     alt={item.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     onError={(e) => {
@@ -1532,7 +1744,7 @@ export const SofaSelector: React.FC = () => {
                     {item.name}
                   </h4>
                   <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
-                    {item.price}
+                    {displayPrice}
                   </span>
                 </div>
 
