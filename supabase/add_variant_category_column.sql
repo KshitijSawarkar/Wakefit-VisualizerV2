@@ -24,18 +24,28 @@ WHERE variant_category IS NULL
     OR LOWER(variant) LIKE '%bed size%'
   );
 
--- B. Corner & Sectional Sets (e.g. Corner 3+2, Corner 3+3, Set (3+2), etc.)
+-- B. Corner Sofas & Sets (e.g. Corner 3+2, Corner 3+3, Corner Set)
 UPDATE variants
 SET variant_category = 'Corner'
 WHERE variant_category IS NULL
+  AND LOWER(variant) LIKE '%corner%';
+
+-- C. Combo & Multi-piece Sets & Ottomans (e.g. 3+1+1 Seater, 3+2+1 Seater, 2+1+1 Seater, Ottoman, Set (3+2), etc.)
+UPDATE variants
+SET variant_category = 'Combo'
+WHERE variant_category IS NULL
   AND (
-    LOWER(variant) LIKE '%corner%'
+    LOWER(variant) LIKE '%combo%'
+    OR LOWER(variant) LIKE '%ottoman%'
+    OR LOWER(variant) LIKE '%puffy%'
+    OR LOWER(variant) LIKE '%pouffe%'
+    OR LOWER(variant) LIKE '%stool%'
+    OR LOWER(variant) LIKE '%bench%'
     OR LOWER(variant) LIKE '%+%'
     OR LOWER(variant) LIKE '%set%'
-    OR LOWER(variant) LIKE '%u-shape%'
   );
 
--- C. Chaise & Aligned Sectionals (e.g. 3 Seater Right Aligned Chaise, Left Sectional, etc.)
+-- D. Chaise & Aligned Sectionals (e.g. 3 Seater Right Aligned Chaise, Left Sectional, etc.)
 UPDATE variants
 SET variant_category = 'Chaise'
 WHERE variant_category IS NULL
@@ -49,7 +59,7 @@ WHERE variant_category IS NULL
     OR LOWER(variant) LIKE '%right%'
   );
 
--- D. Regular Seating (1 Seater, 2 Seater, 3 Seater, 4 Seater, Standard)
+-- E. Regular Seating (1 Seater, 2 Seater, 3 Seater, 4 Seater, Standard)
 UPDATE variants
 SET variant_category = 'Regular'
 WHERE variant_category IS NULL;

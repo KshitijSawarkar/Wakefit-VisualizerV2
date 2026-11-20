@@ -3,11 +3,12 @@
  * Automatically classifies variants into intuitive categories:
  * - Regular: 1 Seater, 2 Seater, 3 Seater, 4 Seater, Armchair, Loveseat, etc.
  * - Chaise: 3 Seater Right Aligned Chaise, 1 Seater Left Aligned, Left Sectional, Right Sectional, Lounger, etc.
- * - Corner: Corner 3+2, Corner 3+3, Corner 2+3, Corner 2+2, Set (3+2), etc.
+ * - Corner: Corner 3+2, Corner 3+3, Corner 2+3, Corner 2+2, Corner Sets, etc.
+ * - Combo: 3+1+1 Seater, 3+2+1 Seater, 2+1+1 Seater, Ottoman, Pouffe, Puffy, Stool, Bench, Set (3+2), etc.
  * - Bed Sizes: Single, Queen, King, Double, Super King.
  */
 
-export type SofaVariantCategory = 'Regular' | 'Chaise' | 'Corner' | 'Bed Sizes' | 'Other';
+export type SofaVariantCategory = 'Regular' | 'Chaise' | 'Corner' | 'Combo' | 'Bed Sizes' | 'Other';
 
 export interface CategorizedVariantGroup {
   category: SofaVariantCategory;
@@ -25,11 +26,12 @@ export function categorizeVariant(
   explicitCategory?: string
 ): SofaVariantCategory {
   if (isBed) return 'Bed Sizes';
-  
+
   if (explicitCategory) {
     const expLower = explicitCategory.toLowerCase().trim();
+    if (expLower.includes('combo')) return 'Combo';
+    if (expLower.includes('corner')) return 'Corner';
     if (expLower.includes('chaise') || expLower.includes('sectional')) return 'Chaise';
-    if (expLower.includes('corner') || expLower.includes('set')) return 'Corner';
     if (expLower.includes('regular') || expLower.includes('seater')) return 'Regular';
   }
 
@@ -37,7 +39,7 @@ export function categorizeVariant(
 
   const v = variantName.toLowerCase().trim();
 
-  // 1. Bed sizes (in case bed data is viewed)
+  // 1. Bed sizes (in case bed data is viewed or mixed)
   if (
     v === 'single' ||
     v === 'queen' ||
@@ -49,21 +51,32 @@ export function categorizeVariant(
     return 'Bed Sizes';
   }
 
-  // 2. Corner & Multi-piece Sectional Sets
-  // e.g. "Corner 3+2", "Corner 3+3", "Corner 2+3", "Corner 2+2", "Set (3+2)", "Corner Set", "U-Shape"
-  if (
-    v.includes('corner') ||
-    v.includes('+') ||
-    v.includes('set') ||
-    v.includes('u-shape') ||
-    /\b(3\+2|3\+3|2\+3|2\+2|3\+1|2\+1)\b/.test(v)
-  ) {
+  // 2. Corner Sofas & Corner Sectionals
+  // e.g. "Corner 3+2", "Corner 3+3", "Corner 2+3", "Corner 2+2", "Corner Sofa", "Corner Set"
+  if (v.includes('corner')) {
     return 'Corner';
   }
 
-  // 3. Chaise & Aligned Sectionals
+  // 3. Combo & Multi-piece Seater Sets & Ottomans
+  // e.g. "3+1+1 Seater", "3+2+1 Seater", "2+1+1 Seater", "3+1+1", "3+2+1", "2+1+1",
+  // "Ottoman", "Storage Ottoman", "Puffy", "Pouffe", "Stool", "Bench", "Set (3+2)", "Combo"
+  if (
+    v.includes('combo') ||
+    v.includes('ottoman') ||
+    v.includes('puffy') ||
+    v.includes('pouffe') ||
+    v.includes('stool') ||
+    v.includes('bench') ||
+    /\b\d+\+\d+\+\d+/.test(v) ||
+    (v.includes('+') && !v.includes('corner')) ||
+    (v.includes('set') && !v.includes('corner'))
+  ) {
+    return 'Combo';
+  }
+
+  // 4. Chaise & Aligned Sectionals
   // e.g. "3 Seater Right Aligned Chaise", "1 Seater Left Aligned", "2 Seater Right Aligned",
-  // "Left Sectional", "Right Sectional", "Chaise", "Lounger", "L-Shape"
+  // "Left Sectional", "Right Sectional", "Chaise", "Lounger", "L-Shape", "Aligned"
   if (
     v.includes('chaise') ||
     v.includes('sectional') ||
@@ -76,7 +89,7 @@ export function categorizeVariant(
     return 'Chaise';
   }
 
-  // 4. Regular Seating
+  // 5. Regular Seating
   // e.g. "1 Seater", "2 Seater", "3 Seater", "4 Seater", "Single", "Armchair", "Loveseat", "Standard"
   return 'Regular';
 }
@@ -127,6 +140,15 @@ export function sortVariantsInCategory(a: string, b: string, category: SofaVaria
     return a.localeCompare(b);
   }
 
+  // Combo: Multi-piece combos (3+2+1, 3+1+1, 2+1+1) -> then Ottomans / Stools
+  if (category === 'Combo') {
+    const aIsOttoman = aLower.includes('ottoman') || aLower.includes('puffy') || aLower.includes('stool') || aLower.includes('bench');
+    const bIsOttoman = bLower.includes('ottoman') || bLower.includes('puffy') || bLower.includes('stool') || bLower.includes('bench');
+    if (!aIsOttoman && bIsOttoman) return -1;
+    if (aIsOttoman && !bIsOttoman) return 1;
+    return a.localeCompare(b);
+  }
+
   return a.localeCompare(b);
 }
 
@@ -150,6 +172,7 @@ export function groupVariantsByCategory(variants: string[], isBed: boolean = fal
     'Regular': [],
     'Chaise': [],
     'Corner': [],
+    'Combo': [],
     'Bed Sizes': [],
     'Other': []
   };
@@ -159,7 +182,7 @@ export function groupVariantsByCategory(variants: string[], isBed: boolean = fal
     buckets[cat].push(v);
   });
 
-  const preferredOrder: SofaVariantCategory[] = ['Regular', 'Chaise', 'Corner'];
+  const preferredOrder: SofaVariantCategory[] = ['Regular', 'Chaise', 'Corner', 'Combo'];
   const result: CategorizedVariantGroup[] = [];
 
   preferredOrder.forEach((cat) => {
@@ -171,6 +194,7 @@ export function groupVariantsByCategory(variants: string[], isBed: boolean = fal
       if (cat === 'Regular') badgeColor = 'border-blue-200 bg-blue-50 text-blue-800';
       if (cat === 'Chaise') badgeColor = 'border-orange-200 bg-orange-50 text-orange-800';
       if (cat === 'Corner') badgeColor = 'border-emerald-200 bg-emerald-50 text-emerald-800';
+      if (cat === 'Combo') badgeColor = 'border-purple-200 bg-purple-50 text-purple-800';
 
       result.push({
         category: cat,

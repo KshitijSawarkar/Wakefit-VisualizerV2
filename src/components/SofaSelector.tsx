@@ -19,7 +19,8 @@ import {
   ExternalLink,
   SlidersHorizontal,
   Search,
-  ChevronDown
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import {
@@ -57,6 +58,8 @@ export const SofaSelector: React.FC = () => {
   const [filterModel, setFilterModel] = useState<string>('all');
   const [filterVariant, setFilterVariant] = useState<string>('all');
   const [filterVariantCategory, setFilterVariantCategory] = useState<string>('all');
+  const [openVariantCategory, setOpenVariantCategory] = useState<string | null>(null);
+  const [activeConfigVariantCategory, setActiveConfigVariantCategory] = useState<string | null>(null);
   const [filterFabric, setFilterFabric] = useState<string>('all');
   const [filterColor, setFilterColor] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -306,6 +309,8 @@ export const SofaSelector: React.FC = () => {
     setFilterModel('all');
     setFilterVariant('all');
     setFilterVariantCategory('all');
+    setOpenVariantCategory(null);
+    setActiveConfigVariantCategory(null);
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
@@ -435,6 +440,8 @@ export const SofaSelector: React.FC = () => {
     setFilterModel('all');
     setFilterVariant('all');
     setFilterVariantCategory('all');
+    setOpenVariantCategory(null);
+    setActiveConfigVariantCategory(null);
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
@@ -836,11 +843,16 @@ export const SofaSelector: React.FC = () => {
                     const val = e.target.value;
                     setFilterVariant(val);
                     if (val.startsWith('category:')) {
-                      setFilterVariantCategory(val.replace('category:', ''));
+                      const cat = val.replace('category:', '');
+                      setFilterVariantCategory(cat);
+                      setOpenVariantCategory(cat);
                     } else if (val === 'all') {
                       setFilterVariantCategory('all');
+                      setOpenVariantCategory(null);
                     } else {
-                      setFilterVariantCategory(categorizeVariant(val, isBed));
+                      const cat = categorizeVariant(val, isBed);
+                      setFilterVariantCategory(cat);
+                      setOpenVariantCategory(cat);
                     }
                   }}
                   className="w-full px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
@@ -904,100 +916,154 @@ export const SofaSelector: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick Seater & Category Pills Bar */}
+            {/* Quick Seater & Category Bar with Expandable Options Drawer */}
             {categorizedVariantGroups.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-[#f0f0f0]">
-                {/* 1. Category Switcher Tabs: All Types | Regular | Chaise | Corner */}
+              <div className="space-y-2.5 pt-2 border-t border-[#f0f0f0]">
+                {/* 1. Category Switcher Tabs: All Types | Regular ▾ | Chaise ▾ | Corner ▾ | Combo ▾ */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider mr-1">
-                    {isBed ? 'Sizes' : 'Category'}:
+                    {isBed ? 'Sizes' : 'Categories'}:
                   </span>
                   <button
                     type="button"
                     onClick={() => {
                       setFilterVariantCategory('all');
                       setFilterVariant('all');
+                      setOpenVariantCategory(null);
                     }}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
-                      filterVariantCategory === 'all' && filterVariant === 'all'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
+                      filterVariantCategory === 'all' && filterVariant === 'all' && !openVariantCategory
                         ? 'bg-[#171717] text-white border-[#171717] shadow-xs'
                         : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
                     }`}
                   >
                     All Types
                   </button>
+
                   {categorizedVariantGroups.map((grp) => {
-                    const isGroupActive =
+                    const isOpen = openVariantCategory === grp.category;
+                    const isFilteringCategory =
                       filterVariantCategory === grp.category ||
-                      (filterVariant !== 'all' &&
-                        (filterVariant === `category:${grp.category}` ||
-                          categorizeVariant(filterVariant, isBed) === grp.category));
+                      filterVariant === `category:${grp.category}` ||
+                      (filterVariant !== 'all' && categorizeVariant(filterVariant, isBed) === grp.category);
 
                     return (
                       <button
                         key={grp.category}
                         type="button"
                         onClick={() => {
-                          if (filterVariantCategory === grp.category && filterVariant === 'all') {
-                            setFilterVariantCategory('all');
+                          if (isOpen) {
+                            setOpenVariantCategory(null);
                           } else {
+                            setOpenVariantCategory(grp.category);
                             setFilterVariantCategory(grp.category);
-                            setFilterVariant(`category:${grp.category}`);
                           }
                         }}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
-                          isGroupActive
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
+                          isOpen || isFilteringCategory
                             ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                            : 'bg-white text-[#4d4d4d] border-[#e5e5e5] hover:border-[#171717]'
+                            : 'bg-white text-[#333333] border-[#e0e0e0] hover:border-[#171717] hover:bg-neutral-50'
                         }`}
                       >
                         <span>{grp.label}</span>
                         <span
-                          className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
-                            isGroupActive ? 'bg-white/25 text-white' : 'bg-[#f0f0f0] text-[#737373]'
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                            isOpen || isFilteringCategory ? 'bg-white/25 text-white' : 'bg-[#f0f0f0] text-[#666666]'
                           }`}
                         >
                           {grp.variants.length}
                         </span>
+                        {isOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5 opacity-90" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* 2. Specific Variant Options within Active Category or All */}
-                <div className="flex items-center gap-1.5 flex-wrap pl-0.5">
-                  <span className="text-[10px] uppercase font-semibold text-[#a3a3a3] tracking-wider mr-1">
-                    Variants:
-                  </span>
-                  {(filterVariantCategory === 'all'
-                    ? sortedVariants
-                    : categorizedVariantGroups.find((g) => g.category === filterVariantCategory)?.variants || []
-                  ).map((v) => {
-                    const isSelected = filterVariant === v;
+                {/* 2. OPEN CATEGORY OPTIONS TRAY: Opens when any category (e.g. Regular, Chaise, Combo) is clicked */}
+                {openVariantCategory && (
+                  (() => {
+                    const activeGroup = categorizedVariantGroups.find((g) => g.category === openVariantCategory);
+                    if (!activeGroup) return null;
+
                     return (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => {
-                          if (filterVariant === v) {
-                            setFilterVariant('all');
-                            setFilterVariantCategory('all');
-                          } else {
-                            setFilterVariant(v);
-                            setFilterVariantCategory(categorizeVariant(v, isBed));
-                          }
-                        }}
-                        className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium border transition-all cursor-pointer ${
-                          isSelected
-                            ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                            : 'bg-[#fafafa] text-[#525252] border-[#ebebeb] hover:border-[#171717]'
-                        }`}
-                      >
-                        {v}
-                      </button>
+                      <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-xl p-3 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                        <div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[#e5e7eb]">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#171717]">
+                              {activeGroup.category} Options ({activeGroup.variants.length})
+                            </span>
+                            <span className="text-[10px] text-[#6b7280]">
+                              (Click to select a variant)
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {!isBed && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFilterVariant(`category:${activeGroup.category}`);
+                                  setFilterVariantCategory(activeGroup.category);
+                                }}
+                                className={`text-[11px] px-2.5 py-1 rounded-md font-medium border transition-all cursor-pointer ${
+                                  filterVariant === `category:${activeGroup.category}`
+                                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
+                                    : 'bg-white text-[#374151] border-[#d1d5db] hover:border-[#171717]'
+                                }`}
+                              >
+                                ★ Select All {activeGroup.category}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setOpenVariantCategory(null)}
+                              className="text-[11px] text-[#6b7280] hover:text-[#111827] px-1.5 py-0.5 rounded hover:bg-[#e5e7eb] transition-colors cursor-pointer"
+                              title="Close drawer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* List of open options for this category */}
+                        <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                          {activeGroup.variants.map((v) => {
+                            const isSelected = filterVariant === v;
+
+                            return (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={() => {
+                                  if (filterVariant === v) {
+                                    setFilterVariant('all');
+                                    setFilterVariantCategory('all');
+                                  } else {
+                                    setFilterVariant(v);
+                                    setFilterVariantCategory(categorizeVariant(v, isBed));
+                                  }
+                                }}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 touch-manipulation active:scale-98 ${
+                                  isSelected
+                                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
+                                    : 'bg-white text-[#374151] border-[#d1d5db] hover:border-[#171717] hover:bg-neutral-50'
+                                }`}
+                              >
+                                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                                <span>{v}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
-                  })}
-                </div>
+                  })()
+                )}
               </div>
             )}
 
@@ -1232,24 +1298,58 @@ export const SofaSelector: React.FC = () => {
                       })}
                     </div>
                   ) : !isBed && option.name === 'Variant' ? (
-                    /* Categorized Sofa Variant Selector (Regular, Chaise, Corner) */
-                    <div className="space-y-2.5 col-span-full">
-                      {groupVariantsByCategory(option.values.map((v) => v.code), false).map((grp) => {
-                        const grpValues = option.values.filter((v) => grp.variants.includes(v.code));
-                        if (grpValues.length === 0) return null;
-                        const hasMultipleGroups = option.values.some(v => categorizeVariant(v.code, false) !== grp.category);
+                    /* Categorized Sofa Variant Selector with Interactive Category Tabs */
+                    (() => {
+                      const groups = groupVariantsByCategory(option.values.map((v) => v.code), false);
+                      const currentVal = selectedAttributes[option.name] || option.values[0]?.code;
+                      const activeCat = activeConfigVariantCategory || (currentVal ? categorizeVariant(currentVal, false) : groups[0]?.category);
+                      const activeGroup = groups.find((g) => g.category === activeCat) || groups[0];
 
-                        return (
-                          <div key={grp.category} className="space-y-1">
-                            {hasMultipleGroups && (
-                              <div className="flex items-center gap-1.5">
-                                <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${grp.badgeColor}`}>
-                                  {grp.category}
-                                </span>
-                              </div>
+                      return (
+                        <div className="space-y-3 col-span-full">
+                          {/* If multiple categories exist for this sofa, show category tabs */}
+                          {groups.length > 1 && (
+                            <div className="flex items-center gap-1.5 flex-wrap pb-1.5 border-b border-[#ebebeb]">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8f8f8f] mr-1">
+                                Category:
+                              </span>
+                              {groups.map((grp) => {
+                                const isTabActive = activeGroup.category === grp.category;
+                                return (
+                                  <button
+                                    key={grp.category}
+                                    type="button"
+                                    onClick={() => setActiveConfigVariantCategory(grp.category)}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
+                                      isTabActive
+                                        ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-2xs font-semibold`
+                                        : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
+                                    }`}
+                                  >
+                                    <span>{grp.label}</span>
+                                    <span
+                                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
+                                        isTabActive ? 'bg-white/25 text-white' : 'bg-[#e5e5e5] text-[#666666]'
+                                      }`}
+                                    >
+                                      {grp.variants.length}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Options of the active category */}
+                          <div className="space-y-1.5">
+                            {groups.length > 1 && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373] block">
+                                {activeGroup.category} Options ({activeGroup.variants.length}):
+                              </span>
                             )}
                             <div className="flex items-center gap-2 flex-wrap">
-                              {grpValues.map((val) => {
+                              {activeGroup.variants.map((vCode) => {
+                                const val = option.values.find((ov) => ov.code === vCode) || { label: vCode, code: vCode };
                                 const isOptionActive = selectedAttributes[option.name] === val.code;
                                 const optionPrice = getOptionPrice(option.name, val.code);
 
@@ -1257,8 +1357,11 @@ export const SofaSelector: React.FC = () => {
                                   <button
                                     key={val.code}
                                     type="button"
-                                    onClick={() => handleOptionChange(option.name, val.code)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                                    onClick={() => {
+                                      handleOptionChange(option.name, val.code);
+                                      setActiveConfigVariantCategory(activeGroup.category);
+                                    }}
+                                    className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                                       isOptionActive
                                         ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                                         : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1281,9 +1384,9 @@ export const SofaSelector: React.FC = () => {
                               })}
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      );
+                    })()
                   ) : (
                     /* Standard Option Pills with live prices */
                     <div className="flex items-center gap-2 flex-wrap">
