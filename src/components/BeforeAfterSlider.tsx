@@ -116,7 +116,7 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
             handleMove(e.touches[0].clientX);
           }
         }}
-        className="relative w-full aspect-16/10 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#ebebeb] shadow-md bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#171717] touch-none"
+        className="relative w-full aspect-4/3 sm:aspect-16/10 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#ebebeb] shadow-md bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#171717] touch-none"
       >
         {/* After Image (Background layer - 100% width) */}
         <img

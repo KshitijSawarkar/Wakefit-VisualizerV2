@@ -537,19 +537,26 @@ ${hasRoom || hasResult ? '(Note: Local images have been downloaded to the custom
 };
 
 export const FloatingHelpButton: React.FC = () => {
-  const { setHelpOpen, mode } = useVisualizerStore();
+  const { setHelpOpen, mode, activeStep, roomImage, selectedSofa } = useVisualizerStore();
   const isBed = mode === 'bed';
+  const hasFloatingActionBar = activeStep === 2 && !!roomImage && !!selectedSofa;
 
   return (
-    <aside aria-label="Help and Support" className="fixed bottom-5 right-5 z-30 animate-in fade-in duration-300">
+    <aside
+      aria-label="Help and Support"
+      className={`fixed right-3 sm:right-5 z-30 transition-all duration-300 animate-in fade-in ${
+        hasFloatingActionBar ? 'bottom-20 lg:bottom-5' : 'bottom-4 sm:bottom-5'
+      }`}
+    >
       <button
         onClick={() => setHelpOpen(true)}
-        className="flex items-center gap-2 px-3.5 py-2 bg-white/95 hover:bg-white text-[#171717] border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-md hover:shadow-lg transition-all text-xs font-medium cursor-pointer backdrop-blur-xs group touch-manipulation"
+        className="flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 bg-white/95 hover:bg-white text-[#171717] border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-md hover:shadow-lg transition-all text-xs font-medium cursor-pointer backdrop-blur-xs group touch-manipulation min-h-[38px]"
         title="Need help or have an issue? Contact support"
       >
         <span className={`w-2 h-2 rounded-full ${isBed ? 'bg-indigo-500' : 'bg-amber-500'} animate-pulse`} />
         <HelpCircle className="w-3.5 h-3.5 text-[#0070f3]" />
-        <span className="font-semibold text-xs">Help & Support</span>
+        <span className="font-semibold text-xs hidden xs:inline">Help & Support</span>
+        <span className="font-semibold text-xs xs:hidden">Help</span>
       </button>
     </aside>
   );

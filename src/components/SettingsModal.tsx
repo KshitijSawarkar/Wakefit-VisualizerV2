@@ -197,7 +197,7 @@ export const SettingsModal: React.FC = () => {
             <span className="text-[10px] text-[#8f8f8f] font-mono">platform.openai.com</span>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
               <input
                 type={showKey ? 'text' : 'password'}
@@ -237,7 +237,7 @@ export const SettingsModal: React.FC = () => {
               type="button"
               onClick={handleVerifyKey}
               disabled={isVerifying || !tempKey.trim()}
-              className="btn-square-sm px-3 text-xs text-[#171717] border border-[#d4d4d4] hover:border-[#171717] shrink-0 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="btn-square-sm px-3.5 py-2.5 sm:py-2 text-xs text-[#171717] border border-[#d4d4d4] hover:border-[#171717] shrink-0 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[40px] sm:min-h-0"
               title="Verify if key is valid and has active balance"
             >
               {isVerifying ? (

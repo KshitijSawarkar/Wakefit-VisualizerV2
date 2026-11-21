@@ -147,7 +147,9 @@ export const VisualizerStudio: React.FC = () => {
   };
 
   return (
-    <section id="studio" className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 md:px-8 lg:px-8 py-6 sm:py-10">
+    <section id="studio" className={`w-full max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 lg:px-8 py-6 sm:py-10 ${
+      activeStep === 2 && roomImage && selectedSofa && !isProcessing ? 'pb-28 lg:pb-10' : ''
+    }`}>
       {/* 1. Loading Page Screen while image is being generated */}
       {isProcessing ? (
         <GeneratingLoadingScreen progress={fakeProgress} />
@@ -266,49 +268,24 @@ export const VisualizerStudio: React.FC = () => {
             </div>
           </div>
 
-          {/* Universal Error & Balance Notification Banner */}
+          {/* Error Notification Banner */}
           {stage === 'error' && (
-            <div className="p-4 sm:p-5 bg-red-50/95 border-2 border-red-300 rounded-2xl space-y-3.5 text-red-950 text-xs shadow-sm animate-in fade-in duration-200">
+            <div className="p-4 sm:p-5 bg-red-50/95 border border-red-200 rounded-2xl space-y-3 text-red-950 text-xs shadow-sm animate-in fade-in duration-200">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-xl bg-red-100 flex items-center justify-center shrink-0 text-red-600 mt-0.5">
                   <AlertCircle className="w-4 h-4" />
                 </div>
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-sm text-red-950">
-                      OpenAI API Notification: Credential / Quota Issue
-                    </span>
-                    {userApiKey ? (
-                      <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-red-200 text-red-900 font-semibold">
-                        Key Active: {userApiKey.length > 10 ? `${userApiKey.slice(0, 7)}...${userApiKey.slice(-4)}` : 'Set'}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-red-200 text-neutral-600">
-                        Using Default Server Key
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-red-900 leading-relaxed text-xs font-medium">
+                <div className="space-y-1 flex-1 min-w-0">
+                  <span className="font-semibold text-sm text-red-950 block">
+                    Unable to Generate Visualization
+                  </span>
+                  <p className="text-red-900 leading-relaxed text-xs">
                     {statusMessage}
                   </p>
-
-                  {(statusMessage.toLowerCase().includes('credit') || statusMessage.toLowerCase().includes('quota') || statusMessage.toLowerCase().includes('balance')) && (
-                    <div className="bg-white/80 p-3 rounded-xl border border-red-200/80 space-y-1.5 text-[11px] text-red-900">
-                      <span className="font-semibold text-red-950 block">Why this error appears even if you have $7 balance on OpenAI:</span>
-                      <ul className="list-disc pl-4 space-y-1">
-                        <li>
-                          <strong>Project Limits:</strong> In OpenAI's new Project structure, individual Projects can have a $0 monthly budget limit. Check <a href="https://platform.openai.com/settings/organization/limits" target="_blank" rel="noopener noreferrer" className="underline font-bold text-red-950">platform.openai.com/settings/organization/limits</a>.
-                        </li>
-                        <li>
-                          <strong>Organization Mismatch:</strong> Your $7 balance may belong to a different Organization than the one this API key was generated under. Check the top-left Organization selector at <a href="https://platform.openai.com/settings/organization/billing" target="_blank" rel="noopener noreferrer" className="underline font-bold text-red-950">platform.openai.com</a>.
-                        </li>
-                      </ul>
-                    </div>
-                  )}
                 </div>
               </div>
 
-              {/* Instant Solution Actions */}
+              {/* Solution Actions */}
               <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-red-200">
                 <button
                   type="button"
@@ -319,7 +296,7 @@ export const VisualizerStudio: React.FC = () => {
                   className="btn-pill-primary bg-[#171717] hover:bg-black text-white text-xs px-4 py-2 flex items-center gap-2 shadow-sm cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="font-semibold">Switch to Simulated Studio (Zero Cost) & Generate Now</span>
+                  <span className="font-semibold">Switch to Instant Preview Mode</span>
                 </button>
 
                 <button
@@ -328,18 +305,8 @@ export const VisualizerStudio: React.FC = () => {
                   className="btn-square-sm text-xs px-3.5 py-2 text-red-950 hover:text-black border-red-300 hover:border-red-500 bg-white flex items-center gap-1.5 cursor-pointer"
                 >
                   <Key className="w-3.5 h-3.5 text-[#0070f3]" />
-                  <span>Configure API Key in Settings</span>
+                  <span>Configure API Key</span>
                 </button>
-
-                <a
-                  href="https://platform.openai.com/settings/organization/billing"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-800 hover:underline px-2 py-1 ml-auto"
-                >
-                  <span>OpenAI Prepaid Billing</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
               </div>
             </div>
           )}
@@ -353,15 +320,15 @@ export const VisualizerStudio: React.FC = () => {
                   <div className="flex items-center justify-between border-b border-[#e9ecef] pb-3">
                     <div>
                       <span className={`font-mono-eyebrow block mb-0.5 font-bold ${theme.primaryText}`}>
-                        {theme.studioName} • STAGE 01
+                        STEP 1
                       </span>
                       <h3 className="font-bold text-base text-[#101137]">
-                        Upload or Select {isBed ? 'Bedroom Sanctuary' : 'Living Room Space'}
+                        Choose Your {isBed ? 'Bedroom' : 'Living Room'}
                       </h3>
                       <p className="text-xs text-[#737373] mt-0.5">
                         {isBed
-                          ? 'Capture your master suite or pick a calming bedroom preset with balanced bedside lighting.'
-                          : 'Capture your living space or pick a sunlit salon preset with natural architectural lighting.'}
+                          ? 'Upload a room photo, take a live photo, or pick a curated sample.'
+                          : 'Upload a room photo, take a live photo, or pick a curated sample.'}
                       </p>
                     </div>
                     {isBed ? (
@@ -420,15 +387,15 @@ export const VisualizerStudio: React.FC = () => {
                   <div className="flex items-center justify-between border-b border-[#e9ecef] pb-3">
                     <div>
                       <span className={`font-mono-eyebrow block mb-0.5 font-bold ${theme.primaryText}`}>
-                        {theme.studioName} • STAGE 02
+                        STEP 2
                       </span>
                       <h3 className="font-bold text-base text-[#101137]">
-                        Select or Upload {isBed ? 'Bed & Headboard Style' : 'Sofa & Fabric Style'}
+                        Select Your {itemLabel}
                       </h3>
                       <p className="text-xs text-[#737373] mt-0.5">
                         {isBed
-                          ? 'Filter by bed size (Queen, King), storage type, and plush fabric finishes.'
-                          : 'Filter by seater variant (1, 2, 3 seater, L-shape), fabric texture, and colorway.'}
+                          ? 'Choose a bed model, select size and fabric, then visualize it in your room.'
+                          : 'Choose a sofa model, select seating and fabric, then visualize it in your room.'}
                       </p>
                     </div>
                     {isBed ? (
@@ -442,32 +409,48 @@ export const VisualizerStudio: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Top Action & Immediate Generate Bar (Always visible upfront without any scrolling) */}
-                  <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 shadow-xs transition-all ${theme.softBg} ${theme.cardBorder}`}>
-                    <div className="flex items-center gap-3 min-w-0">
+                  {/* Top Action & Immediate Generate Bar (Mobile, Tablet & Desktop Responsive) */}
+                  <div className={`p-3 sm:p-4 rounded-xl border flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-xs transition-all ${theme.softBg} ${theme.cardBorder}`}>
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                       <button
                         onClick={() => setActiveStep(1)}
-                        className={`px-3 py-1.5 rounded-lg border bg-white text-xs font-semibold touch-manipulation cursor-pointer transition-colors shadow-2xs ${
+                        className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border bg-white text-xs font-semibold touch-manipulation cursor-pointer transition-colors shadow-2xs shrink-0 ${
                           isBed
                             ? 'border-[#ede7f6] text-[#502880] hover:bg-[#f5f2fb]'
                             : 'border-[#fed7aa] text-[#ea580c] hover:bg-[#fff7ed]'
                         }`}
                       >
-                        ← Back to {isBed ? 'Bedroom' : 'Living Room'}
+                        <span className="hidden sm:inline">← Back to {isBed ? 'Bedroom' : 'Living Room'}</span>
+                        <span className="sm:hidden">← Back</span>
                       </button>
+
+                      {/* Stationed Room thumbnail preview */}
+                      {roomImage && (
+                        <div
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#ebebeb] bg-neutral-100 shrink-0 shadow-2xs relative group cursor-pointer"
+                          onClick={() => setActiveStep(1)}
+                          title={`Room: ${roomImage.name} (Click to change)`}
+                        >
+                          <img src={roomImage.dataUrl} alt="Room" className="w-full h-full object-cover" />
+                          <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-mono leading-tight py-0.5">Room</span>
+                        </div>
+                      )}
+
+                      {/* Stationed Furniture thumbnail preview */}
                       {selectedSofa ? (
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs">
+                        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs relative">
                             <img
                               src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
                               alt={selectedSofa.name}
                               className="w-full h-full object-contain"
                             />
+                            <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-mono leading-tight py-0.5">{itemLabel}</span>
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
                               <span className="text-xs font-bold text-[#101137] truncate">{selectedSofa.name}</span>
-                              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border bg-white ${theme.primaryText}`}>
+                              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border bg-white shrink-0 ${theme.primaryText}`}>
                                 {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
                               </span>
                             </div>
@@ -475,7 +458,7 @@ export const VisualizerStudio: React.FC = () => {
                           </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-[#737373] italic">Select a {isBed ? 'bed' : 'sofa'} below to visualize</span>
+                        <span className="text-xs text-[#737373] italic">Select a {isBed ? 'bed' : 'sofa'} below</span>
                       )}
                     </div>
 
@@ -483,7 +466,7 @@ export const VisualizerStudio: React.FC = () => {
                     <button
                       onClick={handleGenerateClick}
                       disabled={isProcessing || !roomImage || !selectedSofa}
-                      className={`btn-pill-primary px-6 py-2.5 text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all flex items-center gap-2 ${theme.btnPrimary}`}
+                      className={`btn-pill-primary w-full md:w-auto px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all flex items-center justify-center gap-2 min-h-[44px] ${theme.btnPrimary}`}
                     >
                       {isProcessing ? (
                         <>
@@ -536,30 +519,6 @@ export const VisualizerStudio: React.FC = () => {
                     </div>
                   )}
 
-                  {/* AI Generation Mode Indicator & Fast Switcher */}
-                  <div className="p-2.5 rounded-xl bg-[#faf8fd] border border-[#ede7f6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isMockMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
-                      <span className="font-semibold text-[#101137]">
-                        Engine: {isMockMode ? 'Simulated Studio (Zero Cost)' : 'Live OpenAI API Model'}
-                      </span>
-                      {userApiKey && !isMockMode && (
-                        <span className="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 font-medium">
-                          Key: ...{userApiKey.slice(-4)}
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setMockMode(!isMockMode)}
-                      className={`text-[11px] font-semibold underline cursor-pointer transition-colors ${isMockMode ? 'text-[#502880] hover:text-[#381c5a]' : 'text-[#737373] hover:text-[#101137]'
-                        }`}
-                    >
-                      {isMockMode ? '⚡ Switch to Live OpenAI API →' : 'Switch to Zero-Cost Simulated Mode'}
-                    </button>
-                  </div>
-
                   {/* Action Bar with Primary "Visualizer" Button */}
                   <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-[#e9ecef] gap-3">
                     <button
@@ -606,20 +565,15 @@ export const VisualizerStudio: React.FC = () => {
                   <span
                     className={`font-mono-eyebrow font-bold block ${theme.sidebarHeader}`}
                   >
-                    {isBed ? '🛏️ BEDROOM BLUEPRINT' : '🛋️ LIVING ROOM BLUEPRINT'}
-                  </span>
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${theme.sidebarBadge}`}
-                  >
-                    Stationary View
+                    YOUR SELECTION
                   </span>
                 </div>
 
-                {/* 1. Target Customer Room Preview */}
+                {/* 1. Target Room Preview */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-[#4d4d4d] uppercase text-[11px] tracking-wider">
-                      Customer's {isBed ? 'Bedroom' : 'Living Space'}:
+                      Selected Room:
                     </span>
                     <button
                       onClick={() => setActiveStep(1)}
@@ -725,15 +679,13 @@ export const VisualizerStudio: React.FC = () => {
                   )}
                 </div>
 
-                {/* Quality Guarantee Tailored to Mode */}
+                {/* Quality Guarantee */}
                 <div className="pt-3 border-t border-[#ebebeb] flex items-center gap-2 text-[11px] text-[#4d4d4d]">
                   <ShieldCheck
                     className={`w-3.5 h-3.5 shrink-0 ${theme.primaryText}`}
                   />
                   <span>
-                    {isBed
-                      ? 'Headboard scale, wall clearance & ambient shadow invariance guaranteed'
-                      : 'Living room geometry, perspective & daylight direction 100% preserved'}
+                    True-to-scale dimensions & room lighting preserved
                   </span>
                 </div>
 
@@ -826,21 +778,6 @@ export const VisualizerStudio: React.FC = () => {
                           )}
                         </button>
 
-                        {/* Sidebar Mode Toggle */}
-                        <div className={`p-2 rounded-lg border flex items-center justify-between text-[11px] ${theme.cardTint} ${theme.cardBorder}`}>
-                          <span className="flex items-center gap-1.5 font-medium text-[#101137]">
-                            <span className={`w-2.5 h-2.5 rounded-full ${isMockMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
-                            <span>{isMockMode ? 'Simulated Studio' : 'Live OpenAI API'}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setMockMode(!isMockMode)}
-                            className={`font-bold hover:underline cursor-pointer ${theme.primaryText}`}
-                          >
-                            {isMockMode ? 'Use Live API →' : 'Use Simulated'}
-                          </button>
-                        </div>
-
                         <button
                           onClick={() => setActiveStep(1)}
                           className={`w-full text-center text-xs text-[#737373] hover:${theme.primaryText} py-1 cursor-pointer transition-colors`}
@@ -858,8 +795,8 @@ export const VisualizerStudio: React.FC = () => {
 
           {/* Tablet & Mobile Floating Action Bar for effortless generation */}
           {activeStep === 2 && roomImage && selectedSofa && !isProcessing && (
-            <div className={`lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-lg mx-auto bg-white/95 backdrop-blur-md p-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-in slide-in-from-bottom duration-300 ${theme.cardBorder}`}>
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`lg:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] inset-x-3 sm:inset-x-4 z-40 max-w-lg mx-auto bg-white/95 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-2.5 sm:gap-3 animate-in slide-in-from-bottom duration-300 ${theme.cardBorder}`}>
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                 <div className={`relative w-10 h-10 rounded-lg overflow-hidden border shrink-0 bg-neutral-100 ${theme.cardBorder}`}>
                   <img
                     src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
@@ -867,7 +804,7 @@ export const VisualizerStudio: React.FC = () => {
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-[#101137] truncate leading-tight">
                     {selectedSofa.name}
                   </p>
@@ -879,10 +816,11 @@ export const VisualizerStudio: React.FC = () => {
 
               <button
                 onClick={runVisualizer}
-                className={`px-5 py-2.5 text-xs font-bold rounded-full text-white shadow-md shrink-0 flex items-center gap-1.5 cursor-pointer touch-manipulation transition-all ${theme.btnFloating}`}
+                className={`px-4 sm:px-5 py-2.5 text-xs font-bold rounded-full text-white shadow-md shrink-0 flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation transition-all min-h-[42px] ${theme.btnFloating}`}
               >
                 <Sparkles className={`w-3.5 h-3.5 ${theme.sparkleColor}`} />
-                <span>Visualize {isBed ? 'Bedroom' : 'Living Room'}</span>
+                <span className="hidden xs:inline">Visualize {isBed ? 'Bedroom' : 'Sofa'}</span>
+                <span className="xs:hidden">Visualize</span>
               </button>
             </div>
           )}

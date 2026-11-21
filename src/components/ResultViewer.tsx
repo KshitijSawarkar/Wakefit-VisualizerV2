@@ -95,12 +95,130 @@ export const ResultViewer: React.FC = () => {
   const parsedFurn = parseFurnitureDimensions(selectedSofa, isBed);
   const fit = calculateWallFit(activeEstimate.estimatedWallWidthInches, parsedFurn.widthInches, alignment);
 
+  /**
+   * Builds the download filename in the exact requested order:
+   * "sofa model, fabric, color, variant, sku id"
+   */
+  const buildDownloadFilename = (suffix?: string): string => {
+    const sanitize = (val?: string) =>
+      (val || '')
+        .replace(/[/\\?%*:|"<>]/g, '-') // Replace characters forbidden in file systems
+        .replace(/\s+/g, ' ')           // Normalize whitespace
+        .trim();
+
+    const variant = selectedSofa.selectedVariant || (selectedSofa.variants && selectedSofa.variants[0]);
+    const attrs = variant?.attributes || {};
+
+    // 1. Sofa / Bed Model
+    const model = sanitize(selectedSofa.name || (isBed ? 'Bed' : 'Sofa'));
+
+    // 2. Fabric
+    const fabric = sanitize(
+      attrs['Fabric'] ||
+      attrs['fabric'] ||
+      attrs['Material'] ||
+      attrs['material'] ||
+      selectedSofa.fabric ||
+      attrs['Finish'] ||
+      attrs['Wood'] ||
+      'Fabric'
+    );
+
+    // 3. Color
+    let rawColor =
+      attrs['Color'] ||
+      attrs['color'] ||
+      attrs['Colour'] ||
+      attrs['colour'] ||
+      '';
+
+    if (!rawColor && variant?.aiPromptTag) {
+      const match = variant.aiPromptTag.match(/\sin\s+([A-Za-z\s]+?)(?:\s+(?:Fabric|Leatherette|Velvet|Cotton|Jute|Linen|Boucle|Wood|Sheesham)|$)/i);
+      if (match && match[1]) {
+        rawColor = match[1].trim();
+      }
+    }
+    if (!rawColor && Array.isArray(selectedSofa.colors) && selectedSofa.colors.length > 0) {
+      const firstCol = selectedSofa.colors[0];
+      if (typeof firstCol === 'string' && !firstCol.startsWith('#')) {
+        rawColor = firstCol;
+      }
+    }
+    const color = sanitize(rawColor || 'Standard Color');
+
+    // 4. Variant (e.g. 3 Seater, 2 Seater, L-Shape, Queen, King)
+    const variantType = sanitize(
+      attrs['Variant'] ||
+      attrs['variant'] ||
+      attrs['Size'] ||
+      attrs['size'] ||
+      attrs['Seater'] ||
+      attrs['seating'] ||
+      selectedSofa.dimensions?.split('x')[0] ||
+      'Standard'
+    );
+
+    // 5. SKU ID
+    const sku = sanitize(
+      variant?.sku ||
+      selectedSofa.sku ||
+      selectedSofa.id ||
+      'SKU'
+    );
+
+    // Order: sofa model, fabric, color, variant, sku id
+    const parts = [model, fabric, color, variantType, sku].filter(Boolean);
+    let base = parts.join(', ');
+
+    if (suffix) {
+      base += `, ${sanitize(suffix)}`;
+    }
+
+    return `${base}.jpg`;
+  };
+
+  /**
+   * Triggers file download with reliable blob conversion for cross-origin URLs
+   */
+  const downloadImageFile = async (dataUrlOrUrl: string, filename: string) => {
+    try {
+      if (dataUrlOrUrl.startsWith('data:')) {
+        const link = document.createElement('a');
+        link.href = dataUrlOrUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        return;
+      }
+
+      // Fetch as blob to ensure browser respects custom filename across origins
+      const response = await fetch(dataUrlOrUrl);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+    } catch (e) {
+      console.warn('Fallback direct download:', e);
+      const link = document.createElement('a');
+      link.href = dataUrlOrUrl;
+      link.download = filename;
+      link.target = '_blank';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
   const handleDownload = () => {
-    const link = document.createElement('a');
-    link.href = result.resultImageUrl;
-    link.download = `wakefit-${isBed ? 'bed' : 'sofa'}-staging-${selectedSofa.name.toLowerCase().replace(/\s+/g, '-')}.jpg`;
-    link.target = '_blank';
-    link.click();
+    if (!result?.resultImageUrl) return;
+    const filename = buildDownloadFilename();
+    downloadImageFile(result.resultImageUrl, filename);
   };
 
   const handleDownloadDimensions = async () => {
@@ -113,11 +231,8 @@ export const ResultViewer: React.FC = () => {
         selectedSofa,
         alignment
       );
-      const link = document.createElement('a');
-      link.href = annotated;
-      link.download = `wakefit-${itemLabel.toLowerCase()}-dimensions-${selectedSofa.name.toLowerCase().replace(/\s+/g, '-')}.jpg`;
-      link.target = '_blank';
-      link.click();
+      const filename = buildDownloadFilename('Dimensions');
+      downloadImageFile(annotated, filename);
     } catch (e) {
       console.warn('Annotated download failed:', e);
       handleDownload();
@@ -161,7 +276,7 @@ export const ResultViewer: React.FC = () => {
                 Preserved 1:1
               </span>
               <span className={`font-mono-eyebrow text-[9px] px-2 py-0.5 rounded-[4px] border ${isBed ? "bg-indigo-50 text-indigo-800 border-indigo-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
-                {isBed ? "🛏️ Sleep Sanctuary" : "🛋️ Living Lounge"}
+                {isBed ? "Bedroom" : "Living Room"}
               </span>
             </div>
             <p className="text-xs text-[#8f8f8f]">
@@ -171,9 +286,6 @@ export const ResultViewer: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-mono text-[#4d4d4d] bg-[#fafafa] border border-[#ebebeb] px-2.5 py-1 rounded-[6px]">
-            {result.isMock ? 'Simulated Spatial Composite' : 'OpenAI DALL-E 3'} • {result.executionTimeMs}ms
-          </span>
           <button
             onClick={handleShare}
             className="btn-square-sm text-xs"
@@ -190,12 +302,12 @@ export const ResultViewer: React.FC = () => {
         <div className="flex items-center gap-2">
           <Wand2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>
-            <strong>Tasteful Interior Styling:</strong> Ambient decor harmonized with original walls, flooring, and lighting.
+            <strong>Interior Harmony:</strong> Staged with matching lighting, floor shadows, and room perspective.
           </span>
         </div>
         <div className="flex items-center gap-1.5 font-mono text-[10px] text-emerald-700 bg-white/80 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
           <ShieldCheck className="w-3 h-3 text-emerald-600" />
-          <span>Room Geometry Invariant</span>
+          <span>True-to-Scale Placement</span>
         </div>
       </div>
 
@@ -457,21 +569,21 @@ export const ResultViewer: React.FC = () => {
         </div>
       </div>
 
-      {/* Action Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#ebebeb]">
+      {/* Action Controls - Mobile, Tablet & Desktop Responsive */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#ebebeb]">
         <button
           onClick={() => setHelpOpen(true)}
-          className="btn-pill-secondary text-xs text-[#4d4d4d] hover:text-[#171717]"
+          className="btn-pill-secondary text-xs text-[#4d4d4d] hover:text-[#171717] justify-center sm:justify-start order-last sm:order-first"
           title="Report an issue or send feedback for this visualization"
         >
           <HelpCircle className="w-3.5 h-3.5 text-[#0070f3]" />
           <span>Report Issue</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 sm:ml-auto">
           <button
             onClick={() => setViewResultDirectly(false)}
-            className="btn-pill-secondary text-xs"
+            className="btn-pill-secondary text-xs justify-center"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Stage Another {itemLabel}</span>
@@ -480,7 +592,7 @@ export const ResultViewer: React.FC = () => {
           <button
             onClick={handleDownloadDimensions}
             disabled={isDownloadingDimensions}
-            className="btn-pill-secondary text-xs text-[#171717] hover:border-[#171717] transition-all cursor-pointer flex items-center gap-1.5"
+            className="btn-pill-secondary text-xs text-[#171717] hover:border-[#171717] transition-all cursor-pointer flex items-center justify-center gap-1.5"
             title="Download high-resolution image with architectural measurement lines, wall width, and furniture dimensions embedded"
           >
             <Ruler className="w-3.5 h-3.5 text-blue-600" />
@@ -489,7 +601,7 @@ export const ResultViewer: React.FC = () => {
 
           <button
             onClick={handleDownload}
-            className={`text-xs rounded-full font-bold px-4 py-2 text-white transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${isBed
+            className={`text-xs rounded-full font-bold px-4 py-2.5 text-white transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5 ${isBed
                 ? 'bg-[#502880] hover:bg-[#381c5a]'
                 : 'bg-[#ea580c] hover:bg-[#c2410c]'
               }`}

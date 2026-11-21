@@ -3,10 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Settings, Sparkles, Armchair, Bed, Database, HelpCircle } from 'lucide-react';
+import { Settings, Armchair, Bed, Database, HelpCircle } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { mode, setMode, setSettingsOpen, setHelpOpen, userApiKey, isMockMode } = useVisualizerStore();
+  const { mode, setMode, setSettingsOpen, setHelpOpen } = useVisualizerStore();
   const [mounted, setMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -69,26 +69,18 @@ export const Header: React.FC = () => {
                 <span className="font-semibold text-sm sm:text-base text-[#171717] tracking-tight">
                   Wakefit Studio
                 </span>
-                {/* Responsive Eyebrow: Full on sm+, compact on mobile */}
                 <span
-                  className={`font-mono-eyebrow text-[9px] px-1.5 py-0.5 rounded-[4px] border shadow-2xs font-bold uppercase transition-colors ${
+                  className={`font-mono-eyebrow text-[9px] px-1.5 py-0.5 rounded-[4px] border font-semibold uppercase transition-colors ${
                     isBed
                       ? 'text-[#502880] bg-[#f5f2fb] border-[#ede7f6]'
                       : 'text-[#ea580c] bg-[#fff7ed] border-[#fed7aa]'
                   }`}
                 >
-                  <span className="hidden sm:inline">
-                    {isBed ? 'Bedroom Sanctuary' : 'Living Room Lounge'}
-                  </span>
-                  <span className="inline sm:hidden">
-                    {isBed ? 'Bed' : 'Sofa'}
-                  </span>
+                  {isBed ? 'Bedroom' : 'Living Room'}
                 </span>
               </div>
               <span className="text-[10px] text-[#8f8f8f] hidden md:inline -mt-0.5">
-                {isBed
-                  ? 'Master Bedroom & Sleep Staging AI'
-                  : 'Photorealistic Living Room Invariance AI'}
+                AI Room Visualizer
               </span>
             </div>
           </Link>
@@ -110,11 +102,6 @@ export const Header: React.FC = () => {
           >
             <Armchair className={`w-3.5 h-3.5 ${!isBed ? 'text-[#ea580c]' : 'text-[#8f8f8f]'}`} />
             <span>Sofa Visualizer</span>
-            {!isBed && (
-              <span className="text-[9px] uppercase tracking-wider font-mono text-[#ea580c] bg-[#fff7ed] px-1.5 py-0.5 rounded border border-[#fed7aa] font-bold ml-0.5">
-                Lounge
-              </span>
-            )}
           </button>
           <button
             type="button"
@@ -127,11 +114,6 @@ export const Header: React.FC = () => {
           >
             <Bed className={`w-3.5 h-3.5 ${isBed ? 'text-[#502880]' : 'text-[#8f8f8f]'}`} />
             <span>Bed Visualizer</span>
-            {isBed && (
-              <span className="text-[9px] uppercase tracking-wider font-mono text-[#502880] bg-[#f5f2fb] px-1.5 py-0.5 rounded border border-[#ede7f6] font-bold ml-0.5">
-                Sanctuary
-              </span>
-            )}
           </button>
         </nav>
 
@@ -140,37 +122,39 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => scrollToStudio('sofa')}
-            className={`p-1.5 rounded-full transition-all touch-manipulation ${
+            className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-all touch-manipulation min-h-[34px] ${
               !isBed
-                ? 'bg-white text-[#ea580c] shadow-xs'
+                ? 'bg-white text-[#ea580c] shadow-xs ring-1 ring-[#ea580c]/30'
                 : 'text-[#8f8f8f] hover:text-[#171717]'
             }`}
             title="Switch to Sofa Studio"
             aria-label="Switch to Sofa Studio"
           >
             <Armchair className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline">Sofa</span>
           </button>
           <button
             type="button"
             onClick={() => scrollToStudio('bed')}
-            className={`p-1.5 rounded-full transition-all touch-manipulation ${
+            className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-all touch-manipulation min-h-[34px] ${
               isBed
-                ? 'bg-white text-[#502880] shadow-xs'
+                ? 'bg-white text-[#502880] shadow-xs ring-1 ring-[#502880]/30'
                 : 'text-[#8f8f8f] hover:text-[#171717]'
             }`}
             title="Switch to Bed Studio"
             aria-label="Switch to Bed Studio"
           >
             <Bed className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline">Bed</span>
           </button>
         </div>
 
         {/* Status pill & Quick Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {/* Catalog Admin Link */}
           <Link
             href="/admin"
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-[#4d4d4d] hover:text-[#171717] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-[6px] transition-colors shadow-2xs touch-manipulation"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-[#4d4d4d] hover:text-[#171717] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-[6px] transition-colors shadow-2xs touch-manipulation min-h-[36px]"
             title="Manage Sofa and Bed Catalog in Supabase"
           >
             <Database className="w-3.5 h-3.5 text-[#171717]" />
@@ -178,41 +162,11 @@ export const Header: React.FC = () => {
             <span className="font-medium md:hidden">Admin</span>
           </Link>
 
-          {/* Engine Status Badge - Hydration Safe */}
-          <div suppressHydrationWarning className="shrink-0">
-            {mounted && isMockMode ? (
-              <div
-                className="flex items-center gap-1.5 text-[11px] sm:text-xs text-amber-900 bg-amber-50/90 border border-amber-300 px-2 sm:px-2.5 py-1.5 rounded-[6px]"
-                title="Simulated studio mode active (Zero OpenAI cost)"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span className="font-semibold hidden lg:inline">Simulated Studio (Zero Cost)</span>
-                <span className="font-semibold inline lg:hidden">Simulated</span>
-              </div>
-            ) : (
-              <div
-                className="flex items-center gap-1.5 text-[11px] sm:text-xs text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 px-2 sm:px-2.5 py-1.5 rounded-[6px]"
-                title="OpenAI Spatial compositing active"
-              >
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                </span>
-                <span className="font-medium hidden lg:inline" suppressHydrationWarning>
-                  OpenAI Spatial Engine {mounted && userApiKey ? `(BYOK: ...${userApiKey.slice(-4)})` : ''}
-                </span>
-                <span className="font-medium inline lg:hidden">
-                  Spatial AI
-                </span>
-              </div>
-            )}
-          </div>
-
           {/* Help & Support Trigger */}
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="btn-square-sm px-2 sm:px-2.5 py-1.5 touch-manipulation hover:border-[#171717] transition-all cursor-pointer"
+            className="btn-square-sm px-2 sm:px-2.5 py-1.5 touch-manipulation hover:border-[#171717] transition-all cursor-pointer min-h-[36px]"
             aria-label="Help & Support"
             title="Need help or have an issue? Contact support"
           >
@@ -224,7 +178,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="btn-square-sm px-2 sm:px-2.5 py-1.5 touch-manipulation hover:border-[#171717] transition-all cursor-pointer"
+            className="btn-square-sm px-2 sm:px-2.5 py-1.5 touch-manipulation hover:border-[#171717] transition-all cursor-pointer min-h-[36px]"
             aria-label="Settings"
             title="Visualizer Settings & API Keys"
           >

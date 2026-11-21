@@ -561,23 +561,25 @@ export const RoomUploader: React.FC = () => {
                     )}
                   </div>
 
-                    <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                    <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 flex items-center gap-1.5 sm:gap-2">
                       <button
                         type="button"
                         onClick={() => startCamera('environment')}
-                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium"
+                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium py-1.5 px-2.5 min-h-[36px]"
                       >
                         <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
-                        <span>Take Live Photo</span>
+                        <span className="hidden xs:inline">Take Live Photo</span>
+                        <span className="xs:hidden">Live Photo</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm"
+                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm py-1.5 px-2.5 min-h-[36px]"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        <span>Upload Photo</span>
+                        <span className="hidden xs:inline">Upload Photo</span>
+                        <span className="xs:hidden">Upload</span>
                       </button>
                     </div>
                   </div>
@@ -682,7 +684,7 @@ export const RoomUploader: React.FC = () => {
                 {isProcessing ? 'Optimizing room image...' : `Add your ${roomTypeLabel} photo`}
               </p>
               <p className="text-xs text-[#8f8f8f] max-w-sm mb-5">
-                Take a live photo of your room, upload an image, or use our customizable studio dummy room.
+                Take a photo of your room, upload an image, or use our customizable studio space.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -692,7 +694,7 @@ export const RoomUploader: React.FC = () => {
                   className={`text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5 ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
                 >
                   <Palette className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Use Custom Color Dummy Room</span>
+                  <span>Custom Color Studio Room</span>
                 </button>
 
                 <button
@@ -720,19 +722,19 @@ export const RoomUploader: React.FC = () => {
             </div>
       )}
 
-            {/* 1-Click Curated Sample Rooms & Dummy Room */}
+            {/* Curated Sample Rooms & Studio Room */}
             <div className="pt-2">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#0070f3]" />
                   <span className="font-mono-eyebrow text-[#171717] text-[11px]">
-                    Or Choose a Studio Dummy Room or Curated Sample {isBed ? 'Bedroom' : 'Living Room'}
+                    Or Choose a Curated {isBed ? 'Bedroom' : 'Living Room'} Setting
                   </span>
                 </div>
-                <span className="text-[11px] text-[#8f8f8f]">1-click test</span>
+                <span className="text-[11px] text-[#8f8f8f]">Curated presets</span>
               </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                   {/* Card 1: Dummy Studio Room with Live Color Swatch */}
                   <div
                     onClick={handleSelectDummyRoom}

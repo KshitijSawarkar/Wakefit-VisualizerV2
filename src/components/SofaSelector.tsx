@@ -829,7 +829,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 key={cat.value}
                 onClick={() => setActiveCategory(cat.value)}
-                className={`whitespace-nowrap text-xs px-4 py-1.5 rounded-full font-medium transition-all cursor-pointer border ${
+                className={`whitespace-nowrap text-xs px-4 py-2 sm:py-1.5 min-h-[36px] rounded-full font-medium transition-all cursor-pointer border ${
                   activeCategory === cat.value ? theme.activePill : theme.inactivePill
                 }`}
               >
@@ -839,7 +839,7 @@ export const SofaSelector: React.FC = () => {
           })}
         </div>
 
-        {/* Right side controls: Live camera quick action & Cloud DB status */}
+        {/* Right side controls: Live camera quick action */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -850,11 +850,6 @@ export const SofaSelector: React.FC = () => {
             <Camera className={`w-3.5 h-3.5 ${theme.primaryText}`} />
             <span className="hidden sm:inline">Camera</span>
           </button>
-
-          {/* Cloud database sync indicator */}
-          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border shrink-0 font-medium ${theme.chipBg}`}>
-            {isSupabaseConfigured ? '🟢 Supabase Cloud' : '⚡ Wakefit Catalog'}
-          </span>
         </div>
       </div>
 
@@ -1557,7 +1552,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlignment('left')}
-                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                  className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'left'
                       ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                       : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1571,7 +1566,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlignment('center')}
-                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                  className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'center'
                       ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                       : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1585,7 +1580,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlignment('right')}
-                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                  className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                     alignment === 'right'
                       ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                       : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1655,11 +1650,11 @@ export const SofaSelector: React.FC = () => {
                 Position the {isBed ? 'bed' : 'sofa'} relative to room walls
               </p>
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setAlignment('left')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'left'
                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                     : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1673,7 +1668,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('center')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'center'
                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                     : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1687,7 +1682,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('right')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'right'
                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                     : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1726,11 +1721,11 @@ export const SofaSelector: React.FC = () => {
             <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider">
               Alignment:
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setAlignment('left')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'left'
                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                     : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1744,7 +1739,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('center')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'center'
                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                     : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1758,7 +1753,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAlignment('right')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
+                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
                   alignment === 'right'
                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
                     : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
@@ -1863,7 +1858,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => startCamera('environment')}
-                  className={`w-full py-1.5 px-3 rounded-lg ${theme.primaryBg} hover:opacity-90 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all`}
+                  className={`w-full py-2 px-3 rounded-lg min-h-[40px] ${theme.primaryBg} hover:opacity-90 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all touch-manipulation`}
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>Take Photo</span>
@@ -1872,7 +1867,7 @@ export const SofaSelector: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => customFileInputRef.current?.click()}
-                  className={`w-full py-1.5 px-3 rounded-lg bg-white hover:bg-neutral-50 text-[#4d4d4d] hover:${theme.primaryText} border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all`}
+                  className={`w-full py-2 px-3 rounded-lg min-h-[40px] bg-white hover:bg-neutral-50 text-[#4d4d4d] hover:${theme.primaryText} border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all touch-manipulation`}
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload</span>

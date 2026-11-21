@@ -41,10 +41,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
           ) : (
             <Sun className="w-3.5 h-3.5 text-amber-600" />
           )}
-          <span className="font-mono-eyebrow text-[10px] font-bold tracking-wider">
-            {isBed
-              ? '🛏️ SLEEP SANCTUARY SPATIAL STUDIO • BED EDITION'
-              : '🛋️ LIVING ROOM SPATIAL STUDIO • SOFA EDITION'}
+          <span className="font-mono-eyebrow text-[11px] font-bold tracking-wider uppercase">
+            {isBed ? 'AI Bedroom Visualizer' : 'AI Living Room Visualizer'}
           </span>
           <span
             className={`w-1.5 h-1.5 rounded-full ${
@@ -57,16 +55,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
         <h1 className="font-display-xl text-[#171717] tracking-tight mb-4 max-w-2xl transition-all">
           {isBed ? (
             <>
-              Preview designer beds & headboards in your{' '}
+              Preview designer beds in your{' '}
               <span className="underline decoration-indigo-300 underline-offset-4">
-                bedroom sanctuary.
+                bedroom space.
               </span>
             </>
           ) : (
             <>
-              Preview luxury sofas & sectionals in your{' '}
+              Preview Wakefit sofas in your{' '}
               <span className="underline decoration-amber-300 underline-offset-4">
-                exact living space.
+                living room.
               </span>
             </>
           )}
@@ -75,16 +73,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
         {/* Lead subhead tailored to active theme */}
         <p className="text-base sm:text-lg text-[#4d4d4d] max-w-xl leading-relaxed mb-7">
           {isBed
-            ? 'Photograph your master bedroom, customize hydraulic storage, platform wood frames, or plush bouclé headboards, and preview true bed scale with ambient nightstand shadows.'
-            : 'Photograph your living room, customize Wakefit modular sectionals, 3-seaters, or recliners, and preview true fabric textures, proportions, and natural daylight illumination.'}
+            ? 'Photograph your bedroom, select any Wakefit bed, and preview true proportions with realistic lighting.'
+            : 'Photograph your living room, select any Wakefit sofa, and preview true dimensions, fabrics, and natural daylight.'}
         </p>
 
         {/* Dual Mode Switcher & Launch Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md sm:max-w-none">
           {/* Sofa Theme Pill */}
           <button
             onClick={() => handleLaunchMode('sofa')}
-            className={`cursor-pointer transition-all ${
+            className={`w-full sm:w-auto justify-center min-h-[44px] cursor-pointer transition-all flex items-center gap-2 ${
               !isBed
                 ? 'btn-pill-primary ring-2 ring-offset-2 ring-amber-500 shadow-md font-semibold'
                 : 'btn-pill-secondary hover:border-amber-400'
@@ -92,19 +90,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
           >
             <Armchair className={`w-4 h-4 ${!isBed ? 'text-amber-300' : 'text-[#8f8f8f]'}`} />
             <span>Sofa Visualizer</span>
-            {!isBed ? (
-              <span className="text-[10px] bg-amber-500/20 text-amber-200 px-1.5 py-0.5 rounded-full font-mono font-medium">
-                Active Lounge
-              </span>
-            ) : (
-              <ArrowDown className="w-3.5 h-3.5 opacity-50" />
-            )}
           </button>
           
           {/* Bed Theme Pill */}
           <button
             onClick={() => handleLaunchMode('bed')}
-            className={`cursor-pointer transition-all ${
+            className={`w-full sm:w-auto justify-center min-h-[44px] cursor-pointer transition-all flex items-center gap-2 ${
               isBed
                 ? 'btn-pill-primary bg-[#1e1b4b] hover:bg-[#17143a] ring-2 ring-offset-2 ring-indigo-500 shadow-md font-semibold'
                 : 'btn-pill-secondary hover:border-indigo-400'
@@ -112,49 +103,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
           >
             <Bed className={`w-4 h-4 ${isBed ? 'text-indigo-300' : 'text-[#8f8f8f]'}`} />
             <span>Bed Visualizer</span>
-            {isBed ? (
-              <span className="text-[10px] bg-indigo-500/30 text-indigo-200 px-1.5 py-0.5 rounded-full font-mono font-medium">
-                Active Sanctuary
-              </span>
-            ) : (
-              <ArrowDown className="w-3.5 h-3.5 opacity-50" />
-            )}
           </button>
         </div>
 
         {/* Theme Specification Tags */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] text-[#8f8f8f]">
-          {isBed ? (
-            <>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
-                <CheckCircle className="w-3 h-3 text-indigo-600" />
-                Headboard Wall Invariance
-              </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
-                <CheckCircle className="w-3 h-3 text-indigo-600" />
-                Bedside Clearance Calibration
-              </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
-                <CheckCircle className="w-3 h-3 text-indigo-600" />
-                Soft Ambient Nightstand Lighting
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
-                <CheckCircle className="w-3 h-3 text-amber-600" />
-                3D Living Floor Geometry
-              </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
-                <CheckCircle className="w-3 h-3 text-amber-600" />
-                Window Daylight Alignment
-              </span>
-              <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
-                <CheckCircle className="w-3 h-3 text-amber-600" />
-                Contact Shadow Occlusion
-              </span>
-            </>
-          )}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] text-[#737373]">
+          <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
+            <CheckCircle className={`w-3 h-3 ${isBed ? 'text-indigo-600' : 'text-amber-600'}`} />
+            True-to-Scale Dimensions
+          </span>
+          <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
+            <CheckCircle className={`w-3 h-3 ${isBed ? 'text-indigo-600' : 'text-amber-600'}`} />
+            Realistic Room Lighting
+          </span>
+          <span className="flex items-center gap-1.5 bg-white/80 border border-[#ebebeb] px-2.5 py-1 rounded-full shadow-2xs">
+            <CheckCircle className={`w-3 h-3 ${isBed ? 'text-indigo-600' : 'text-amber-600'}`} />
+            Full Wakefit Catalog
+          </span>
         </div>
       </div>
     </section>
