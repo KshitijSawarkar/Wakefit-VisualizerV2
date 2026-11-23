@@ -30,12 +30,12 @@ export async function onRequestPost(context) {
       referenceHeightInches,
       estimatedWallWidthInches: isBed ? 132 : 140, // ~11 ft for bed, ~11.8 ft for sofa
       estimatedWallWidthFormatted: isBed ? '11 ft 0 in' : '11 ft 8 in',
-      wallXPctStart: 12,
-      wallXPctEnd: 88,
-      wallYPct: 22,
+      wallXPctStart: 0,
+      wallXPctEnd: 100,
+      wallYPct: 16,
       furnitureXPctStart: isBed ? 24 : 20,
       furnitureXPctEnd: isBed ? 76 : 80,
-      furnitureYPct: 82,
+      furnitureYPct: 65,
       confidence: 'estimated'
     };
 
@@ -134,12 +134,12 @@ YOUR TASK:
       referenceHeightInches,
       estimatedWallWidthInches: safeInches,
       estimatedWallWidthFormatted: formatted,
-      wallXPctStart: clamp(parsed.wall_x1_pct, 5, 25, 12),
-      wallXPctEnd: clamp(parsed.wall_x2_pct, 75, 95, 88),
-      wallYPct: clamp(parsed.wall_y_pct, 10, 40, 22),
+      wallXPctStart: 0,
+      wallXPctEnd: 100,
+      wallYPct: clamp(parsed.wall_y_pct, 10, 30, 16),
       furnitureXPctStart: clamp(parsed.furniture_x1_pct, 15, 35, 20),
       furnitureXPctEnd: clamp(parsed.furniture_x2_pct, 65, 85, 80),
-      furnitureYPct: clamp(parsed.furniture_y_pct, 65, 90, 82),
+      furnitureYPct: clamp(parsed.furniture_y_pct, 55, 75, 65),
       confidence: 'ai_detected'
     });
 
@@ -151,12 +151,12 @@ YOUR TASK:
       referenceHeightInches: 17.5,
       estimatedWallWidthInches: 140,
       estimatedWallWidthFormatted: '11 ft 8 in',
-      wallXPctStart: 12,
-      wallXPctEnd: 88,
-      wallYPct: 22,
+      wallXPctStart: 0,
+      wallXPctEnd: 100,
+      wallYPct: 16,
       furnitureXPctStart: 20,
       furnitureXPctEnd: 80,
-      furnitureYPct: 82,
+      furnitureYPct: 65,
       confidence: 'estimated',
       error: err.message
     });

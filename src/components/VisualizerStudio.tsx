@@ -14,6 +14,7 @@ import {
   AlertCircle,
   ShieldCheck,
   ArrowRight,
+  ArrowLeft,
   Sun,
   Moon,
   Key,
@@ -140,6 +141,14 @@ export const VisualizerStudio: React.FC = () => {
     }
   };
 
+  const navigateToStep = (step: 1 | 2) => {
+    setActiveStep(step);
+    const el = document.getElementById('studio');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleGenerateClick = () => {
     const el = document.getElementById('studio');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -147,9 +156,7 @@ export const VisualizerStudio: React.FC = () => {
   };
 
   return (
-    <section id="studio" className={`w-full max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 lg:px-8 py-6 sm:py-10 ${
-      activeStep === 2 && roomImage && selectedSofa && !isProcessing ? 'pb-28 lg:pb-10' : ''
-    }`}>
+    <section id="studio" className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 lg:px-8 py-6 sm:py-10 pb-12 lg:pb-10">
       {/* 1. Loading Page Screen while image is being generated */}
       {isProcessing ? (
         <GeneratingLoadingScreen progress={fakeProgress} />
@@ -165,7 +172,7 @@ export const VisualizerStudio: React.FC = () => {
             <div className="flex items-center gap-3 sm:gap-6 overflow-x-auto scrollbar-none pb-1 md:pb-0">
               {/* Step 1 Tab */}
               <button
-                onClick={() => setActiveStep(1)}
+                onClick={() => navigateToStep(1)}
                 className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
                   activeStep === 1
                     ? theme.activeTab
@@ -191,7 +198,7 @@ export const VisualizerStudio: React.FC = () => {
 
               {/* Step 2 Tab with Dynamic Highlight when Room is Selected */}
               <button
-                onClick={() => setActiveStep(2)}
+                onClick={() => navigateToStep(2)}
                 className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
                   activeStep === 2
                     ? theme.activeTab
@@ -357,7 +364,7 @@ export const VisualizerStudio: React.FC = () => {
                       )}
                     </span>
                     <button
-                      onClick={() => setActiveStep(2)}
+                      onClick={() => navigateToStep(2)}
                       disabled={!roomImage}
                       className={`text-xs disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer flex items-center justify-center gap-2 py-2.5 px-6 font-semibold rounded-full transition-all ${roomImage
                         ? `${theme.primaryBg} ${theme.primaryHoverBg} text-white ring-4 ${theme.primaryRing} ring-offset-2 border ${theme.primaryBorder} shadow-md scale-[1.02]`
@@ -383,106 +390,233 @@ export const VisualizerStudio: React.FC = () => {
               )}
 
               {activeStep === 2 && (
-                <div className={`hairline-card p-5 sm:p-6 bg-white space-y-5 rounded-2xl border shadow-sm transition-all ${theme.cardBorder}`}>
-                  <div className="flex items-center justify-between border-b border-[#e9ecef] pb-3">
-                    <div>
-                      <span className={`font-mono-eyebrow block mb-0.5 font-bold ${theme.primaryText}`}>
-                        STEP 2
-                      </span>
-                      <h3 className="font-bold text-base text-[#101137]">
-                        Select Your {itemLabel}
-                      </h3>
-                      <p className="text-xs text-[#737373] mt-0.5">
-                        {isBed
-                          ? 'Choose a bed model, select size and fabric, then visualize it in your room.'
-                          : 'Choose a sofa model, select seating and fabric, then visualize it in your room.'}
-                      </p>
-                    </div>
-                    {isBed ? (
-                      <div className="w-8 h-8 rounded-full bg-[#f5f2fb] border border-[#ede7f6] flex items-center justify-center shrink-0">
-                        <Bed className="w-4 h-4 text-[#502880]" />
-                      </div>
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#fff7ed] border border-[#fed7aa] flex items-center justify-center shrink-0">
-                        <Armchair className="w-4 h-4 text-[#ea580c]" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Top Action & Immediate Generate Bar (Mobile, Tablet & Desktop Responsive) */}
-                  <div className={`p-3 sm:p-4 rounded-xl border flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-xs transition-all ${theme.softBg} ${theme.cardBorder}`}>
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                <div className="space-y-4">
+                  {/* MOBILE & TABLET STATIC UPPER SECTION (lg:hidden sticky top-14 sm:top-16 z-30) */}
+                  <div
+                    className={`lg:hidden sticky top-14 sm:top-16 z-30 bg-white/98 backdrop-blur-md border rounded-2xl shadow-md p-3 sm:p-3.5 space-y-2.5 transition-all ${theme.softBorder}`}
+                  >
+                    {/* Top Row: Mini Navigation / Status */}
+                    <div className="flex items-center justify-between gap-2">
                       <button
-                        onClick={() => setActiveStep(1)}
-                        className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border bg-white text-xs font-semibold touch-manipulation cursor-pointer transition-colors shadow-2xs shrink-0 ${
-                          isBed
-                            ? 'border-[#ede7f6] text-[#502880] hover:bg-[#f5f2fb]'
-                            : 'border-[#fed7aa] text-[#ea580c] hover:bg-[#fff7ed]'
-                        }`}
+                        type="button"
+                        onClick={() => navigateToStep(1)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4d4d4d] hover:text-[#171717] bg-[#fafafa] border border-[#ebebeb] px-2.5 py-1 rounded-lg cursor-pointer transition-colors shadow-2xs touch-manipulation"
                       >
-                        <span className="hidden sm:inline">← Back to {isBed ? 'Bedroom' : 'Living Room'}</span>
-                        <span className="sm:hidden">← Back</span>
+                        <ArrowLeft className="w-3 h-3" />
+                        <span>← Change Room</span>
                       </button>
 
-                      {/* Stationed Room thumbnail preview */}
-                      {roomImage && (
-                        <div
-                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#ebebeb] bg-neutral-100 shrink-0 shadow-2xs relative group cursor-pointer"
-                          onClick={() => setActiveStep(1)}
-                          title={`Room: ${roomImage.name} (Click to change)`}
-                        >
-                          <img src={roomImage.dataUrl} alt="Room" className="w-full h-full object-cover" />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-mono leading-tight py-0.5">Room</span>
-                        </div>
-                      )}
+                      <span className={`text-[10px] font-bold uppercase tracking-wider font-mono ${theme.primaryText}`}>
+                        {isBed ? 'Bedroom Studio' : 'Living Room Studio'}
+                      </span>
 
-                      {/* Stationed Furniture thumbnail preview */}
-                      {selectedSofa ? (
-                        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs relative">
-                            <img
-                              src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
-                              alt={selectedSofa.name}
-                              className="w-full h-full object-contain"
-                            />
-                            <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-mono leading-tight py-0.5">{itemLabel}</span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                              <span className="text-xs font-bold text-[#101137] truncate">{selectedSofa.name}</span>
-                              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border bg-white shrink-0 ${theme.primaryText}`}>
-                                {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
-                              </span>
-                            </div>
-                            <span className={`text-xs font-mono font-bold ${theme.primaryText}`}>{selectedSofa.price}</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-[#737373] italic">Select a {isBed ? 'bed' : 'sofa'} below</span>
-                      )}
+                      <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        Room Locked
+                      </span>
                     </div>
 
-                    {/* Prominent Instant Generate Button - Visible upfront without any scrolling */}
+                    {/* Side-by-Side Static Previews: Customer's Room + Selected Sofa */}
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                      {/* 1. Customer's Room Card */}
+                      <div
+                        onClick={() => navigateToStep(1)}
+                        className="p-1.5 rounded-xl border border-[#ebebeb] bg-[#fafafa] flex flex-col justify-between cursor-pointer group hover:border-[#171717] transition-all shadow-2xs"
+                        title="Click to change room photo"
+                      >
+                        <div className="relative aspect-16/10 w-full rounded-lg overflow-hidden bg-neutral-100">
+                          {roomImage ? (
+                            <img
+                              src={roomImage.dataUrl}
+                              alt="Customer Room"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[10px] text-[#8f8f8f]">
+                              No room selected
+                            </div>
+                          )}
+                          <span className="absolute bottom-1 left-1 bg-black/75 backdrop-blur-xs text-white text-[8px] font-semibold px-1.5 py-0.2 rounded">
+                            Your Room
+                          </span>
+                          <span className="absolute top-1 right-1 bg-black/60 text-white text-[8px] px-1 py-0.2 rounded hover:bg-black transition-colors">
+                            Change ↺
+                          </span>
+                        </div>
+                        <div className="pt-1 px-0.5 flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-[#171717] truncate max-w-[100px]">
+                            {roomImage?.name || 'Selected Room'}
+                          </span>
+                          <span className="text-[9px] text-emerald-600 font-bold font-mono">Ready ✓</span>
+                        </div>
+                      </div>
+
+                      {/* 2. Selected Sofa / Bed Card */}
+                      <div
+                        className={`p-1.5 rounded-xl border flex flex-col justify-between transition-all shadow-2xs ${
+                          selectedSofa ? `${theme.cardTint} ${theme.cardBorder}` : 'border-dashed border-[#ebebeb] bg-[#fafafa]'
+                        }`}
+                      >
+                        {selectedSofa ? (
+                          <>
+                            <div className="relative aspect-16/10 w-full rounded-lg overflow-hidden bg-white border border-[#ebebeb] p-1 flex items-center justify-center">
+                              <img
+                                src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                                alt={selectedSofa.name}
+                                className="w-full h-full object-contain"
+                              />
+                              <span className={`absolute top-1 right-1 text-[8px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs ${theme.primaryBg}`}>
+                                Selected
+                              </span>
+                            </div>
+                            <div className="pt-1 px-0.5 flex items-center justify-between gap-1">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[10px] font-bold text-[#171717] truncate leading-tight">
+                                  {selectedSofa.name}
+                                </p>
+                                <p className="text-[9px] text-[#737373] truncate">
+                                  {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
+                                </p>
+                              </div>
+                              <span className={`text-[11px] font-bold font-mono shrink-0 ${theme.primaryText}`}>
+                                {selectedSofa.price}
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center text-center p-2">
+                            <Armchair className="w-5 h-5 text-neutral-400 mb-1" />
+                            <span className="text-[10px] font-semibold text-neutral-600">Pick a {itemLabel.toLowerCase()} below</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Generate Visualizer Action Button */}
                     <button
+                      type="button"
                       onClick={handleGenerateClick}
                       disabled={isProcessing || !roomImage || !selectedSofa}
-                      className={`btn-pill-primary w-full md:w-auto px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all flex items-center justify-center gap-2 min-h-[44px] ${theme.btnPrimary}`}
+                      className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-2 cursor-pointer touch-manipulation transition-all min-h-[40px] disabled:opacity-50 disabled:cursor-not-allowed ${theme.btnPrimary}`}
                     >
                       {isProcessing ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           <span>Rendering ({fakeProgress}%)...</span>
                         </>
                       ) : (
                         <>
-                          <Sparkles className={`w-4 h-4 ${theme.sparkleColor}`} />
+                          <Sparkles className={`w-3.5 h-3.5 ${theme.sparkleColor}`} />
                           <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                          {selectedSofa && (
+                            <span className="font-mono text-[11px] opacity-90">• {selectedSofa.price}</span>
+                          )}
                         </>
                       )}
                     </button>
                   </div>
 
-                  <SofaSelector />
+                  {/* SCROLLABLE BELOW SECTION: STEP 2 MAIN CARD */}
+                  <div className={`hairline-card p-4 sm:p-6 bg-white space-y-5 rounded-2xl border shadow-sm transition-all ${theme.cardBorder}`}>
+                    <div className="hidden lg:flex items-center justify-between border-b border-[#e9ecef] pb-3">
+                      <div>
+                        <span className={`font-mono-eyebrow block mb-0.5 font-bold ${theme.primaryText}`}>
+                          STEP 2
+                        </span>
+                        <h3 className="font-bold text-base text-[#101137]">
+                          Select Your {itemLabel}
+                        </h3>
+                        <p className="text-xs text-[#737373] mt-0.5">
+                          {isBed
+                            ? 'Choose a bed model, select size and fabric, then visualize it in your room.'
+                            : 'Choose a sofa model, select seating and fabric, then visualize it in your room.'}
+                        </p>
+                      </div>
+                      {isBed ? (
+                        <div className="w-8 h-8 rounded-full bg-[#f5f2fb] border border-[#ede7f6] flex items-center justify-center shrink-0">
+                          <Bed className="w-4 h-4 text-[#502880]" />
+                        </div>
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-[#fff7ed] border border-[#fed7aa] flex items-center justify-center shrink-0">
+                          <Armchair className="w-4 h-4 text-[#ea580c]" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Top Action & Immediate Generate Bar (Desktop only, mobile has sticky upper section) */}
+                    <div className={`hidden lg:flex p-3 sm:p-4 rounded-xl border flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-xs transition-all ${theme.softBg} ${theme.cardBorder}`}>
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                        <button
+                          onClick={() => navigateToStep(1)}
+                          className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border bg-white text-xs font-semibold touch-manipulation cursor-pointer transition-colors shadow-2xs shrink-0 ${
+                            isBed
+                              ? 'border-[#ede7f6] text-[#502880] hover:bg-[#f5f2fb]'
+                              : 'border-[#fed7aa] text-[#ea580c] hover:bg-[#fff7ed]'
+                          }`}
+                        >
+                          <span className="hidden sm:inline">← Back to {isBed ? 'Bedroom' : 'Living Room'}</span>
+                          <span className="sm:hidden">← Back</span>
+                        </button>
+
+                        {/* Stationed Room thumbnail preview */}
+                        {roomImage && (
+                          <div
+                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#ebebeb] bg-neutral-100 shrink-0 shadow-2xs relative group cursor-pointer"
+                            onClick={() => navigateToStep(1)}
+                            title={`Room: ${roomImage.name} (Click to change)`}
+                          >
+                            <img src={roomImage.dataUrl} alt="Room" className="w-full h-full object-cover" />
+                            <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-mono leading-tight py-0.5">Room</span>
+                          </div>
+                        )}
+
+                        {/* Stationed Furniture thumbnail preview */}
+                        {selectedSofa ? (
+                          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs relative">
+                              <img
+                                src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                                alt={selectedSofa.name}
+                                className="w-full h-full object-contain"
+                              />
+                              <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-mono leading-tight py-0.5">{itemLabel}</span>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                                <span className="text-xs font-bold text-[#101137] truncate">{selectedSofa.name}</span>
+                                <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border bg-white shrink-0 ${theme.primaryText}`}>
+                                  {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
+                                </span>
+                              </div>
+                              <span className={`text-xs font-mono font-bold ${theme.primaryText}`}>{selectedSofa.price}</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[#737373] italic">Select a {isBed ? 'bed' : 'sofa'} below</span>
+                        )}
+                      </div>
+
+                      {/* Prominent Instant Generate Button - Visible upfront without any scrolling */}
+                      <button
+                        onClick={handleGenerateClick}
+                        disabled={isProcessing || !roomImage || !selectedSofa}
+                        className={`btn-pill-primary w-full md:w-auto px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all flex items-center justify-center gap-2 min-h-[44px] ${theme.btnPrimary}`}
+                      >
+                        {isProcessing ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Rendering ({fakeProgress}%)...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className={`w-4 h-4 ${theme.sparkleColor}`} />
+                            <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <SofaSelector />
 
                   {/* Processing Status Banner with Multi-stage Progress tailored to theme */}
                   {isProcessing && (
@@ -552,11 +686,12 @@ export const VisualizerStudio: React.FC = () => {
                     </button>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+          </div>
 
-            {/* Live Session Summary Sidebar (Columns 9-12 on desktop) - STATIONARY CONTROL DECK */}
-            <div className="lg:col-span-4 xl:col-span-4 2xl:col-span-3 relative">
+          {/* Live Session Summary Sidebar (Columns 9-12 on desktop) - STATIONARY CONTROL DECK */}
+          <div className="hidden lg:block lg:col-span-4 xl:col-span-4 2xl:col-span-3 relative">
               <div className="lg:sticky lg:top-20 z-30 space-y-4">
                 <div
                   className={`hairline-card p-4 sm:p-5 bg-white space-y-4 rounded-2xl border shadow-md lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto scrollbar-thin transition-all ${theme.sidebarCard}`}
@@ -792,39 +927,7 @@ export const VisualizerStudio: React.FC = () => {
             </div>
           </div>
         </div>
-
-          {/* Tablet & Mobile Floating Action Bar for effortless generation */}
-          {activeStep === 2 && roomImage && selectedSofa && !isProcessing && (
-            <div className={`lg:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] inset-x-3 sm:inset-x-4 z-40 max-w-lg mx-auto bg-white/95 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-2.5 sm:gap-3 animate-in slide-in-from-bottom duration-300 ${theme.cardBorder}`}>
-              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                <div className={`relative w-10 h-10 rounded-lg overflow-hidden border shrink-0 bg-neutral-100 ${theme.cardBorder}`}>
-                  <img
-                    src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
-                    alt={selectedSofa.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#101137] truncate leading-tight">
-                    {selectedSofa.name}
-                  </p>
-                  <p className={`text-[11px] font-mono font-bold ${theme.primaryText}`}>
-                    {selectedSofa.price}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={runVisualizer}
-                className={`px-4 sm:px-5 py-2.5 text-xs font-bold rounded-full text-white shadow-md shrink-0 flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation transition-all min-h-[42px] ${theme.btnFloating}`}
-              >
-                <Sparkles className={`w-3.5 h-3.5 ${theme.sparkleColor}`} />
-                <span className="hidden xs:inline">Visualize {isBed ? 'Bedroom' : 'Sofa'}</span>
-                <span className="xs:hidden">Visualize</span>
-              </button>
-            </div>
-          )}
-        </div>
+      </div>
       )}
     </section>
   );

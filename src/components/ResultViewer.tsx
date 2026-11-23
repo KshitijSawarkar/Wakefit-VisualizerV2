@@ -370,26 +370,26 @@ export const ResultViewer: React.FC = () => {
           {/* 1. Wall Width */}
           <div className="bg-white p-3.5 rounded-xl border border-[#ebebeb] space-y-1 shadow-2xs">
             <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider block">
-              Estimated Wall Width
+              Wall Width (Edge to Edge)
             </span>
             <div className="font-mono text-lg font-bold text-[#171717]">
               {activeEstimate.estimatedWallWidthFormatted}
             </div>
             <span className="text-[10px] text-[#8f8f8f] block">
-              {Math.round(activeEstimate.estimatedWallWidthInches)}″ back wall span
+              {Math.round(activeEstimate.estimatedWallWidthInches)}″ edge-to-edge wall span
             </span>
           </div>
 
           {/* 2. New Furniture Width */}
           <div className="bg-white p-3.5 rounded-xl border border-[#ebebeb] space-y-1 shadow-2xs">
             <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider block">
-              New {itemLabel} Width
+              {isBed ? 'New Bed Width' : 'Exact Sofa Length'}
             </span>
             <div className={`font-mono text-lg font-bold ${isBed ? 'text-[#502880]' : 'text-[#ea580c]'}`}>
-              {parsedFurn.formatted}
+              {isBed ? parsedFurn.formatted : (parsedFurn.lengthFormatted || parsedFurn.formatted)}
             </div>
-            <span className="text-[10px] text-[#8f8f8f] block truncate">
-              {selectedSofa.name}
+            <span className="text-[10px] text-[#8f8f8f] block truncate" title={parsedFurn.fullSpecs || selectedSofa.name}>
+              {parsedFurn.fullSpecs ? `${parsedFurn.fullSpecs} • ${selectedSofa.name}` : selectedSofa.name}
             </span>
           </div>
 
@@ -407,7 +407,7 @@ export const ResultViewer: React.FC = () => {
               />
             </div>
             <span className="text-[10px] text-[#8f8f8f] block">
-              Occupies ~{fit.coveragePct}% of wall span
+              Occupies ~{fit.coveragePct}% of edge-to-edge wall
             </span>
           </div>
 
