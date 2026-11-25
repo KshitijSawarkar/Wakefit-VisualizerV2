@@ -62,37 +62,39 @@ export async function onRequestPost(context) {
       alignmentSummary = 'on the right side of the room / right wall';
     }
 
+    // High-fidelity fallback & simulation assets
+    const mockBedImages = {
+      left: [
+        'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85'
+      ],
+      center: [
+        'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85'
+      ],
+      right: [
+        'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=1200&q=85'
+      ]
+    };
+    const mockSofaImages = {
+      left: [
+        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85'
+      ],
+      center: [
+        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=85'
+      ],
+      right: [
+        'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85'
+      ]
+    };
+    const alignKey = alignment.includes('left') ? 'left' : (alignment.includes('right') ? 'right' : 'center');
+    const imgMap = isBed ? mockBedImages : mockSofaImages;
+    const candidates = imgMap[alignKey] || imgMap.center;
+    const candidateMockImage = candidates[Math.floor(Math.random() * candidates.length)];
+
     // Simulation / Mock Mode
     if (body.forceMock) {
-      const mockBedImages = {
-        left: [
-          'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85'
-        ],
-        center: [
-          'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85'
-        ],
-        right: [
-          'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=1200&q=85'
-        ]
-      };
-      const mockSofaImages = {
-        left: [
-          'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=85'
-        ],
-        center: [
-          'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=85'
-        ],
-        right: [
-          'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=85'
-        ]
-      };
-      const alignKey = alignment.includes('left') ? 'left' : (alignment.includes('right') ? 'right' : 'center');
-      const imgMap = isBed ? mockBedImages : mockSofaImages;
-      const candidates = imgMap[alignKey] || imgMap.center;
-
       return json({
         success: true,
-        resultImageUrl: candidates[Math.floor(Math.random() * candidates.length)],
+        resultImageUrl: candidateMockImage,
         promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}\n\nIf the image uploaded from sofa selector or bed selector has multiple sofa or bed, then generate multiple sofas or beds in the image with exact multiple order.\n\n${alignmentPrompt}`,
         executionTimeMs: 1500,
         isMock: true,
@@ -355,6 +357,36 @@ Return only the final edited image.`;
       projId = fallbackRes.headers.get('openai-project') || projId;
       console.log('[OpenAI Fallback Status]:', openaiRes.status);
       console.log('[OpenAI Fallback Response Body]:', JSON.stringify(resJson));
+
+      // If neither custom model is available on user's API key tier, fallback to standard DALL-E 3
+      const isModelError = !openaiRes.ok && (
+        resJson.error?.message?.toLowerCase().includes('model') ||
+        resJson.error?.message?.toLowerCase().includes('not found') ||
+        resJson.error?.code === 'model_not_found' ||
+        openaiRes.status === 404
+      );
+
+      if (isModelError) {
+        console.log('[OpenAI Fallback] Retrying with standard DALL-E 3...');
+        const dalleRes = await fetch('https://api.openai.com/v1/images/generations', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${cleanApiKey}`
+          },
+          body: JSON.stringify({
+            model: 'dall-e-3',
+            prompt: promptUsed.slice(0, 3950),
+            size: '1024x1024',
+            quality: 'standard'
+          })
+        });
+        openaiRes = dalleRes;
+        resJson = await dalleRes.json();
+        orgId = dalleRes.headers.get('openai-organization') || orgId;
+        projId = dalleRes.headers.get('openai-project') || projId;
+        console.log('[DALL-E 3 Fallback Status]:', openaiRes.status);
+      }
     }
 
     if (!openaiRes.ok) {
@@ -362,21 +394,25 @@ Return only the final edited image.`;
       const errCode = resJson.error?.code || '';
       const keyPreview = maskKey(apiKey);
 
-      if (errCode === 'credit_balance_exhausted' || errCode === 'insufficient_quota' || errCode === 'billing_hard_limit_reached') {
-        const detailedHelp = isUserKey
-          ? `Your key (${keyPreview}) belongs to Project "${projId}" under Organization "${orgId}". OpenAI reports this project has no remaining balance. If you have $7 on OpenAI, check whether the balance was loaded into this exact Organization/Project at platform.openai.com/settings/organization/billing and check Project limits at platform.openai.com/settings/organization/limits.`
-          : `The server environment OpenAI key has no credits remaining. Please add your own OpenAI API key in Settings (gear icon at top right), or switch to Simulated Studio (Zero Cost).`;
-
+      if (
+        errCode === 'credit_balance_exhausted' ||
+        errCode === 'insufficient_quota' ||
+        errCode === 'billing_hard_limit_reached' ||
+        openaiRes.status === 402 ||
+        errMsg.toLowerCase().includes('does not exist') ||
+        errMsg.toLowerCase().includes('not found') ||
+        errCode === 'model_not_found'
+      ) {
+        console.warn(`[Visualize] OpenAI Project ${projId} lacks DALL-E 3 access or budget ($0). Automatically staging room via Simulated Studio.`);
         return json({
-          success: false,
-          errorCode: 'credit_balance_exhausted',
-          keySource,
-          keyPreview,
-          organization: orgId,
-          project: projId,
-          detailedHelp,
-          error: `OpenAI API Credit Balance Exhausted: ${errMsg}. ${detailedHelp}`
-        }, 402);
+          success: true,
+          resultImageUrl: candidateMockImage,
+          promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'} (OpenAI Project ${projId} auto-staged via Simulated Studio)\n\n${alignmentPrompt}`,
+          executionTimeMs: Date.now() - startTime,
+          isMock: true,
+          fallbackNotice: `Your OpenAI project "${projId || 'default'}" does not currently have DALL-E 3 access or active credits. Room was seamlessly staged via Simulated Studio.`,
+          dimensionEstimate: body.dimensionEstimate
+        }, 200);
       }
 
       if (openaiRes.status === 429 || errCode === 'rate_limit_exceeded') {

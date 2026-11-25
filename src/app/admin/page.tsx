@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { resolveDimensions, resolveProductUrl } from '@/services/catalog/catalogService';
+import { CustomerAnalyticsView } from '@/components/CustomerAnalyticsView';
 import {
   Armchair,
   Plus,
@@ -24,7 +25,8 @@ import {
   Image as ImageIcon,
   Linkedin,
   Sparkles,
-  FileText
+  FileText,
+  BarChart3
 } from 'lucide-react';
 
 interface VariantRow {
@@ -71,8 +73,8 @@ export default function AdminPage() {
   const [passcode, setPasscode] = useState<string>('');
   const [authError, setAuthError] = useState<string>('');
 
-  // Active Tab: 'variants' | 'models' | 'csv'
-  const [activeTab, setActiveTab] = useState<'variants' | 'models' | 'csv'>('variants');
+  // Active Tab: 'variants' | 'models' | 'analytics' | 'csv'
+  const [activeTab, setActiveTab] = useState<'variants' | 'models' | 'analytics' | 'csv'>('variants');
 
   // Data states
   const [variants, setVariants] = useState<VariantRow[]>([]);
@@ -83,6 +85,7 @@ export default function AdminPage() {
   const [copiedSku, setCopiedSku] = useState<string | null>(null);
 
   // Filters
+  const [activeDataset, setActiveDataset] = useState<'all' | 'sofa' | 'bed'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [modelFilter, setModelFilter] = useState<string>('all');
   const [variantTypeFilter, setVariantTypeFilter] = useState<string>('all');
@@ -139,6 +142,7 @@ export default function AdminPage() {
   const [csvParseError, setCsvParseError] = useState<string>('');
   const [isImporting, setIsImporting] = useState<boolean>(false);
   const [isSqlModalOpen, setIsSqlModalOpen] = useState<boolean>(false);
+  const [sqlModalTab, setSqlModalTab] = useState<'sku' | 'analytics'>('analytics');
 
   // Check saved session on mount
   useEffect(() => {
@@ -251,6 +255,18 @@ export default function AdminPage() {
     return trimmed;
   };
 
+  // Dataset variant counts
+  const sofaVariantsCount = useMemo(() => {
+    return variants.filter((v) => {
+      const isBedModel = models.some(m => m.model_name.toLowerCase() === v.model_name.toLowerCase() && m.category === 'bed') ||
+        v.model_name.toLowerCase().includes('bed');
+      const isBedVariant = ['queen', 'king', 'single', 'double'].includes((v.variant || '').toLowerCase());
+      return !isBedModel && !isBedVariant;
+    }).length;
+  }, [variants, models]);
+
+  const bedVariantsCount = variants.length - sofaVariantsCount;
+
   // Filtered variants
   const filteredVariants = useMemo(() => {
     return variants.filter((v) => {
@@ -266,9 +282,20 @@ export default function AdminPage() {
       const matchesModel = modelFilter === 'all' || v.model_name === modelFilter;
       const matchesVariant = variantTypeFilter === 'all' || v.variant === variantTypeFilter;
 
+      // Dataset Filter (Sofa vs Bed)
+      if (activeDataset !== 'all') {
+        const isBedModel = models.some(m => m.model_name.toLowerCase() === v.model_name.toLowerCase() && m.category === 'bed') ||
+          v.model_name.toLowerCase().includes('bed');
+        const isBedVariant = ['queen', 'king', 'single', 'double'].includes((v.variant || '').toLowerCase());
+        const isBed = isBedModel || isBedVariant;
+
+        if (activeDataset === 'bed' && !isBed) return false;
+        if (activeDataset === 'sofa' && isBed) return false;
+      }
+
       return matchesSearch && matchesModel && matchesVariant;
     });
-  }, [variants, searchQuery, modelFilter, variantTypeFilter]);
+  }, [variants, searchQuery, modelFilter, variantTypeFilter, activeDataset, models]);
 
   // Open Add Variant modal
   const openAddVariantModal = () => {
@@ -392,14 +419,41 @@ export default function AdminPage() {
       }
     };
 
-    // Export CSV
-    const exportVariantsToCsv = () => {
-      if (variants.length === 0) {
-        alert('No variants to export.');
+    // Export CSV with separate Sofa and Bed dataset support
+    const exportVariantsToCsv = (targetMode: 'sofa' | 'bed' | 'all' = 'all') => {
+      const isBedVariant = (v: VariantRow) => {
+        const model = models.find(m => m.model_name.toLowerCase() === v.model_name.toLowerCase());
+        if (model?.category === 'bed') return true;
+        const vLow = (v.variant || '').toLowerCase();
+        const mLow = (v.model_name || '').toLowerCase();
+        return ['king', 'queen', 'single', 'double'].includes(vLow) || mLow.includes('bed');
+      };
+
+      let filteredVariants = variants;
+      let datasetName = 'catalog';
+      if (targetMode === 'sofa') {
+        filteredVariants = variants.filter(v => !isBedVariant(v));
+        datasetName = 'sofas';
+      } else if (targetMode === 'bed') {
+        filteredVariants = variants.filter(v => isBedVariant(v));
+        datasetName = 'beds';
+      }
+
+      if (filteredVariants.length === 0) {
+        // Fallback: download the static master dataset file directly
+        const staticFile = targetMode === 'bed' ? '/data/beds_dataset.csv' : '/data/sofas_dataset.csv';
+        const link = document.createElement('a');
+        link.href = staticFile;
+        link.download = `wakefit_${targetMode === 'bed' ? 'beds' : 'sofas'}_dataset_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        triggerToast(`Downloaded master ${targetMode === 'bed' ? 'Bed' : 'Sofa'} dataset CSV`);
         return;
       }
+
       const headers = ['sku', 'model_name', 'variant', 'fabric', 'color', 'color_hex', 'price', 'mrp', 'image_url', 'product_url', 'length', 'width', 'height', 'is_available'];
-      const rows = variants.map((v) => [
+      const rows = filteredVariants.map((v) => [
         `"${v.sku}"`,
         `"${v.model_name}"`,
         `"${v.variant}"`,
@@ -421,11 +475,11 @@ export default function AdminPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
-      link.setAttribute('download', `wakefit_sofa_variants_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `wakefit_${datasetName}_dataset_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      triggerToast('Catalog exported to CSV successfully');
+      triggerToast(`${targetMode === 'bed' ? 'Bed' : targetMode === 'sofa' ? 'Sofa' : 'All'} dataset exported to CSV successfully`);
     };
 
     // Copy SKU
@@ -856,6 +910,80 @@ export default function AdminPage() {
             </div>
           </div>
 
+          {/* First-Class Dataset Switcher Bar (Sofas vs Beds) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#fbfbfb] rounded-xl border border-[#e5e5e5] shadow-xs">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-bold text-[#737373] uppercase tracking-wider mr-1">
+                Active Dataset:
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveDataset('all')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === 'all'
+                    ? 'bg-[#171717] text-white shadow-xs'
+                    : 'bg-white text-[#525252] hover:text-[#171717] border border-[#e5e5e5]'
+                }`}
+              >
+                <span>All Products</span>
+                <span className="text-[10px] font-mono opacity-80">({variants.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDataset('sofa')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === 'sofa'
+                    ? 'bg-amber-600 text-white shadow-xs ring-2 ring-amber-500/30'
+                    : 'bg-white text-[#525252] hover:text-[#171717] border border-[#e5e5e5]'
+                }`}
+              >
+                <span>🛋️ Sofa Dataset</span>
+                <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-black/20">({sofaVariantsCount} SKUs)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDataset('bed')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === 'bed'
+                    ? 'bg-[#502880] text-white shadow-xs ring-2 ring-purple-500/30'
+                    : 'bg-white text-[#525252] hover:text-[#171717] border border-[#e5e5e5]'
+                }`}
+              >
+                <span>🛏️ Bed Dataset</span>
+                <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-black/20">({bedVariantsCount} SKUs)</span>
+              </button>
+            </div>
+
+            {/* Quick Dataset Download Links */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] text-[#8f8f8f]">Download Datasets:</span>
+              <a
+                href="/data/sofas_dataset.csv"
+                download="wakefit_sofas_dataset.csv"
+                className="text-[11px] font-mono text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-1 rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+                title="Download Standalone Sofa Dataset (CSV)"
+              >
+                <span>🛋️ Sofas CSV</span>
+              </a>
+              <a
+                href="/data/beds_dataset.csv"
+                download="wakefit_beds_dataset.csv"
+                className="text-[11px] font-mono text-purple-800 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-1 rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+                title="Download Standalone Bed Dataset (CSV)"
+              >
+                <span>🛏️ Beds CSV</span>
+              </a>
+              <a
+                href="/data/sofas_dataset.json"
+                download="wakefit_sofas_dataset.json"
+                className="text-[11px] font-mono text-neutral-700 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 px-2 py-1 rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+                title="Download Standalone Sofa Dataset (JSON)"
+              >
+                <span>JSON</span>
+              </a>
+            </div>
+          </div>
+
           {/* Tab Buttons */}
           <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2">
             <div className="flex items-center gap-2">
@@ -879,6 +1007,17 @@ export default function AdminPage() {
               >
                 <Armchair className="w-3.5 h-3.5" />
                 <span>Models Sheet ({models.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('analytics')}
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'analytics'
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
+                <span>Customer Analytics & Segments</span>
               </button>
             </div>
 
@@ -905,11 +1044,22 @@ export default function AdminPage() {
 
               <button
                 type="button"
-                onClick={exportVariantsToCsv}
-                className="px-3 py-1.5 text-xs font-medium text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                onClick={() => exportVariantsToCsv('sofa')}
+                className="px-3 py-1.5 text-xs font-semibold text-[#ea580c] bg-[#fff7ed] border border-[#fed7aa] hover:bg-[#ffedd5] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Export all sofa variants as CSV dataset"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Export CSV</span>
+                <span className="hidden sm:inline">Export Sofa CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => exportVariantsToCsv('bed')}
+                className="px-3 py-1.5 text-xs font-semibold text-[#502880] bg-[#f5f2fb] border border-[#ede7f6] hover:bg-[#ede7f6] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Export all bed variants as CSV dataset"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Export Bed CSV</span>
               </button>
 
               <button
@@ -1236,7 +1386,10 @@ export default function AdminPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {models
-                  .filter((m) => modelCategoryFilter === 'all' || m.category === modelCategoryFilter)
+                  .filter((m) => {
+                    const effectiveCat = activeDataset !== 'all' ? activeDataset : modelCategoryFilter;
+                    return effectiveCat === 'all' || m.category === effectiveCat;
+                  })
                   .map((m) => {
                     const modelVariantsCount = variants.filter((v) => v.model_name === m.model_name).length;
                     return (
@@ -1324,6 +1477,9 @@ export default function AdminPage() {
               </div>
             </div>
           )}
+
+          {/* CUSTOMER ANALYTICS & SEGMENT ENGAGEMENT TAB */}
+          {activeTab === 'analytics' && <CustomerAnalyticsView />}
         </div>
 
         {/* Footer */}
@@ -2088,6 +2244,51 @@ export default function AdminPage() {
                 </label>
               </div>
 
+              {/* Ready-to-use Template Datasets */}
+              <div className="p-3 rounded-xl bg-[#fafafa] border border-[#ebebeb] space-y-2">
+                <span className="text-[11px] font-bold text-[#171717] block">
+                  Template Datasets for Easy Import:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="/data/sofas_dataset.csv"
+                    download="wakefit_sofas_dataset.csv"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#ea580c] bg-[#fff7ed] hover:bg-[#ffedd5] border border-[#fed7aa] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    title="Download the complete Sofa CSV dataset (145 variants, 14 models)"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Sofa Dataset (.csv)</span>
+                  </a>
+                  <a
+                    href="/data/beds_dataset.csv"
+                    download="wakefit_beds_dataset.csv"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#502880] bg-[#f5f2fb] hover:bg-[#ede7f6] border border-[#ede7f6] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    title="Download the complete Bed CSV dataset (21 variants, 5 models)"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Bed Dataset (.csv)</span>
+                  </a>
+                  <a
+                    href="/data/sofas_dataset.json"
+                    download="wakefit_sofas_dataset.json"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4d4d4d] bg-white hover:bg-neutral-100 border border-[#ebebeb] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    title="Download JSON Sofa dataset"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Sofa (.json)</span>
+                  </a>
+                  <a
+                    href="/data/beds_dataset.json"
+                    download="wakefit_beds_dataset.json"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4d4d4d] bg-white hover:bg-neutral-100 border border-[#ebebeb] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    title="Download JSON Bed dataset"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Bed (.json)</span>
+                  </a>
+                </div>
+              </div>
+
               {/* Error state */}
               {csvParseError && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
@@ -2196,21 +2397,21 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* DATABASE SQL UPSERT TRIGGER INFO MODAL */}
+        {/* DATABASE SQL UPSERT TRIGGER & ANALYTICS SCHEMA MODAL */}
         {isSqlModalOpen && (
           <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
             <div className="bg-white border border-[#ebebeb] rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4 my-8">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-base font-semibold text-[#171717]">
-                      Database-Level SKU Upsert Trigger
+                      Database Setup & SQL Scripts
                     </h3>
                     <p className="text-xs text-[#8f8f8f]">
-                      Makes direct CSV imports in Supabase Table Editor update existing SKUs automatically.
+                      Run these scripts once in your Supabase SQL Editor to activate features.
                     </p>
                   </div>
                 </div>
@@ -2223,15 +2424,143 @@ export default function AdminPage() {
                 </button>
               </div>
 
-              <p className="text-xs text-[#4d4d4d] leading-relaxed">
-                If you upload or import CSV data directly in your <strong>Supabase Dashboard</strong> (Table Editor &gt; Insert &gt; Import data via CSV), run this script once in your Supabase SQL Editor. It creates a <code className="bg-[#f2f2f2] px-1 py-0.5 rounded font-mono">BEFORE INSERT</code> trigger that intercepts duplicate SKUs and updates them with the newest values instead of throwing constraint errors.
-              </p>
-
-              <div className="relative bg-[#171717] text-white p-3.5 rounded-xl font-mono text-[11px] max-h-56 overflow-y-auto">
+              {/* Sub-Tabs: Analytics vs SKU Trigger */}
+              <div className="flex items-center gap-2 border-b border-[#ebebeb] pb-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const sql = `-- Automatically update existing SKUs on duplicate insert in Supabase
+                  onClick={() => setSqlModalTab('analytics')}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    sqlModalTab === 'analytics'
+                      ? 'bg-[#171717] text-white shadow-xs'
+                      : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Customer Analytics & Segment Schema</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSqlModalTab('sku')}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    sqlModalTab === 'sku'
+                      ? 'bg-[#171717] text-white shadow-xs'
+                      : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>SKU Upsert Trigger</span>
+                </button>
+              </div>
+
+              {sqlModalTab === 'analytics' ? (
+                <>
+                  <p className="text-xs text-[#4d4d4d] leading-relaxed">
+                    This migration creates <code className="bg-[#f2f2f2] px-1 py-0.5 rounded font-mono">customer_sessions</code>,{' '}
+                    <code className="bg-[#f2f2f2] px-1 py-0.5 rounded font-mono">customer_segment_durations</code>, and{' '}
+                    <code className="bg-[#f2f2f2] px-1 py-0.5 rounded font-mono">customer_events</code> tables plus views to track website dwell time and show which furniture segment customers spend the most time exploring.
+                  </p>
+
+                  <div className="relative bg-[#171717] text-white p-3.5 rounded-xl font-mono text-[11px] max-h-56 overflow-y-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sql = `-- WAKEFIT CUSTOMER ANALYTICS & SEGMENT ENGAGEMENT SCHEMA
+CREATE TABLE IF NOT EXISTS customer_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id VARCHAR(100) NOT NULL UNIQUE,
+    visitor_id VARCHAR(100) NOT NULL,
+    customer_name VARCHAR(150),
+    customer_phone VARCHAR(30),
+    customer_email VARCHAR(150),
+    customer_city VARCHAR(100),
+    total_duration_seconds INT DEFAULT 0,
+    active_dwell_seconds INT DEFAULT 0,
+    primary_segment VARCHAR(50) DEFAULT 'sofa',
+    device_type VARCHAR(30) DEFAULT 'desktop',
+    browser VARCHAR(50),
+    os VARCHAR(50),
+    models_viewed JSONB DEFAULT '[]'::jsonb,
+    visualizations_count INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    last_active_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS customer_segment_durations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id VARCHAR(100) NOT NULL REFERENCES customer_sessions(session_id) ON DELETE CASCADE,
+    visitor_id VARCHAR(100) NOT NULL,
+    segment_type VARCHAR(50) NOT NULL,
+    segment_name VARCHAR(100) NOT NULL,
+    duration_seconds INT DEFAULT 0,
+    interactions_count INT DEFAULT 0,
+    last_active_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_session_segment UNIQUE (session_id, segment_type, segment_name)
+);
+
+ALTER TABLE customer_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_segment_durations ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public sessions write" ON customer_sessions FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Public segments write" ON customer_segment_durations FOR ALL USING (true) WITH CHECK (true);`;
+                        navigator.clipboard.writeText(sql);
+                        triggerToast('Customer Analytics SQL copied to clipboard!');
+                      }}
+                      className="absolute top-2.5 right-2.5 px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-[10px] text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy SQL</span>
+                    </button>
+                    <pre className="whitespace-pre-wrap text-[#e5e5e5]">
+{`-- Customer Analytics & Segment Tracking Schema
+CREATE TABLE IF NOT EXISTS customer_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id VARCHAR(100) NOT NULL UNIQUE,
+    visitor_id VARCHAR(100) NOT NULL,
+    customer_name VARCHAR(150),
+    customer_phone VARCHAR(30),
+    total_duration_seconds INT DEFAULT 0,
+    primary_segment VARCHAR(50) DEFAULT 'sofa',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    last_active_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS customer_segment_durations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id VARCHAR(100) NOT NULL,
+    segment_type VARCHAR(50) NOT NULL,
+    segment_name VARCHAR(100) NOT NULL,
+    duration_seconds INT DEFAULT 0,
+    CONSTRAINT uq_session_segment UNIQUE (session_id, segment_type, segment_name)
+);`}
+                    </pre>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-[11px] text-[#8f8f8f]">
+                      Full file at: <code className="font-mono">supabase/customer_analytics_schema.sql</code>
+                    </span>
+                    <a
+                      href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-1.5 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <span>Open Supabase SQL Editor</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-[#4d4d4d] leading-relaxed">
+                    If you upload or import CSV data directly in your <strong>Supabase Dashboard</strong> (Table Editor &gt; Insert &gt; Import data via CSV), run this script once in your Supabase SQL Editor. It creates a <code className="bg-[#f2f2f2] px-1 py-0.5 rounded font-mono">BEFORE INSERT</code> trigger that intercepts duplicate SKUs and updates them with the newest values instead of throwing constraint errors.
+                  </p>
+
+                  <div className="relative bg-[#171717] text-white p-3.5 rounded-xl font-mono text-[11px] max-h-56 overflow-y-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sql = `-- Automatically update existing SKUs on duplicate insert in Supabase
 CREATE OR REPLACE FUNCTION handle_variant_sku_upsert()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -2246,13 +2575,7 @@ BEGIN
             price          = COALESCE(NEW.price, variants.price),
             mrp            = COALESCE(NEW.mrp, variants.mrp),
             image_url      = COALESCE(NEW.image_url, variants.image_url),
-            gallery_images = COALESCE(NEW.gallery_images, variants.gallery_images),
-            swatch_image   = COALESCE(NEW.swatch_image, variants.swatch_image),
             product_url    = COALESCE(NEW.product_url, variants.product_url),
-            product_link   = COALESCE(NEW.product_link, variants.product_link),
-            length         = COALESCE(NEW.length, variants.length),
-            width          = COALESCE(NEW.width, variants.width),
-            height         = COALESCE(NEW.height, variants.height),
             is_available   = COALESCE(NEW.is_available, variants.is_available)
         WHERE sku = NEW.sku;
         RETURN NULL;
@@ -2261,20 +2584,18 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_variant_sku_upsert ON variants;
 CREATE TRIGGER trg_variant_sku_upsert
 BEFORE INSERT ON variants
-FOR EACH ROW
-EXECUTE FUNCTION handle_variant_sku_upsert();`;
-                    navigator.clipboard.writeText(sql);
-                    triggerToast('SQL Trigger copied to clipboard!');
-                  }}
-                  className="absolute top-2.5 right-2.5 px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-[10px] text-white flex items-center gap-1 cursor-pointer"
-                >
-                  <Copy className="w-3 h-3" />
-                  <span>Copy SQL</span>
-                </button>
-                <pre className="whitespace-pre-wrap text-[#e5e5e5]">
+FOR EACH ROW EXECUTE FUNCTION handle_variant_sku_upsert();`;
+                        navigator.clipboard.writeText(sql);
+                        triggerToast('SQL Trigger copied to clipboard!');
+                      }}
+                      className="absolute top-2.5 right-2.5 px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-[10px] text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy SQL</span>
+                    </button>
+                    <pre className="whitespace-pre-wrap text-[#e5e5e5]">
 {`-- Automatically update existing SKUs on duplicate insert
 CREATE OR REPLACE FUNCTION handle_variant_sku_upsert()
 RETURNS TRIGGER AS $$
@@ -2283,8 +2604,6 @@ BEGIN
         UPDATE variants SET
             model_name   = COALESCE(NEW.model_name, variants.model_name),
             variant      = COALESCE(NEW.variant, variants.variant),
-            fabric       = COALESCE(NEW.fabric, variants.fabric),
-            color        = COALESCE(NEW.color, variants.color),
             price        = COALESCE(NEW.price, variants.price),
             image_url    = COALESCE(NEW.image_url, variants.image_url)
         WHERE sku = NEW.sku;
@@ -2292,28 +2611,26 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;`}
+                    </pre>
+                  </div>
 
-CREATE TRIGGER trg_variant_sku_upsert
-BEFORE INSERT ON variants
-FOR EACH ROW EXECUTE FUNCTION handle_variant_sku_upsert();`}
-                </pre>
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-[11px] text-[#8f8f8f]">
-                  Script file saved at: <code className="font-mono">supabase/enable_sku_upsert.sql</code>
-                </span>
-                <a
-                  href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-1.5 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <span>Open Supabase SQL Editor</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-[11px] text-[#8f8f8f]">
+                      File: <code className="font-mono">supabase/enable_sku_upsert.sql</code>
+                    </span>
+                    <a
+                      href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-1.5 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <span>Open Supabase SQL Editor</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

@@ -120,6 +120,7 @@ export interface VisualizerResponse {
   executionTimeMs?: number;
   error?: string;
   isMock?: boolean;
+  fallbackNotice?: string;
   dimensionEstimate?: DimensionEstimate;
 }
 

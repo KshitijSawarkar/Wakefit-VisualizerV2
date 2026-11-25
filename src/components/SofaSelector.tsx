@@ -23,7 +23,8 @@ import {
   ChevronUp,
   Maximize2,
   Minimize2,
-  Smartphone
+  Smartphone,
+  ArrowLeft
 } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import {
@@ -31,6 +32,7 @@ import {
   groupVariantsByCategory,
   SofaVariantCategory
 } from '@/utils/variantCategorizer';
+import { analyticsTracker } from '@/services/analytics/analyticsTracker';
 
 const SOFA_CATEGORIES: { label: string; value: SofaCategory }[] = [
   { label: 'All Sofas', value: 'all' },
@@ -650,6 +652,11 @@ export const SofaSelector: React.FC = () => {
   const handleSelectItem = (item: SofaItem) => {
     setCustomSofaImage(null);
     setShowCatalogFilters(false);
+    analyticsTracker.setModel(item.name);
+    analyticsTracker.trackEvent('select_model', 'model', item.name, {
+      category: isBed ? 'bed' : 'sofa',
+      style: item.style
+    });
     let itemToSelect = item;
 
     // If active filters match a specific variant or category, pre-select that matching variant
@@ -816,6 +823,30 @@ export const SofaSelector: React.FC = () => {
 
   return (
     <div className="w-full space-y-5">
+      {/* Step Navigation Bar: Return to Room Selection */}
+      <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#fafafa] border border-[#ebebeb] shadow-2xs">
+        <button
+          type="button"
+          onClick={() => {
+            useVisualizerStore.getState().setActiveStep(1);
+            const el = document.getElementById('studio');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border shadow-2xs hover:shadow-xs transition-all cursor-pointer touch-manipulation group ${
+            isBed
+              ? 'border-[#ede7f6] text-[#502880] hover:bg-[#f5f2fb]'
+              : 'border-[#fed7aa] text-[#ea580c] hover:bg-[#fff7ed]'
+          }`}
+          title="Return to room selection and upload"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+          <span>← Back to Room Selector</span>
+        </button>
+        <span className="text-[11px] font-medium text-[#737373] hidden sm:inline">
+          Step 2 of 2: Select & Customize {isBed ? 'Bed' : 'Sofa'}
+        </span>
+      </div>
+
       {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
       {selectedSofa && !customSofaImage && selectedSofa.options && selectedSofa.options.length > 0 && (
         <div className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 animate-in fade-in duration-300 ${theme.configBg}`}>

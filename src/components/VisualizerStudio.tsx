@@ -6,6 +6,7 @@ import { RoomUploader } from './RoomUploader';
 import { SofaSelector } from './SofaSelector';
 import { ResultViewer } from './ResultViewer';
 import { GeneratingLoadingScreen } from './GeneratingLoadingScreen';
+import { analyticsTracker } from '@/services/analytics/analyticsTracker';
 import {
   Armchair,
   Bed,
@@ -126,6 +127,21 @@ export const VisualizerStudio: React.FC = () => {
     }
     return () => clearInterval(interval);
   }, [isProcessing]);
+
+  // Sync customer analytics tracker with active category, step, and model
+  useEffect(() => {
+    analyticsTracker.setCategory(mode);
+  }, [mode]);
+
+  useEffect(() => {
+    analyticsTracker.setFunnelStep(activeStep);
+  }, [activeStep]);
+
+  useEffect(() => {
+    if (selectedSofa?.name) {
+      analyticsTracker.setModel(selectedSofa.name);
+    }
+  }, [selectedSofa?.name]);
 
   const getProgressStageLabel = (progress: number) => {
     if (isBed) {
@@ -400,10 +416,11 @@ export const VisualizerStudio: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => navigateToStep(1)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4d4d4d] hover:text-[#171717] bg-[#fafafa] border border-[#ebebeb] px-2.5 py-1 rounded-lg cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#171717] bg-white border border-[#d4d4d4] hover:border-[#171717] px-3 py-1.5 rounded-xl cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                        title="Back to Room Selector"
                       >
-                        <ArrowLeft className="w-3 h-3" />
-                        <span>← Change Room</span>
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>← Back to Room Selector</span>
                       </button>
 
                       <span className={`text-[10px] font-bold uppercase tracking-wider font-mono ${theme.primaryText}`}>
@@ -547,15 +564,17 @@ export const VisualizerStudio: React.FC = () => {
                     <div className={`hidden lg:flex p-3 sm:p-4 rounded-xl border flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-xs transition-all ${theme.softBg} ${theme.cardBorder}`}>
                       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                         <button
+                          type="button"
                           onClick={() => navigateToStep(1)}
-                          className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border bg-white text-xs font-semibold touch-manipulation cursor-pointer transition-colors shadow-2xs shrink-0 ${
+                          className={`px-3.5 py-2 rounded-xl border bg-white text-xs font-bold touch-manipulation cursor-pointer transition-colors shadow-2xs shrink-0 flex items-center gap-1.5 ${
                             isBed
                               ? 'border-[#ede7f6] text-[#502880] hover:bg-[#f5f2fb]'
                               : 'border-[#fed7aa] text-[#ea580c] hover:bg-[#fff7ed]'
                           }`}
+                          title="Back to Room Selector"
                         >
-                          <span className="hidden sm:inline">← Back to {isBed ? 'Bedroom' : 'Living Room'}</span>
-                          <span className="sm:hidden">← Back</span>
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          <span>← Back to Room Selector</span>
                         </button>
 
                         {/* Stationed Room thumbnail preview */}
@@ -656,13 +675,16 @@ export const VisualizerStudio: React.FC = () => {
                   {/* Action Bar with Primary "Visualizer" Button */}
                   <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-[#e9ecef] gap-3">
                     <button
-                      onClick={() => setActiveStep(1)}
-                      className={`px-4 py-2 rounded-lg border bg-white text-xs font-semibold touch-manipulation cursor-pointer transition-colors shadow-2xs ${isBed
+                      type="button"
+                      onClick={() => navigateToStep(1)}
+                      className={`px-4 py-2.5 rounded-xl border bg-white text-xs font-bold touch-manipulation cursor-pointer transition-colors shadow-2xs flex items-center gap-1.5 ${isBed
                           ? 'border-[#ede7f6] text-[#502880] hover:bg-[#f5f2fb]'
                           : 'border-[#fed7aa] text-[#ea580c] hover:bg-[#fff7ed]'
                         }`}
+                      title="Back to Room Selector"
                     >
-                      ← Back to {isBed ? 'Bedroom' : 'Living Room'}
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>← Back to Room Selector</span>
                     </button>
 
                     <button

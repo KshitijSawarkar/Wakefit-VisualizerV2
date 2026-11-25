@@ -113,7 +113,7 @@ export function parseFurnitureDimensions(item?: SofaItem | null, isBed: boolean 
   if (rawDim) {
     // Check for explicit "L" marker for length
     const lMatch = rawDim.match(/(\d+(?:\.\d+)?)\s*["″]?\s*(?:in)?\s*L\b/i) ||
-                   rawDim.match(/\bL\s*[:=×x]?\s*(\d+(?:\.\d+)?)/i);
+      rawDim.match(/\bL\s*[:=×x]?\s*(\d+(?:\.\d+)?)/i);
     if (lMatch) {
       const v = parseFloat(lMatch[1]);
       if (!isNaN(v) && v >= 24 && v <= 160) lengthVal = v;
@@ -121,7 +121,7 @@ export function parseFurnitureDimensions(item?: SofaItem | null, isBed: boolean 
 
     // Check for explicit "W" or "D" marker
     const wMatch = rawDim.match(/(\d+(?:\.\d+)?)\s*["″]?\s*(?:in)?\s*[WD]\b/i) ||
-                   rawDim.match(/\b[WD]\s*[:=×x]?\s*(\d+(?:\.\d+)?)/i);
+      rawDim.match(/\b[WD]\s*[:=×x]?\s*(\d+(?:\.\d+)?)/i);
     if (wMatch) {
       const v = parseFloat(wMatch[1]);
       if (!isNaN(v) && v >= 20 && v <= 140) depthVal = v;
@@ -129,7 +129,7 @@ export function parseFurnitureDimensions(item?: SofaItem | null, isBed: boolean 
 
     // Check for explicit "H" marker
     const hMatch = rawDim.match(/(\d+(?:\.\d+)?)\s*["″]?\s*(?:in)?\s*H\b/i) ||
-                   rawDim.match(/\bH\s*[:=×x]?\s*(\d+(?:\.\d+)?)/i);
+      rawDim.match(/\bH\s*[:=×x]?\s*(\d+(?:\.\d+)?)/i);
     if (hMatch) {
       const v = parseFloat(hMatch[1]);
       if (!isNaN(v) && v >= 15 && v <= 100) heightVal = v;
@@ -269,14 +269,63 @@ export function calculateWallFit(
 }
 
 /**
+ * Computes realistic photo-space coordinates (as percentages 0..100) for where the
+ * furniture is physically placed in the rendered room, matching alignment and category.
+ */
+export function getIdealFurnitureBounds(
+  item?: SofaItem | null,
+  isBed: boolean = false,
+  alignment: AlignmentOption = 'center'
+): { xStart: number; xEnd: number; yPct: number } {
+  const nameUpper = (item?.name || '').toUpperCase();
+  const align = (alignment || 'center').toLowerCase();
+
+  if (isBed) {
+    if (align.includes('left')) return { xStart: 6, xEnd: 72, yPct: 48 };
+    if (align.includes('right')) return { xStart: 28, xEnd: 94, yPct: 48 };
+    return { xStart: 14, xEnd: 86, yPct: 48 };
+  }
+
+  // Sofa Categories:
+  // 1-Seater / Armchair
+  if (nameUpper.includes('1 SEATER') || nameUpper.includes('1S') || nameUpper.includes('1-SEATER') || nameUpper.includes('SINGLE')) {
+    if (align.includes('left')) return { xStart: 8, xEnd: 50, yPct: 48 };
+    if (align.includes('right')) return { xStart: 50, xEnd: 92, yPct: 48 };
+    return { xStart: 28, xEnd: 72, yPct: 48 };
+  }
+
+  // 2-Seater / Loveseat
+  if (nameUpper.includes('2 SEATER') || nameUpper.includes('2S') || nameUpper.includes('2-SEATER')) {
+    if (align.includes('left')) return { xStart: 6, xEnd: 70, yPct: 48 };
+    if (align.includes('right')) return { xStart: 30, xEnd: 94, yPct: 48 };
+    return { xStart: 16, xEnd: 84, yPct: 48 };
+  }
+
+  // Sectional / L-Shape / Corner
+  if (nameUpper.includes('SECTIONAL') || nameUpper.includes('L-SHAPED') || nameUpper.includes('CORNER')) {
+    if (align.includes('left')) return { xStart: 5, xEnd: 85, yPct: 48 };
+    if (align.includes('right')) return { xStart: 15, xEnd: 95, yPct: 48 };
+    return { xStart: 6, xEnd: 94, yPct: 48 };
+  }
+
+  // Standard 3-Seater / 4-Seater / Sofa-Bed (e.g. Amoeba, etc.)
+  if (align.includes('left')) return { xStart: 5, xEnd: 80, yPct: 48 };
+  if (align.includes('right')) return { xStart: 20, xEnd: 95, yPct: 48 };
+  // Default Center Sofa: spans edge-to-edge from left armrest (8%) to right armrest (92%) across main cushions at 48% Y
+  return { xStart: 8, xEnd: 92, yPct: 48 };
+}
+
+/**
  * Deterministic geometric fallback when AI vision is loading or unavailable.
  * Wall is measured EDGE-TO-EDGE (0% to 100%).
- * Sofa dimension line is positioned DIRECTLY ON THE SOFA BODY (furnitureYPct: 65%).
+ * Sofa dimension line is positioned DIRECTLY ON THE SOFA BODY across its cushions.
  */
 export function estimateWallFromImageHeuristic(
   imgWidth: number = 1200,
   imgHeight: number = 800,
-  mode: 'sofa' | 'bed' = 'sofa'
+  mode: 'sofa' | 'bed' = 'sofa',
+  alignment: AlignmentOption = 'center',
+  item?: SofaItem | null
 ): DimensionEstimate {
   const isBed = mode === 'bed';
   const refHeight = isBed ? REFERENCE_HEIGHTS.bed : REFERENCE_HEIGHTS.sofa;
@@ -291,6 +340,8 @@ export function estimateWallFromImageHeuristic(
     wallInches = Math.max(114, Math.min(216, wallInches)); // 9.5 ft to 18 ft
   }
 
+  const bounds = getIdealFurnitureBounds(item, isBed, alignment);
+
   return {
     furnitureType: mode,
     referenceHeightInches: refHeight,
@@ -299,9 +350,9 @@ export function estimateWallFromImageHeuristic(
     wallXPctStart: 0,   // Full edge-to-edge start: 0%
     wallXPctEnd: 100,  // Full edge-to-edge end: 100%
     wallYPct: 16,      // Clean upper wall position
-    furnitureXPctStart: isBed ? 22 : 20,
-    furnitureXPctEnd: isBed ? 78 : 80,
-    furnitureYPct: 65,  // Directly on the sofa body
+    furnitureXPctStart: bounds.xStart,
+    furnitureXPctEnd: bounds.xEnd,
+    furnitureYPct: bounds.yPct,  // Directly on the sofa body cushions
     confidence: 'estimated'
   };
 }
@@ -375,38 +426,35 @@ export async function drawDimensionsOnCanvas(
         drawBadge(ctx, w - 60, wallY + 18, 'RIGHT EDGE ▶|', 'rgba(0, 112, 243, 0.9)', '#ffffff', '600 10px ui-monospace, monospace');
 
         // 3. DRAW NEW FURNITURE DIMENSION LINE (DIRECTLY ON THE SOFA BODY)
-        // Sofa cushion/seating level sits vertically around 65% of image height
-        const furnY = Math.round(h * (estimate.furnitureYPct ? estimate.furnitureYPct / 100 : 0.65));
+        // Uses calibrated coordinates or ideal bounds matching sofa armrest-to-armrest placement
+        const idealBounds = getIdealFurnitureBounds(furniture, isBed, alignment);
+        const isUserCalibrated = estimate.confidence === 'user_calibrated';
+        const yPctVal = isUserCalibrated && typeof estimate.furnitureYPct === 'number'
+          ? estimate.furnitureYPct
+          : idealBounds.yPct;
+        const furnY = Math.round(h * (yPctVal / 100));
 
-        // Calculate sofa span relative to wall
-        let furnSpanPct = (parsedFurn.widthInches / estimate.estimatedWallWidthInches);
-        furnSpanPct = Math.min(0.85, Math.max(0.32, furnSpanPct));
-        const furnSpanPx = w * furnSpanPct;
+        const xStartVal = isUserCalibrated && typeof estimate.furnitureXPctStart === 'number'
+          ? estimate.furnitureXPctStart
+          : idealBounds.xStart;
+        const xEndVal = isUserCalibrated && typeof estimate.furnitureXPctEnd === 'number'
+          ? estimate.furnitureXPctEnd
+          : idealBounds.xEnd;
 
-        let furnX1 = (w - furnSpanPx) / 2;
-        let furnX2 = furnX1 + furnSpanPx;
-
-        if (alignment === 'left') {
-          furnX1 = Math.round(w * 0.05);
-          furnX2 = furnX1 + furnSpanPx;
-        } else if (alignment === 'right') {
-          furnX2 = Math.round(w * 0.95);
-          furnX1 = furnX2 - furnSpanPx;
+        let furnX1 = Math.round(w * (xStartVal / 100));
+        let furnX2 = Math.round(w * (xEndVal / 100));
+        if (furnX2 <= furnX1 + 50) {
+          furnX2 = furnX1 + Math.round(w * 0.84);
         }
 
         // Draw sofa dimension line directly on sofa body with prominent leader end-ticks
-        drawDimensionArrow(ctx, furnX1, furnY, furnX2, furnY, furnColor, 22);
+        drawDimensionArrow(ctx, furnX1, furnY, furnX2, furnY, furnColor, 18);
 
-        // Sofa label badge directly on the sofa
+        // Sofa label badge directly on the sofa - compact single-line badge
         const furnLabel = isBed
-          ? `EXACT BED WIDTH: ${parsedFurn.formatted}`
-          : `EXACT SOFA LENGTH: ${parsedFurn.lengthFormatted || parsedFurn.formatted}`;
-        drawBadge(ctx, (furnX1 + furnX2) / 2, furnY - 20, furnLabel, furnColor, '#ffffff', monoFont);
-
-        // If full specs available, add subtle sub-badge
-        if (parsedFurn.fullSpecs) {
-          drawBadge(ctx, (furnX1 + furnX2) / 2, furnY + 22, parsedFurn.fullSpecs, 'rgba(23, 23, 23, 0.92)', '#ffffff', '500 11px ui-monospace, monospace');
-        }
+          ? `Bed Width: ${parsedFurn.formatted}`
+          : `Sofa Length: ${parsedFurn.lengthFormatted || parsedFurn.formatted}`;
+        drawBadge(ctx, (furnX1 + furnX2) / 2, furnY - 16, furnLabel, furnColor, '#ffffff', monoFont);
 
         // 4. FOOTER BANNER / WATERMARK WITH METRIC FIT SUMMARY
         const bannerH = 50;

@@ -1,8 +1,13 @@
 'use client';
 
-import React from 'react';
-import { Ruler } from 'lucide-react';
-import { DimensionEstimate, parseFurnitureDimensions, calculateWallFit } from '@/utils/dimensionEstimator';
+import React, { useState, useRef, useCallback } from 'react';
+import { Ruler, Sparkles, MoveHorizontal, MoveVertical, RotateCcw } from 'lucide-react';
+import {
+  DimensionEstimate,
+  parseFurnitureDimensions,
+  calculateWallFit,
+  getIdealFurnitureBounds
+} from '@/utils/dimensionEstimator';
 import { SofaItem, AlignmentOption } from '@/types/visualizer';
 
 interface DimensionOverlayProps {
@@ -12,6 +17,12 @@ interface DimensionOverlayProps {
   isBed?: boolean;
   isVisible: boolean;
   onToggleVisible: () => void;
+  onUpdatePosition?: (updates: {
+    furnitureXPctStart?: number;
+    furnitureXPctEnd?: number;
+    furnitureYPct?: number;
+    wallYPct?: number;
+  }) => void;
 }
 
 export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
@@ -20,29 +31,125 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
   alignment = 'center',
   isBed = false,
   isVisible,
-  onToggleVisible
+  onToggleVisible,
+  onUpdatePosition
 }) => {
   if (!dimensionEstimate || !sofaItem) return null;
 
   const parsedFurn = parseFurnitureDimensions(sofaItem, isBed);
   const fit = calculateWallFit(dimensionEstimate.estimatedWallWidthInches, parsedFurn.widthInches, alignment);
 
-  // Calculate furniture span as a percentage of the total edge-to-edge wall
-  let furnWidthPctOfContainer = (parsedFurn.widthInches / dimensionEstimate.estimatedWallWidthInches) * 100;
-  furnWidthPctOfContainer = Math.max(30, Math.min(85, furnWidthPctOfContainer));
+  // Ideal bounds matching sofa geometry and alignment (8% to 92% for center, 48% Y)
+  const ideal = getIdealFurnitureBounds(sofaItem, isBed, alignment);
 
-  // Determine horizontal positioning of the furniture dimension line
-  let furnLeftPct = 50 - (furnWidthPctOfContainer / 2);
-  if (alignment === 'left') {
-    furnLeftPct = 4;
-  } else if (alignment === 'right') {
-    furnLeftPct = 100 - furnWidthPctOfContainer - 4;
-  }
+  // If user has explicitly adjusted coordinates with on-screen handles, respect calibration;
+  // otherwise, default to the ideal armrest-to-armrest bounds of the staged sofa.
+  const isUserCalibrated = dimensionEstimate.confidence === 'user_calibrated';
 
-  // Vertical position: Sofa dimension line sits directly ON the sofa cushions/seat
-  const sofaVerticalPct = dimensionEstimate.furnitureYPct || 65;
-  // Wall vertical position: upper wall
-  const wallVerticalPct = dimensionEstimate.wallYPct || 16;
+  const xStart = isUserCalibrated && typeof dimensionEstimate.furnitureXPctStart === 'number'
+    ? dimensionEstimate.furnitureXPctStart
+    : ideal.xStart;
+  const xEnd = isUserCalibrated && typeof dimensionEstimate.furnitureXPctEnd === 'number'
+    ? dimensionEstimate.furnitureXPctEnd
+    : ideal.xEnd;
+  const sofaVerticalPct = isUserCalibrated && typeof dimensionEstimate.furnitureYPct === 'number'
+    ? dimensionEstimate.furnitureYPct
+    : ideal.yPct;
+  const wallVerticalPct = typeof dimensionEstimate.wallYPct === 'number'
+    ? dimensionEstimate.wallYPct
+    : 16;
+
+  const furnLeftPct = Math.max(0, Math.min(85, xStart));
+  const furnWidthPct = Math.max(15, Math.min(100 - furnLeftPct, xEnd - xStart));
+
+  // Dragging interaction state
+  const [isDraggingLine, setIsDraggingLine] = useState(false);
+  const [showAdjustToolbar, setShowAdjustToolbar] = useState(false);
+  const dragStartRef = useRef<{ clientX: number; clientY: number; startX: number; startEnd: number; startY: number } | null>(null);
+
+  // Direct Nudge Handlers
+  const handleNudgeY = (delta: number) => {
+    const nextY = Math.max(25, Math.min(85, sofaVerticalPct + delta));
+    onUpdatePosition?.({ furnitureYPct: nextY });
+  };
+
+  const handleNudgeX = (delta: number) => {
+    const span = xEnd - xStart;
+    let nextStart = xStart + delta;
+    let nextEnd = xEnd + delta;
+    if (nextStart < 2) {
+      nextStart = 2;
+      nextEnd = nextStart + span;
+    }
+    if (nextEnd > 98) {
+      nextEnd = 98;
+      nextStart = nextEnd - span;
+    }
+    onUpdatePosition?.({
+      furnitureXPctStart: Math.round(nextStart),
+      furnitureXPctEnd: Math.round(nextEnd)
+    });
+  };
+
+  const handleAdjustWidth = (delta: number) => {
+    const nextStart = Math.max(2, xStart - delta);
+    const nextEnd = Math.min(98, xEnd + delta);
+    if (nextEnd - nextStart >= 18) {
+      onUpdatePosition?.({
+        furnitureXPctStart: Math.round(nextStart),
+        furnitureXPctEnd: Math.round(nextEnd)
+      });
+    }
+  };
+
+  const handleResetToIdeal = () => {
+    onUpdatePosition?.({
+      furnitureXPctStart: ideal.xStart,
+      furnitureXPctEnd: ideal.xEnd,
+      furnitureYPct: ideal.yPct,
+      wallYPct: 16
+    });
+  };
+
+  // Direct drag on the dimension badge
+  const handleBadgePointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    setIsDraggingLine(true);
+    dragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      startX: xStart,
+      startEnd: xEnd,
+      startY: sofaVerticalPct
+    };
+  };
+
+  const handleBadgePointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingLine || !dragStartRef.current) return;
+    const container = (e.currentTarget.closest('.dimension-overlay-container') as HTMLElement) || e.currentTarget.parentElement;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    const deltaXPct = ((e.clientX - dragStartRef.current.clientX) / rect.width) * 100;
+    const deltaYPct = ((e.clientY - dragStartRef.current.clientY) / rect.height) * 100;
+
+    const span = dragStartRef.current.startEnd - dragStartRef.current.startX;
+    let nextStart = Math.max(1, Math.min(98 - span, dragStartRef.current.startX + deltaXPct));
+    let nextEnd = nextStart + span;
+    let nextY = Math.max(25, Math.min(85, dragStartRef.current.startY + deltaYPct));
+
+    onUpdatePosition?.({
+      furnitureXPctStart: Math.round(nextStart),
+      furnitureXPctEnd: Math.round(nextEnd),
+      furnitureYPct: Math.round(nextY)
+    });
+  };
+
+  const handleBadgePointerUp = (e: React.PointerEvent) => {
+    setIsDraggingLine(false);
+    dragStartRef.current = null;
+  };
 
   return (
     <>
@@ -50,26 +157,24 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
       <button
         type="button"
         onClick={onToggleVisible}
-        className={`absolute top-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition-all shadow-md cursor-pointer touch-manipulation ${
-          isVisible
-            ? 'bg-[#171717]/95 text-white border border-white/25 ring-2 ring-blue-500/30'
-            : 'bg-white/90 text-[#171717] border border-[#d4d4d4] hover:bg-white'
-        }`}
-        title="Toggle architectural wall & furniture dimension markers"
+        className={`absolute top-3.5 left-1/2 -translate-x-1/2 z-35 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition-all shadow-md cursor-pointer touch-manipulation pointer-events-auto ${isVisible
+          ? 'bg-[#171717]/95 text-white border border-white/25 ring-2 ring-blue-500/30'
+          : 'bg-white/95 text-[#171717] border border-[#d4d4d4] hover:border-[#171717] hover:bg-white shadow-sm'
+          }`}
+        title={isVisible ? 'Hide dimension markers' : 'Show architectural wall and furniture dimensions'}
       >
         <Ruler className={`w-3.5 h-3.5 ${isVisible ? 'text-blue-400' : 'text-[#0070f3]'}`} />
-        <span>Dimensions {isVisible ? 'ON' : 'OFF'}</span>
-        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-          isVisible ? 'bg-blue-600/40 text-blue-200' : 'bg-gray-100 text-[#4d4d4d]'
-        }`}>
-          {dimensionEstimate.estimatedWallWidthFormatted} (Edge-to-Edge)
+        <span>{isVisible ? 'Hide Dimensions' : 'Show Dimensions'}</span>
+        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isVisible ? 'bg-blue-600/40 text-blue-200' : 'bg-gray-100 text-[#4d4d4d]'
+          }`}>
+          {dimensionEstimate.estimatedWallWidthFormatted}
         </span>
       </button>
 
       {/* Full Dimension Markers Overlay */}
       {isVisible && (
-        <div className="absolute inset-0 pointer-events-none z-25 overflow-hidden animate-in fade-in duration-200 select-none">
-          
+        <div className="dimension-overlay-container absolute inset-0 pointer-events-none z-25 overflow-hidden animate-in fade-in duration-200 select-none">
+
           {/* Subtle blueprint grid effect */}
           <div className="absolute inset-0 bg-blue-950/10 pointer-events-none" />
 
@@ -106,11 +211,11 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
               </div>
 
               {/* Center Floating Badge */}
-              <div className="absolute left-1/2 -translate-x-1/2 -top-6 flex flex-col items-center z-20">
-                <div className="bg-[#171717]/95 border border-blue-400/80 shadow-2xl px-3 sm:px-4 py-1 sm:py-1.5 rounded-full flex items-center gap-2 backdrop-blur-md">
-                  <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping" />
-                  <span className="text-[10px] sm:text-[12px] font-mono font-bold tracking-tight text-white whitespace-nowrap">
-                    WALL WIDTH (EDGE TO EDGE): {dimensionEstimate.estimatedWallWidthFormatted} ({Math.round(dimensionEstimate.estimatedWallWidthInches)}″)
+              <div className="absolute left-1/2 -translate-x-1/2 -top-5 flex flex-col items-center z-20">
+                <div className="bg-neutral-900/80 border border-blue-400/70 shadow-md px-3 py-0.5 sm:py-1 rounded-full flex items-center gap-1.5 backdrop-blur-md">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                  <span className="text-[10px] sm:text-[11px] font-mono font-bold tracking-tight text-white whitespace-nowrap">
+                    Wall Width: {dimensionEstimate.estimatedWallWidthFormatted} ({Math.round(dimensionEstimate.estimatedWallWidthInches)}″)
                   </span>
                 </div>
               </div>
@@ -121,97 +226,62 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
           {/* 2. FURNITURE DIMENSION LINE (DIRECTLY ON THE SOFA BODY)        */}
           {/* ============================================================== */}
           <div
-            className="absolute transition-all duration-300"
+            className="absolute transition-all duration-150"
             style={{
               top: `${sofaVerticalPct}%`,
               left: `${furnLeftPct}%`,
-              width: `${furnWidthPctOfContainer}%`
+              width: `${furnWidthPct}%`
             }}
           >
             {/* Horizontal Line with Arrowheads and End Caps */}
             <div className="relative w-full flex items-center">
-              {/* Left End-Cap Tick (Sofa Left End) */}
-              <div className="absolute -left-1 -top-4 flex flex-col items-center z-10">
-                <div className={`w-[3px] h-10 ${isBed ? 'bg-[#8b5cf6] shadow-[0_0_10px_rgba(139,92,246,0.9)]' : 'bg-[#f59e0b] shadow-[0_0_10px_rgba(245,158,11,0.9)]'}`} />
-                <span className={`hidden sm:inline-block text-[8px] font-mono font-bold px-1.5 py-0.2 rounded mt-1 whitespace-nowrap bg-black/85 border shadow-sm ${isBed ? 'text-purple-300 border-purple-500/40' : 'text-amber-300 border-amber-500/40'}`}>
-                  |◀ Left End
+              {/* Left End-Cap Tick (Sofa Left Armrest Boundary) */}
+              <div className="absolute left-0 -top-3.5 flex flex-col items-center z-10 -translate-x-1/2">
+                <div className={`w-[2.5px] h-7 rounded-full ${isBed ? 'bg-[#a78bfa] shadow-[0_0_8px_rgba(167,139,250,0.9)]' : 'bg-[#fbbf24] shadow-[0_0_8px_rgba(251,191,36,0.9)]'}`} />
+                <span className={`text-[8px] font-mono font-bold px-1 py-0.5 rounded mt-0.5 whitespace-nowrap bg-black/85 border shadow-sm ${isBed ? 'text-purple-300 border-purple-500/40' : 'text-amber-300 border-amber-500/40'}`}>
+                  |◀ Left Edge
                 </span>
               </div>
-              {/* Left Arrowhead */}
-              <div className={`absolute left-0 w-0 h-0 border-y-[6px] border-y-transparent ${isBed ? 'border-r-[10px] border-r-[#a78bfa]' : 'border-r-[10px] border-r-[#fbbf24]'}`} />
+              {/* Left Arrowhead pointing outwards to the left edge */}
+              <svg className={`absolute left-0 w-3 h-3 -translate-y-1/2 top-1/2 ${isBed ? 'text-[#a78bfa]' : 'text-[#fbbf24]'}`} viewBox="0 0 12 12" fill="currentColor">
+                <path d="M0 6 L10 1 L10 11 Z" />
+              </svg>
 
-              {/* Dashed Connecting Line directly across sofa */}
-              <div className={`w-full h-[2.5px] border-t-2 border-dashed ${isBed ? 'border-[#a78bfa] shadow-[0_0_8px_rgba(139,92,246,0.8)]' : 'border-[#fbbf24] shadow-[0_0_8px_rgba(245,158,11,0.8)]'}`} />
+              {/* Continuous Connecting Line directly across sofa */}
+              <div className={`w-full h-[2px] ${isBed ? 'bg-[#a78bfa] shadow-[0_0_8px_rgba(167,139,250,0.8)]' : 'bg-[#fbbf24] shadow-[0_0_8px_rgba(251,191,36,0.8)]'}`} />
 
-              {/* Right Arrowhead */}
-              <div className={`absolute right-0 w-0 h-0 border-y-[6px] border-y-transparent ${isBed ? 'border-l-[10px] border-l-[#a78bfa]' : 'border-l-[10px] border-l-[#fbbf24]'}`} />
-              {/* Right End-Cap Tick (Sofa Right End) */}
-              <div className="absolute -right-1 -top-4 flex flex-col items-center z-10">
-                <div className={`w-[3px] h-10 ${isBed ? 'bg-[#8b5cf6] shadow-[0_0_10px_rgba(139,92,246,0.9)]' : 'bg-[#f59e0b] shadow-[0_0_10px_rgba(245,158,11,0.9)]'}`} />
-                <span className={`hidden sm:inline-block text-[8px] font-mono font-bold px-1.5 py-0.2 rounded mt-1 whitespace-nowrap bg-black/85 border shadow-sm ${isBed ? 'text-purple-300 border-purple-500/40' : 'text-amber-300 border-amber-500/40'}`}>
-                  Right End ▶|
+              {/* Right Arrowhead pointing outwards to the right edge */}
+              <svg className={`absolute right-0 w-3 h-3 -translate-y-1/2 top-1/2 ${isBed ? 'text-[#a78bfa]' : 'text-[#fbbf24]'}`} viewBox="0 0 12 12" fill="currentColor">
+                <path d="M12 6 L2 1 L2 11 Z" />
+              </svg>
+              {/* Right End-Cap Tick (Sofa Right Armrest Boundary) */}
+              <div className="absolute right-0 -top-3.5 flex flex-col items-center z-10 translate-x-1/2">
+                <div className={`w-[2.5px] h-7 rounded-full ${isBed ? 'bg-[#a78bfa] shadow-[0_0_8px_rgba(167,139,250,0.9)]' : 'bg-[#fbbf24] shadow-[0_0_8px_rgba(251,191,36,0.9)]'}`} />
+                <span className={`text-[8px] font-mono font-bold px-1 py-0.5 rounded mt-0.5 whitespace-nowrap bg-black/85 border shadow-sm ${isBed ? 'text-purple-300 border-purple-500/40' : 'text-amber-300 border-amber-500/40'}`}>
+                  Right Edge ▶|
                 </span>
               </div>
 
-              {/* Center Floating Badge directly on the sofa */}
-              <div className="absolute left-1/2 -translate-x-1/2 -top-7 flex flex-col items-center z-20">
-                <div className={`border shadow-2xl px-3 sm:px-4 py-1 sm:py-1.5 rounded-full flex items-center gap-2 backdrop-blur-md ${
-                  isBed
-                    ? 'bg-[#171717]/95 border-purple-400/80 shadow-purple-950/40 text-purple-200'
-                    : 'bg-[#171717]/95 border-amber-400/80 shadow-amber-950/40 text-amber-300'
-                }`}>
-                  <span className={`w-2 h-2 rounded-full animate-ping ${isBed ? 'bg-purple-400' : 'bg-amber-400'}`} />
-                  <span className="text-[10px] sm:text-[12px] font-mono font-bold tracking-tight text-white whitespace-nowrap">
-                    {isBed ? 'EXACT BED WIDTH:' : 'EXACT SOFA LENGTH:'} {parsedFurn.lengthFormatted || parsedFurn.formatted}
+              {/* Center Floating Badge directly on the sofa - SLIM, GLASSMORPHIC, ZERO CLUTTER */}
+              <div
+                className="absolute left-1/2 -translate-x-1/2 -top-3.5 flex flex-col items-center z-20 pointer-events-auto cursor-grab active:cursor-grabbing"
+                onPointerDown={handleBadgePointerDown}
+                onPointerMove={handleBadgePointerMove}
+                onPointerUp={handleBadgePointerUp}
+                title="Drag to position dimension line directly on the sofa"
+              >
+                <div className={`border shadow-lg px-3 py-1 rounded-full flex items-center gap-1.5 backdrop-blur-md transition-transform hover:scale-105 active:scale-95 ${isBed
+                  ? 'bg-neutral-900/90 border-purple-400/80 text-purple-200 shadow-purple-950/40'
+                  : 'bg-neutral-900/90 border-amber-400/80 text-amber-200 shadow-amber-950/40'
+                  }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${isBed ? 'bg-purple-400 animate-pulse' : 'bg-amber-400 animate-pulse'}`} />
+                  <span className="text-[11px] font-mono font-bold tracking-tight text-white whitespace-nowrap">
+                    {isBed ? 'Bed Width:' : 'Sofa Length:'} {parsedFurn.lengthFormatted || parsedFurn.formatted}
                   </span>
-                  {parsedFurn.fullSpecs && (
-                    <span className="hidden sm:inline-block text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/90 border border-white/15">
-                      {parsedFurn.fullSpecs}
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
           </div>
-
-          {/* ============================================================== */}
-          {/* 3. SIDE CLEARANCE PILL BADGES (LEFT & RIGHT OF SOFA)           */}
-          {/* ============================================================== */}
-          {fit.totalClearanceInches > 12 && (
-            <>
-              {/* Left Clearance */}
-              {fit.leftClearanceInches > 6 && (
-                <div
-                  className="hidden sm:flex absolute items-center gap-1 px-2.5 py-1 rounded-full bg-black/85 border border-white/20 text-white text-[10px] font-mono backdrop-blur-md shadow-lg"
-                  style={{
-                    top: `${sofaVerticalPct}%`,
-                    left: `${Math.max(1, furnLeftPct / 2 - 3)}%`,
-                    transform: 'translateY(-50%)'
-                  }}
-                >
-                  <span className="text-emerald-400">◀</span>
-                  <span>{fit.leftClearanceFormatted}</span>
-                  <span className="text-emerald-400">▶</span>
-                </div>
-              )}
-
-              {/* Right Clearance */}
-              {fit.rightClearanceInches > 6 && (
-                <div
-                  className="hidden sm:flex absolute items-center gap-1 px-2.5 py-1 rounded-full bg-black/85 border border-white/20 text-white text-[10px] font-mono backdrop-blur-md shadow-lg"
-                  style={{
-                    top: `${sofaVerticalPct}%`,
-                    left: `${Math.min(92, (furnLeftPct + furnWidthPctOfContainer + 100) / 2 - 4)}%`,
-                    transform: 'translateY(-50%)'
-                  }}
-                >
-                  <span className="text-emerald-400">◀</span>
-                  <span>{fit.rightClearanceFormatted}</span>
-                  <span className="text-emerald-400">▶</span>
-                </div>
-              )}
-            </>
-          )}
 
           {/* Bottom Left Legend Badge */}
           <div className="absolute bottom-3 left-3 flex items-center gap-2 bg-black/85 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/10 text-white text-[10px] font-mono shadow-md">
@@ -221,6 +291,88 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
             <span>Coverage: {fit.coveragePct}%</span>
             <span className="text-white/40">•</span>
             <span className="text-blue-300">Edge-to-Edge Wall</span>
+          </div>
+
+          {/* Bottom Right Floating Nudge & Alignment Toolbar */}
+          <div className="absolute bottom-3 right-3 pointer-events-auto z-30 flex items-center gap-1.5 bg-black/85 backdrop-blur-md p-1.5 rounded-xl border border-white/20 text-white shadow-xl">
+            <button
+              type="button"
+              onClick={() => setShowAdjustToolbar(!showAdjustToolbar)}
+              className="px-2 py-1 bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+              title="Open fine-tuning alignment controls"
+            >
+              <Sparkles className="w-3 h-3 text-amber-300" />
+              <span>{showAdjustToolbar ? 'Hide Controls' : 'Fine-Tune Alignment'}</span>
+            </button>
+
+            {showAdjustToolbar && (
+              <div className="flex items-center gap-1.5 pl-1 border-l border-white/15 animate-in fade-in">
+                {/* Vertical Up / Down */}
+                <div className="flex items-center gap-0.5 bg-white/10 rounded-lg p-0.5" title="Move dimension line vertically">
+                  <button
+                    type="button"
+                    onClick={() => handleNudgeY(-2)}
+                    className="px-1.5 py-0.5 hover:bg-white/20 rounded text-[10px] font-mono cursor-pointer"
+                  >
+                    ▲ Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNudgeY(2)}
+                    className="px-1.5 py-0.5 hover:bg-white/20 rounded text-[10px] font-mono cursor-pointer"
+                  >
+                    ▼ Down
+                  </button>
+                </div>
+
+                {/* Horizontal Left / Right */}
+                <div className="flex items-center gap-0.5 bg-white/10 rounded-lg p-0.5" title="Move dimension line horizontally">
+                  <button
+                    type="button"
+                    onClick={() => handleNudgeX(-2)}
+                    className="px-1.5 py-0.5 hover:bg-white/20 rounded text-[10px] font-mono cursor-pointer"
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNudgeX(2)}
+                    className="px-1.5 py-0.5 hover:bg-white/20 rounded text-[10px] font-mono cursor-pointer"
+                  >
+                    ▶
+                  </button>
+                </div>
+
+                {/* Width Span */}
+                <div className="flex items-center gap-0.5 bg-white/10 rounded-lg p-0.5" title="Adjust dimension span width">
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustWidth(-2)}
+                    className="px-1.5 py-0.5 hover:bg-white/20 rounded text-[10px] font-mono cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustWidth(2)}
+                    className="px-1.5 py-0.5 hover:bg-white/20 rounded text-[10px] font-mono cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+
+                {/* Reset to Sofa */}
+                <button
+                  type="button"
+                  onClick={handleResetToIdeal}
+                  className="px-2 py-1 bg-amber-500/80 hover:bg-amber-500 text-black font-semibold rounded text-[10px] cursor-pointer flex items-center gap-0.5"
+                  title="Snap back to default sofa geometry"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                  <span>Snap</span>
+                </button>
+              </div>
+            )}
           </div>
 
         </div>

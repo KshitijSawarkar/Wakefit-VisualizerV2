@@ -1,0 +1,22 @@
+sku,model_name,category,variant,fabric,color,color_hex,price,mrp,image_url,product_url,length,width,height,is_available
+WF-ANT-KG-FAB-TAN,Antho,bed,King,Fabric,Tuscan Tan,#b5875f,46748,81899,https://lh3.googleusercontent.com/d/1rRcUbe-3yQJwdJJ9HC5RrPdTsy7pUIiv,https://www.wakefit.co/beds/antho-upholstered-bed,85 in,76 in,48 in,true
+WF-ANT-KG-VBL,Antho,bed,King,Velvet,Blue,#b5875f,46748,81899,https://lh3.googleusercontent.com/d/1d0leZ8srJi-8V9niNwHKP6so1030eYtr,https://www.wakefit.co/beds/antho-upholstered-bed,85 in,76 in,48 in,true
+WF-ANT-KG-VSG,Antho,bed,King,Velvet,Space Grey,#b5875f,46748,81899,https://lh3.googleusercontent.com/d/19rm_5kIC9WwqEOW6WR4lXWkt6z98rNY9,https://www.wakefit.co/beds/antho-upholstered-bed,85 in,76 in,48 in,true
+WF-ANT-KG-VAM,Antho,bed,King,Velvet,Amber,#b5875f,46748,81899,https://lh3.googleusercontent.com/d/1zY0ORiL_PWajxQo53pFFeNNxgQnUbm7K,https://www.wakefit.co/beds/antho-upholstered-bed,85 in,76 in,48 in,true
+WF-ANT-KG-VST,Antho,bed,King,Velvet,Stone,#b5875f,46545,83699,https://lh3.googleusercontent.com/d/1TzaY19c1pUe6nYUyFGPkPhASvatGERb5,https://www.wakefit.co/beds/antho-upholstered-bed,85 in,76 in,48 in,true
+WF-SOL-QN-FAB-STN,Solis,bed,Queen,Fabric,Stone,#5f5d5c,24686,54399,https://lh3.googleusercontent.com/d/1H1RkcjokTXEqsqUMGpl6wqOulWewAgbJ,https://www.wakefit.co/beds/solis-upholstered-bed,85 in,64 in,48 in,true
+WF-SOL-QN-VBL,Solis,bed,Queen,Velvet,Blue,#5f5d5c,24686,54399,https://lh3.googleusercontent.com/d/1KOw_JGkul3hwxMLmJSYpxiUe_naw8Mw8,https://www.wakefit.co/beds/solis-upholstered-bed,85 in,64 in,48 in,true
+WF-SOL-QN-VAM,Solis,bed,Queen,Velvet,Amber,#5f5d5c,24686,54399,https://lh3.googleusercontent.com/d/1SKRVrf-1IOlhMiDgAyTXtldK5_d87EGA,https://www.wakefit.co/beds/solis-upholstered-bed,85 in,64 in,48 in,true
+WF-SUR-QN-FAB-GRY,Surma,bed,Queen,Fabric,Omega Grey,#7b7b7d,24818,53499,https://lh3.googleusercontent.com/d/1bePwtxV6H3vsJW8wAUobi_UWzSh3ApjE,https://www.wakefit.co/beds/surma-upholstered-bed,85 in,64 in,48 in,true
+WF-SUR-QN-OBL,Surma,bed,Queen,Fabric,Omega Blue,#7b7b7d,24818,53499,https://lh3.googleusercontent.com/d/1Ji93OiFoTBMxFVpsQNWOBajnLk5-lXML,https://www.wakefit.co/beds/surma-upholstered-bed,85 in,64 in,48 in,true
+WF-LML-KG-LTH-GRY,Lumelle,bed,King,Leatherette,Grey,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/1kO6VNflbCBDvbaIhOkK9xy5SC1sl6Qvo,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-LML-KG-LVBL,Lumelle,bed,King,Vegan,Blue,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/1Bw4I5CL3uVYkzouEzavJZeLeKPB5xCp6,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-LML-KG-LVBR,Lumelle,bed,King,Vegan,Brown,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/1dHgvUTGIp8ZlLSA0_y7RGisXGutkhDh8,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-LML-KG-LVBG,Lumelle,bed,King,Vegan,Beige,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/1ih6WLs5enlnrQfVRohCzF268zytlWDoP,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-LML-KG-LVGN,Lumelle,bed,King,Vegan,Green,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/12OjVjC3YVq_PBxniXZ1e_L3_zpcigEF1,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-LML-KG-LVFG,Lumelle,bed,King,Vegan,Forest Green,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/1ZvpuSnZF4gJ13GCFcRXhh_NGVocMHCsR,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-LML-KG-LVCC,Lumelle,bed,King,Vegan,Cappuccino,#6c6d70,63926,81999,https://lh3.googleusercontent.com/d/1o9qrrbClu4iMMuIqtTDfe8MGBdCCCX8d,https://www.wakefit.co/beds/lumelle-upholstered-bed,85 in,76 in,48 in,true
+WF-ZEW-KG-VSG,Zewail,bed,King,Velvet,Space Grey,#8a8a8a,45957,75999,https://lh3.googleusercontent.com/d/1wuHsetLkI928an1IjN9DtYJ8-G96frv6,https://www.wakefit.co/beds/zewail-upholstered-bed,85 in,76 in,48 in,true
+WF-ZEW-KG-FAB-TAN,Zewail,bed,King,Fabric,Tan,#8a8a8a,46093,88199,https://lh3.googleusercontent.com/d/1b04jgGbyQt1cPhJnT9N7nh_9fq75PokY,https://www.wakefit.co/beds/zewail-upholstered-bed,85 in,76 in,48 in,true
+WF-ZEW-KG-VBL,Zewail,bed,King,Velvet,Blue,#8a8a8a,46093,88199,https://lh3.googleusercontent.com/d/1pN6MCuFGuIFcZye02QOtnxeK_mnzzvpn,https://www.wakefit.co/beds/zewail-upholstered-bed,85 in,76 in,48 in,true
+WF-ZEW-KG-NBG,Zewail,bed,King,Napoli,Beige,#8a8a8a,46093,88199,https://lh3.googleusercontent.com/d/16pc6Os4sGxRLn7jvL1sF9MeGKzBRCkrz,https://www.wakefit.co/beds/zewail-upholstered-bed,85 in,76 in,48 in,true

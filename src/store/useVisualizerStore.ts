@@ -11,6 +11,8 @@ import {
 } from '@/types/visualizer';
 import { CatalogService, normalizeImageUrl } from '@/services/catalog/catalogService';
 import { MockVisualizerService } from '@/services/ai/MockVisualizerService';
+import { OpenAIVisualizerService } from '@/services/ai/OpenAIVisualizerService';
+import { analyticsTracker } from '@/services/analytics/analyticsTracker';
 import {
   DimensionEstimate,
   estimateWallFromImageHeuristic,
@@ -102,6 +104,12 @@ interface VisualizerState {
   setViewResultDirectly: (view: boolean) => void;
   setDimensionEstimate: (estimate: DimensionEstimate | null) => void;
   updateWallWidthInches: (inches: number) => void;
+  updateFurnitureDimensionPosition: (updates: {
+    furnitureXPctStart?: number;
+    furnitureXPctEnd?: number;
+    furnitureYPct?: number;
+    wallYPct?: number;
+  }) => void;
   estimateDimensionsFromRoom: (room: RoomImage | null, customMode?: VisualizerMode) => Promise<void>;
   initializeFromStorage: () => void;
   runVisualizer: () => Promise<void>;
@@ -248,6 +256,18 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     });
   },
 
+  updateFurnitureDimensionPosition: (updates) => {
+    const current = get().dimensionEstimate;
+    if (!current) return;
+    set({
+      dimensionEstimate: {
+        ...current,
+        ...updates,
+        confidence: 'user_calibrated'
+      }
+    });
+  },
+
   estimateDimensionsFromRoom: async (room, customMode) => {
     if (!room) {
       set({ dimensionEstimate: null });
@@ -256,16 +276,25 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     const mode = customMode || get().mode;
     const isBed = mode === 'bed';
     const refHeight = isBed ? 23.0 : 17.5;
+    const currentAlignment = get().alignment || 'center';
+    const currentSofa = get().selectedSofa;
 
     // 1. Instant heuristic first for immediate UI responsiveness
-    const instantHeuristic = estimateWallFromImageHeuristic(room.width || 1200, room.height || 800, mode);
+    const instantHeuristic = estimateWallFromImageHeuristic(
+      room.width || 1200,
+      room.height || 800,
+      mode,
+      currentAlignment,
+      currentSofa
+    );
     set({ dimensionEstimate: instantHeuristic, isEstimatingDimensions: true });
 
     // 2. Query backend vision API (/api/estimate-wall)
     try {
-      const apiEndpoint = (typeof window !== 'undefined' && window.location.port === '3000')
-        ? 'http://127.0.0.1:8788/api/estimate-wall'
-        : '/api/estimate-wall';
+      const candidateEndpoints = ['/api/estimate-wall'];
+      if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '8788') {
+        candidateEndpoints.push('http://127.0.0.1:8788/api/estimate-wall');
+      }
 
       const effectiveVisionKey = (
         get().userApiKey ||
@@ -273,37 +302,44 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         ''
       ).trim();
 
-      const res = await fetch(apiEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageDataUrl: room.dataUrl,
-          mode,
-          referenceHeightInches: refHeight,
-          userApiKey: effectiveVisionKey || undefined
-        })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.estimatedWallWidthInches) {
-          set({
-            dimensionEstimate: {
-              furnitureType: mode,
+      for (const endpoint of candidateEndpoints) {
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              imageDataUrl: room.dataUrl,
+              mode,
               referenceHeightInches: refHeight,
-              estimatedWallWidthInches: data.estimatedWallWidthInches,
-              estimatedWallWidthFormatted: data.estimatedWallWidthFormatted || formatInchesToFeet(data.estimatedWallWidthInches),
-              wallXPctStart: data.wallXPctStart ?? instantHeuristic.wallXPctStart,
-              wallXPctEnd: data.wallXPctEnd ?? instantHeuristic.wallXPctEnd,
-              wallYPct: data.wallYPct ?? instantHeuristic.wallYPct,
-              furnitureXPctStart: data.furnitureXPctStart ?? instantHeuristic.furnitureXPctStart,
-              furnitureXPctEnd: data.furnitureXPctEnd ?? instantHeuristic.furnitureXPctEnd,
-              furnitureYPct: data.furnitureYPct ?? instantHeuristic.furnitureYPct,
-              confidence: data.confidence || 'ai_detected'
-            },
-            isEstimatingDimensions: false
+              userApiKey: effectiveVisionKey || undefined
+            })
           });
-          return;
+
+          const contentType = res.headers.get('content-type') || '';
+          if (res.ok && contentType.includes('application/json')) {
+            const data = await res.json();
+            if (data && data.estimatedWallWidthInches) {
+              set({
+                dimensionEstimate: {
+                  furnitureType: mode,
+                  referenceHeightInches: refHeight,
+                  estimatedWallWidthInches: data.estimatedWallWidthInches,
+                  estimatedWallWidthFormatted: data.estimatedWallWidthFormatted || formatInchesToFeet(data.estimatedWallWidthInches),
+                  wallXPctStart: data.wallXPctStart ?? instantHeuristic.wallXPctStart,
+                  wallXPctEnd: data.wallXPctEnd ?? instantHeuristic.wallXPctEnd,
+                  wallYPct: data.wallYPct ?? instantHeuristic.wallYPct,
+                  furnitureXPctStart: data.furnitureXPctStart ?? instantHeuristic.furnitureXPctStart,
+                  furnitureXPctEnd: data.furnitureXPctEnd ?? instantHeuristic.furnitureXPctEnd,
+                  furnitureYPct: data.furnitureYPct ?? instantHeuristic.furnitureYPct,
+                  confidence: data.confidence || 'ai_detected'
+                },
+                isEstimatingDimensions: false
+              });
+              return;
+            }
+          }
+        } catch {
+          // Continue to next endpoint or fallback
         }
       }
     } catch {
@@ -430,47 +466,128 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         furnitureWidthFormatted: parsedFurn.formatted
       };
 
-      let data: VisualizerResponse;
+      let data: VisualizerResponse | null = null;
 
       if (get().isMockMode) {
         const mockService = new MockVisualizerService();
         data = await mockService.visualize(requestPayload);
       } else {
-        const apiEndpoint = (typeof window !== 'undefined' && window.location.port === '3000')
-          ? 'http://127.0.0.1:8788/api/visualize'
-          : '/api/visualize';
+        let backendErrorMsg = '';
+        let fetchedData: VisualizerResponse | null = null;
+        let isEndpointUnavailable = false;
 
-        const response = await fetch(apiEndpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestPayload)
-        });
-
-        const contentType = response.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          data = await response.json();
-        } else {
-          const text = await response.text();
-          if (response.status === 404) {
-            throw new Error(
-              `Server returned 404 from /api/visualize. The full-stack app runs with Cloudflare Functions at http://localhost:8788 (npm run local). Or enable 'Mock Mode' in Settings (gear icon) for instant local testing.`
-            );
-          }
-          if (response.status === 500 && (text.includes('Internal Server Error') || text.includes('ECONNRESET'))) {
-            throw new Error(
-              `The dev proxy timed out while waiting for OpenAI. Please open the app directly at http://localhost:8788 (where requests do not time out), or enable 'Mock Mode' in Settings.`
-            );
-          }
-          throw new Error(`Server returned error (${response.status}): ${text.slice(0, 250) || response.statusText}`);
+        // Try candidate endpoints: current origin /api/visualize first, then direct 8788 if on localhost
+        const candidateEndpoints: string[] = ['/api/visualize'];
+        if (
+          typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+          window.location.port !== '8788'
+        ) {
+          candidateEndpoints.push('http://127.0.0.1:8788/api/visualize');
         }
 
-        if (!response.ok || !data.success) {
-          const detail = (data as any)?.detailedHelp || data.error || `Failed to complete visualization (HTTP ${response.status})`;
-          throw new Error(detail);
+        for (const endpoint of candidateEndpoints) {
+          try {
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(requestPayload)
+            });
+
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+              fetchedData = await response.json();
+              if (response.ok && fetchedData?.success) {
+                data = fetchedData;
+                break;
+              } else {
+                backendErrorMsg = (fetchedData as any)?.detailedHelp || fetchedData?.error || `Server error (${response.status})`;
+                if (response.status === 404) {
+                  isEndpointUnavailable = true;
+                }
+              }
+            } else {
+              // Non-JSON response (e.g. Next.js 404 HTML)
+              if (response.status === 404) {
+                isEndpointUnavailable = true;
+                backendErrorMsg = `Endpoint ${endpoint} not found (404)`;
+              } else {
+                const text = await response.text();
+                backendErrorMsg = `Server error (${response.status}): ${text.slice(0, 150)}`;
+              }
+            }
+          } catch (netErr: any) {
+            isEndpointUnavailable = true;
+            backendErrorMsg = netErr?.message || 'Local API proxy connection error';
+          }
+        }
+
+        // Helper to format friendly fallback notice without raw stack traces
+        const formatFallbackNotice = (raw: string): string => {
+          const l = (raw || '').toLowerCase();
+          if (l.includes('does not exist') || l.includes('not found') || l.includes('dall-e')) {
+            return 'Your OpenAI project key does not have DALL-E 3 access or active credits. Room was seamlessly staged via Simulated Studio.';
+          }
+          if (l.includes('credit') || l.includes('quota') || l.includes('billing') || l.includes('402')) {
+            return 'OpenAI reports $0 credit balance on this project. Room was seamlessly staged via Simulated Studio so your testing is never blocked.';
+          }
+          if (l.includes('404') || l.includes('<!doctype') || l.includes('route was not found')) {
+            return 'Local backend route was not found (404). Automatically staged via Simulated Studio so your testing is uninterrupted.';
+          }
+          return raw || 'Staged in Simulated Studio mode.';
+        };
+
+        // 1. Quota or budget limits error check
+        const isQuotaOrBalanceError =
+          backendErrorMsg.toLowerCase().includes('no remaining balance') ||
+          backendErrorMsg.toLowerCase().includes('insufficient_quota') ||
+          backendErrorMsg.toLowerCase().includes('credit_balance_exhausted') ||
+          backendErrorMsg.toLowerCase().includes('no credits remaining') ||
+          backendErrorMsg.toLowerCase().includes('does not exist') ||
+          backendErrorMsg.toLowerCase().includes('billing') ||
+          backendErrorMsg.toLowerCase().includes('quota') ||
+          backendErrorMsg.toLowerCase().includes('402') ||
+          backendErrorMsg.toLowerCase().includes('limit');
+
+        if (!data && isQuotaOrBalanceError) {
+          console.warn('[Visualizer] OpenAI quota/balance limit reached. Gracefully falling back to Simulated Studio mode.');
+          const mockService = new MockVisualizerService();
+          data = await mockService.visualize(requestPayload);
+          data.isMock = true;
+          data.fallbackNotice = formatFallbackNotice(backendErrorMsg);
+        }
+
+        // 2. If endpoint was unavailable (404, HTML, connection refused) and user provided API key: try direct OpenAI browser client
+        if (!data && effectiveApiKey && isEndpointUnavailable) {
+          console.log('[Visualizer] Local backend endpoint unavailable (404/network). Attempting direct browser OpenAI client...');
+          try {
+            const directService = new OpenAIVisualizerService(effectiveApiKey);
+            data = await directService.visualize(requestPayload);
+          } catch (directErr: any) {
+            const directErrMsg = directErr?.message || '';
+            console.warn('[Visualizer] Direct browser client error:', directErrMsg);
+            const mockService = new MockVisualizerService();
+            data = await mockService.visualize(requestPayload);
+            data.isMock = true;
+            data.fallbackNotice = formatFallbackNotice(directErrMsg || backendErrorMsg);
+          }
+        }
+
+        // 3. Resilient safety net: if still no data (e.g. 404 without API key, or general server failure),
+        // NEVER throw a raw HTML 404 error! Fall back to Simulated Studio so the user is NEVER blocked from testing.
+        if (!data) {
+          console.warn('[Visualizer] Backend route unavailable (404). Auto-staging room with Simulated Studio to keep testing unblocked.');
+          const mockService = new MockVisualizerService();
+          data = await mockService.visualize(requestPayload);
+          data.isMock = true;
+          data.fallbackNotice = formatFallbackNotice(backendErrorMsg);
         }
       }
 
       clearTimers();
+      try {
+        analyticsTracker.trackVisualizationGenerated(selectedSofa?.name);
+      } catch {}
       set({
         stage: 'success',
         statusMessage: 'Visualization complete!',

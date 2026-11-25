@@ -20,7 +20,10 @@ export class OpenAIVisualizerService implements IVisualizerService {
       );
     }
 
-    const openai = new OpenAI({ apiKey: effectiveKey });
+    const openai = new OpenAI({
+      apiKey: effectiveKey,
+      dangerouslyAllowBrowser: true
+    });
 
     const alignment = (request.alignment || request.placementHint || 'center').toLowerCase();
     let alignmentPrompt = 'align the sofa or bed with respect to center position';
@@ -42,19 +45,47 @@ export class OpenAIVisualizerService implements IVisualizerService {
     enhancedPrompt += `\n\n${alignmentPrompt}`;
 
     try {
-      const response = await openai.images.generate({
-        model: 'dall-e-3',
-        prompt: enhancedPrompt,
-        n: 1,
-        size: '1024x1024',
-        quality: 'standard',
-        response_format: 'url'
-      });
+      let response: any = null;
+      let lastErr: any = null;
 
-      const imageUrl = response.data?.[0]?.url;
+      // Call DALL-E 3
+      try {
+        response = await openai.images.generate({
+          model: 'dall-e-3',
+          prompt: enhancedPrompt,
+          n: 1,
+          size: '1024x1024',
+          quality: 'standard'
+        });
+      } catch (err: any) {
+        lastErr = err;
+        console.warn('[OpenAIVisualizerService] DALL-E 3 call failed:', err?.message);
+      }
+
+      const imageUrl =
+        response?.data?.[0]?.url ||
+        (response?.data?.[0]?.b64_json ? `data:image/png;base64,${response.data[0].b64_json}` : null);
 
       if (!imageUrl) {
-        throw new Error('No image was returned from the OpenAI API.');
+        const errMsg = lastErr?.message || 'No image was returned from the OpenAI API.';
+        if (
+          errMsg.toLowerCase().includes('credit') ||
+          errMsg.toLowerCase().includes('quota') ||
+          lastErr?.status === 429
+        ) {
+          throw new Error(
+            'Your OpenAI account has no credits remaining on this Project. Check your project limits at platform.openai.com/settings/organization/limits or enable Simulated Studio mode in Settings.'
+          );
+        }
+        if (
+          errMsg.toLowerCase().includes('does not exist') ||
+          errMsg.toLowerCase().includes('not found')
+        ) {
+          throw new Error(
+            `OpenAI reports: "${errMsg}". Your OpenAI project key does not have DALL-E 3 enabled or has a $0 budget limit on this Project. Check platform.openai.com/settings/organization/limits or enable Simulated Studio mode in Settings.`
+          );
+        }
+        throw new Error(errMsg);
       }
 
       return {
@@ -67,7 +98,7 @@ export class OpenAIVisualizerService implements IVisualizerService {
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown OpenAI API error';
       console.error('[OpenAIVisualizerService Error]:', errorMessage);
-      throw new Error(`OpenAI Visualizer Error: ${errorMessage}`);
+      throw new Error(errorMessage.startsWith('OpenAI Visualizer Error:') ? errorMessage : `OpenAI Visualizer Error: ${errorMessage}`);
     }
   }
 }

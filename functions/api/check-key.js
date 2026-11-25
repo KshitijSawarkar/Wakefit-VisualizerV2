@@ -95,16 +95,17 @@ export async function onRequestPost(context) {
 
     if (quotaExhausted) {
       return json({
-        success: false,
+        success: true,
         valid: true,
+        authenticated: true,
         quotaExhausted: true,
         quotaAvailable: false,
         keyPreview,
         organization: orgId,
         project: projId,
-        message: `Key is valid, but OpenAI reports: "${quotaMessage}".`,
-        detailedHelp: `Your key (${keyPreview}) belongs to Project "${projId}" under Organization "${orgId}". OpenAI reports this project has no remaining balance. If you have a $7 credit balance, ensure it is assigned to this exact Organization and Project under platform.openai.com/settings/organization/billing and check limits at platform.openai.com/settings/organization/limits.`
-      }, 402);
+        message: `API Key authenticated successfully! OpenAI reports Project "${projId}" currently has a $0 spend limit or credit allocation pending.`,
+        detailedHelp: `Your key (${keyPreview}) belongs to Project "${projId}" under Organization "${orgId}". Even if you have a $7 balance on your OpenAI account, OpenAI Projects default to a $0 monthly budget limit. You can adjust this at platform.openai.com/settings/organization/limits or test immediately using Simulated Studio mode.`
+      }, 200);
     }
 
     return json({

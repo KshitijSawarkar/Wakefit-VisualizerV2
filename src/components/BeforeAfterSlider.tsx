@@ -9,6 +9,8 @@ interface BeforeAfterSliderProps {
   beforeLabel?: string;
   afterLabel?: string;
   children?: React.ReactNode;
+  sliderPosition?: number;
+  onSliderPositionChange?: (pos: number) => void;
 }
 
 export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
@@ -16,9 +18,19 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
   afterImage,
   beforeLabel = 'Original Room',
   afterLabel = 'AI Visualized Room',
-  children
+  children,
+  sliderPosition: controlledPosition,
+  onSliderPositionChange
 }) => {
-  const [sliderPosition, setSliderPosition] = useState(50);
+  const [internalPosition, setInternalPosition] = useState(50);
+  const sliderPosition = typeof controlledPosition === 'number' ? controlledPosition : internalPosition;
+
+  const setPosition = useCallback((newPos: number | ((prev: number) => number)) => {
+    const computed = typeof newPos === 'function' ? newPos(sliderPosition) : newPos;
+    const clamped = Math.max(0, Math.min(100, computed));
+    setInternalPosition(clamped);
+    onSliderPositionChange?.(clamped);
+  }, [sliderPosition, onSliderPositionChange]);
   const [isDragging, setIsDragging] = useState(false);
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -55,8 +67,8 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
     const rect = containerRef.current.getBoundingClientRect();
     const x = clientX - rect.left;
     const percentage = Math.max(0, Math.min(100, (x / rect.width) * 100));
-    setSliderPosition(percentage);
-  }, []);
+    setPosition(percentage);
+  }, [setPosition]);
 
   const handleTouchMove = useCallback((e: TouchEvent) => {
     if (!isDragging) return;
@@ -94,9 +106,9 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
   // Keyboard accessibility
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowLeft') {
-      setSliderPosition((prev) => Math.max(0, prev - 5));
+      setPosition((prev) => Math.max(0, prev - 5));
     } else if (e.key === 'ArrowRight') {
-      setSliderPosition((prev) => Math.min(100, prev + 5));
+      setPosition((prev) => Math.min(100, prev + 5));
     }
   };
 
@@ -185,22 +197,22 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={() => setSliderPosition(0)}
-            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#4d4d4d] touch-manipulation"
+            onClick={() => setPosition(0)}
+            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#4d4d4d] touch-manipulation cursor-pointer"
           >
             Show After
           </button>
           <button
             type="button"
-            onClick={() => setSliderPosition(50)}
-            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#171717] font-semibold bg-white border-[#171717]/30 touch-manipulation"
+            onClick={() => setPosition(50)}
+            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#171717] font-semibold bg-white border-[#171717]/30 touch-manipulation cursor-pointer"
           >
             50/50 Split
           </button>
           <button
             type="button"
-            onClick={() => setSliderPosition(100)}
-            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#4d4d4d] touch-manipulation"
+            onClick={() => setPosition(100)}
+            className="btn-square-sm text-[11px] py-1.5 px-2.5 text-[#4d4d4d] touch-manipulation cursor-pointer"
           >
             Show Before
           </button>

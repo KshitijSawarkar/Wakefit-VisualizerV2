@@ -12,14 +12,19 @@ import {
   Share2,
   ShoppingBag,
   ExternalLink,
+  Info,
   Truck,
   Shield,
   RotateCcw,
   HelpCircle,
-  Ruler
+  Ruler,
+  X,
+  Sparkles
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/services/catalog/catalogService';
 import { DimensionOverlay } from './DimensionOverlay';
+import { CustomerLeadModal } from './CustomerLeadModal';
+import { analyticsTracker } from '@/services/analytics/analyticsTracker';
 import {
   parseFurnitureDimensions,
   calculateWallFit,
@@ -35,17 +40,41 @@ export const ResultViewer: React.FC = () => {
     alignment,
     dimensionEstimate,
     result,
+    setActiveStep,
     setViewResultDirectly,
-    setHelpOpen
+    setHelpOpen,
+    setMockMode,
+    updateFurnitureDimensionPosition
   } = useVisualizerStore();
   const [copiedShare, setCopiedShare] = useState(false);
-  const [showDimensions, setShowDimensions] = useState(true);
+  const [showDimensions, setShowDimensions] = useState(false);
+  const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
+  const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
+  const [sliderPos, setSliderPos] = useState(0); // Show full staged room by default so entire sofa is immediately visible
   const [isDownloadingDimensions, setIsDownloadingDimensions] = useState(false);
+
+  const handleBackToSofaSelector = () => {
+    setActiveStep(2);
+    setViewResultDirectly(false);
+    const el = document.getElementById('studio');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   if (!result || !roomImage || !selectedSofa) return null;
 
   const isBed = mode === 'bed';
   const itemLabel = isBed ? 'Bed' : 'Sofa';
+
+  const handleToggleDimensions = () => {
+    const next = !showDimensions;
+    setShowDimensions(next);
+    analyticsTracker.setDimensionsVisible(next);
+    if (next) {
+      setSliderPos(0); // Reveal full staged sofa when dimensions are on
+    }
+  };
 
   // Helper to calculate pricing and discount
   const getDiscountInfo = (priceStr?: string, mrpStr?: string) => {
@@ -83,12 +112,12 @@ export const ResultViewer: React.FC = () => {
     referenceHeightInches: isBed ? 23.0 : 17.5,
     estimatedWallWidthInches: isBed ? 132 : 140,
     estimatedWallWidthFormatted: isBed ? '11 ft 0 in' : '11 ft 8 in',
-    wallXPctStart: 12,
-    wallXPctEnd: 88,
-    wallYPct: 22,
-    furnitureXPctStart: 20,
-    furnitureXPctEnd: 80,
-    furnitureYPct: 82,
+    wallXPctStart: 0,
+    wallXPctEnd: 100,
+    wallYPct: 16,
+    furnitureXPctStart: isBed ? 14 : 8,
+    furnitureXPctEnd: isBed ? 86 : 92,
+    furnitureYPct: 48,
     confidence: 'estimated'
   };
 
@@ -217,12 +246,14 @@ export const ResultViewer: React.FC = () => {
 
   const handleDownload = () => {
     if (!result?.resultImageUrl) return;
+    analyticsTracker.trackDownload('staged_room_render');
     const filename = buildDownloadFilename();
     downloadImageFile(result.resultImageUrl, filename);
   };
 
   const handleDownloadDimensions = async () => {
     if (!result?.resultImageUrl) return;
+    analyticsTracker.trackDownload('blueprint_with_dimensions');
     setIsDownloadingDimensions(true);
     try {
       const annotated = await drawDimensionsOnCanvas(
@@ -242,6 +273,7 @@ export const ResultViewer: React.FC = () => {
   };
 
   const handleShare = () => {
+    analyticsTracker.trackEvent('share_visualization', 'feature', 'share');
     if (navigator.share) {
       navigator.share({
         title: `Wakefit ${itemLabel} Staging Visualization`,
@@ -261,11 +293,13 @@ export const ResultViewer: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ebebeb] pb-4">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => setViewResultDirectly(false)}
-            className="btn-square-sm text-xs"
+            type="button"
+            onClick={handleBackToSofaSelector}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#171717] hover:bg-neutral-800 text-white shadow-xs transition-all cursor-pointer touch-manipulation group shrink-0"
+            title={`Back to ${itemLabel} Selector`}
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Adjust Selection</span>
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <span>← Back to {itemLabel} Selector</span>
           </button>
           <div>
             <div className="flex items-center gap-2">
@@ -297,6 +331,62 @@ export const ResultViewer: React.FC = () => {
         </div>
       </div>
 
+      {/* OpenAI Quota / Project Balance Notice */}
+      {result?.fallbackNotice && !isNoticeDismissed && (
+        <div className="p-3 rounded-xl bg-amber-50/95 border border-amber-300 text-amber-950 text-xs flex items-start justify-between gap-3 shadow-2xs animate-in fade-in">
+          <div className="flex items-start gap-2.5 flex-1 min-w-0">
+            <div className="w-5 h-5 rounded-md bg-amber-100 flex items-center justify-center shrink-0 text-amber-700 mt-0.5">
+              <Info className="w-3 h-3" />
+            </div>
+            <div className="space-y-1 flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold text-amber-950">
+                  Simulated Studio Staging
+                </span>
+                <span className="text-[10px] bg-amber-200/80 text-amber-900 font-mono px-1.5 py-0.2 rounded font-medium">
+                  Zero Cost
+                </span>
+              </div>
+              <p className="leading-relaxed text-[11px] text-amber-900">
+                {result.fallbackNotice}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMockMode(true);
+                    setIsNoticeDismissed(true);
+                  }}
+                  className="text-[10px] font-semibold text-white bg-amber-700 hover:bg-amber-800 px-2.5 py-0.5 rounded transition-colors cursor-pointer"
+                  title="Keep Simulated Studio active for instant zero-cost testing"
+                >
+                  Keep Simulated Mode Active
+                </button>
+                <span className="text-amber-400">•</span>
+                <a
+                  href="https://platform.openai.com/settings/organization/limits"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[10px] font-semibold text-amber-950 underline hover:text-black inline-flex items-center gap-1"
+                >
+                  <span>OpenAI Project Limits</span>
+                  <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsNoticeDismissed(true)}
+            className="text-amber-700 hover:text-amber-950 p-1 rounded hover:bg-amber-100 transition-colors cursor-pointer shrink-0"
+            title="Dismiss notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Aesthetic Decor Enhancement Banner */}
       <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between gap-3 text-xs text-emerald-900">
         <div className="flex items-center gap-2">
@@ -318,6 +408,8 @@ export const ResultViewer: React.FC = () => {
           afterImage={result.resultImageUrl}
           beforeLabel="Original Room"
           afterLabel={`Staged: ${selectedSofa.name}`}
+          sliderPosition={sliderPos}
+          onSliderPositionChange={setSliderPos}
         >
           <DimensionOverlay
             dimensionEstimate={activeEstimate}
@@ -325,7 +417,8 @@ export const ResultViewer: React.FC = () => {
             alignment={alignment}
             isBed={isBed}
             isVisible={showDimensions}
-            onToggleVisible={() => setShowDimensions(!showDimensions)}
+            onToggleVisible={handleToggleDimensions}
+            onUpdatePosition={updateFurnitureDimensionPosition}
           />
         </BeforeAfterSlider>
         <p className="text-center text-[11px] text-[#8f8f8f] mt-2">
@@ -356,11 +449,11 @@ export const ResultViewer: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowDimensions(!showDimensions)}
+              onClick={handleToggleDimensions}
               className="btn-square-sm text-xs py-1.5 px-3 touch-manipulation cursor-pointer flex items-center gap-1.5"
             >
               <Ruler className="w-3.5 h-3.5 text-[#0070f3]" />
-              <span>{showDimensions ? 'Hide Markers on Image' : 'Show Markers on Image'}</span>
+              <span>{showDimensions ? 'Hide Dimensions' : 'Show Dimensions'}</span>
             </button>
           </div>
         </div>
@@ -557,8 +650,8 @@ export const ResultViewer: React.FC = () => {
               target="_blank"
               rel="noopener noreferrer"
               className={`text-xs px-5 py-2.5 rounded-full font-bold flex items-center gap-2 shrink-0 hover:scale-[1.02] transition-transform shadow-md text-white ${isBed
-                  ? 'bg-[#502880] hover:bg-[#381c5a] shadow-purple-900/20'
-                  : 'bg-[#ea580c] hover:bg-[#c2410c] shadow-orange-900/20'
+                ? 'bg-[#502880] hover:bg-[#381c5a] shadow-purple-900/20'
+                : 'bg-[#ea580c] hover:bg-[#c2410c] shadow-orange-900/20'
                 }`}
             >
               <ShoppingBag className="w-4 h-4" />
@@ -582,11 +675,23 @@ export const ResultViewer: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 sm:ml-auto">
           <button
-            onClick={() => setViewResultDirectly(false)}
-            className="btn-pill-secondary text-xs justify-center"
+            type="button"
+            onClick={handleBackToSofaSelector}
+            className="btn-pill-secondary text-xs justify-center flex items-center gap-1.5 font-semibold text-[#171717] cursor-pointer"
+            title={`Back to ${itemLabel} Selector`}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Stage Another {itemLabel}</span>
+            <ArrowLeft className="w-3.5 h-3.5 text-[#171717]" />
+            <span>← Back to {itemLabel} Selector</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsLeadModalOpen(true)}
+            className="btn-pill-secondary text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+            title="Save your room design and get a custom quote on WhatsApp"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Save Design & WhatsApp Quote</span>
           </button>
 
           <button
@@ -602,8 +707,8 @@ export const ResultViewer: React.FC = () => {
           <button
             onClick={handleDownload}
             className={`text-xs rounded-full font-bold px-4 py-2.5 text-white transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5 ${isBed
-                ? 'bg-[#502880] hover:bg-[#381c5a]'
-                : 'bg-[#ea580c] hover:bg-[#c2410c]'
+              ? 'bg-[#502880] hover:bg-[#381c5a]'
+              : 'bg-[#ea580c] hover:bg-[#c2410c]'
               }`}
           >
             <Download className="w-3.5 h-3.5" />
@@ -611,6 +716,15 @@ export const ResultViewer: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Customer Lead & WhatsApp Quote Modal */}
+      <CustomerLeadModal
+        isOpen={isLeadModalOpen}
+        onClose={() => setIsLeadModalOpen(false)}
+        selectedSofa={selectedSofa}
+        mode={mode}
+        hasVisualization={true}
+      />
     </div>
   );
 };

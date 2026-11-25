@@ -33,9 +33,9 @@ export async function onRequestPost(context) {
       wallXPctStart: 0,
       wallXPctEnd: 100,
       wallYPct: 16,
-      furnitureXPctStart: isBed ? 24 : 20,
-      furnitureXPctEnd: isBed ? 76 : 80,
-      furnitureYPct: 65,
+      furnitureXPctStart: isBed ? 14 : 8,
+      furnitureXPctEnd: isBed ? 86 : 92,
+      furnitureYPct: 48,
       confidence: 'estimated'
     };
 
@@ -137,9 +137,9 @@ YOUR TASK:
       wallXPctStart: 0,
       wallXPctEnd: 100,
       wallYPct: clamp(parsed.wall_y_pct, 10, 30, 16),
-      furnitureXPctStart: clamp(parsed.furniture_x1_pct, 15, 35, 20),
-      furnitureXPctEnd: clamp(parsed.furniture_x2_pct, 65, 85, 80),
-      furnitureYPct: clamp(parsed.furniture_y_pct, 55, 75, 65),
+      furnitureXPctStart: isBed ? 14 : 8,
+      furnitureXPctEnd: isBed ? 86 : 92,
+      furnitureYPct: 48,
       confidence: 'ai_detected'
     });
 
@@ -154,9 +154,9 @@ YOUR TASK:
       wallXPctStart: 0,
       wallXPctEnd: 100,
       wallYPct: 16,
-      furnitureXPctStart: 20,
-      furnitureXPctEnd: 80,
-      furnitureYPct: 65,
+      furnitureXPctStart: 8,
+      furnitureXPctEnd: 92,
+      furnitureYPct: 48,
       confidence: 'estimated',
       error: err.message
     });

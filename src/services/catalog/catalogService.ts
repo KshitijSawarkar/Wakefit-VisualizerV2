@@ -25,9 +25,9 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   // Ensure f-jpg format is forced so CDNs deliver genuine JPEG rather than WebP or AVIF
   try {
     const parsed = new URL(trimmed);
-    const isImageKit = parsed.hostname.includes('wakefit.co') || 
-                       parsed.hostname.includes('imagekit.io') || 
-                       parsed.searchParams.has('tr');
+    const isImageKit = parsed.hostname.includes('wakefit.co') ||
+      parsed.hostname.includes('imagekit.io') ||
+      parsed.searchParams.has('tr');
     if (isImageKit) {
       let tr = parsed.searchParams.get('tr') || '';
       if (tr) {
@@ -227,8 +227,8 @@ export class CatalogService {
    */
   static preloadCatalogs(): void {
     if (typeof window === 'undefined') return;
-    this.fetchCatalogLive('sofa').catch(() => {});
-    this.fetchCatalogLive('bed').catch(() => {});
+    this.fetchCatalogLive('sofa').catch(() => { });
+    this.fetchCatalogLive('bed').catch(() => { });
   }
 
   /**
@@ -276,26 +276,56 @@ export class CatalogService {
     const categoryId = mode === 'bed' ? 'bed' : 'sofa';
 
     try {
-      // 1. Check for 2-Sheet Architecture: "models" + "variants"
-      let query = supabase
-        .from('models')
-        .select('*')
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true });
+      // 0. Check for Dedicated Tables: "sofa_models"/"sofa_variants" or "bed_models"/"bed_variants"
+      const dedicatedModelsTable = mode === 'bed' ? 'bed_models' : 'sofa_models';
+      const dedicatedVariantsTable = mode === 'bed' ? 'bed_variants' : 'sofa_variants';
 
-      if (mode === 'bed') {
-        // Resilient: match category=bed OR tag/style having 'bed'
-        query = query.or('category.eq.bed,tag.ilike.%bed%,style.ilike.%bed%');
-      } else {
-        // Sofas: match category=sofa (or null) and exclude beds
-        query = query.or('category.eq.sofa,category.is.null').not('tag', 'ilike', '%bed%').not('style', 'ilike', '%bed%');
+      let modelsData: any[] | null = null;
+      let variantsData: any[] | null = null;
+
+      try {
+        const { data: dModels, error: dErr } = await supabase
+          .from(dedicatedModelsTable)
+          .select('*')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true });
+
+        if (!dErr && dModels && dModels.length > 0) {
+          const { data: dVars } = await supabase
+            .from(dedicatedVariantsTable)
+            .select('*')
+            .eq('is_available', true);
+
+          modelsData = dModels;
+          variantsData = dVars || [];
+        }
+      } catch {
+        // Dedicated tables not created yet; fallback to unified models/variants below
       }
 
-      const { data: modelsData, error: modelsErr } = await query;
-      const { data: variantsData } = await supabase
-        .from('variants')
-        .select('*')
-        .eq('is_available', true);
+      // 1. Fallback to 2-Sheet Architecture: "models" + "variants" (or unified views)
+      if (!modelsData || modelsData.length === 0) {
+        let query = supabase
+          .from('models')
+          .select('*')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true });
+
+        if (mode === 'bed') {
+          query = query.or('category.eq.bed,tag.ilike.%bed%,style.ilike.%bed%');
+        } else {
+          query = query.or('category.eq.sofa,category.is.null').not('tag', 'ilike', '%bed%').not('style', 'ilike', '%bed%');
+        }
+
+        const { data: mData } = await query;
+        const { data: vData } = await supabase
+          .from('variants')
+          .select('*')
+          .eq('is_available', true);
+
+        modelsData = mData || [];
+        variantsData = vData || [];
+      }
 
       const allVariants = variantsData || [];
 
@@ -308,7 +338,7 @@ export class CatalogService {
         if (v.model_name && !existingModelNames.has(v.model_name) && !seenModels.has(v.model_name)) {
           seenModels.add(v.model_name);
           const isBed = ['queen', 'king', 'single', 'double'].includes((v.variant || '').toLowerCase()) ||
-                        (v.model_name || '').toLowerCase().includes('bed');
+            (v.model_name || '').toLowerCase().includes('bed');
 
           if ((mode === 'bed' && isBed) || (mode === 'sofa' && !isBed)) {
             syntheticModels.push({
