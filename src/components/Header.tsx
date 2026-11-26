@@ -15,7 +15,9 @@ export const Header: React.FC = () => {
     customerName,
     isAuthenticated,
     setAuthModalOpen,
-    logoutCustomer
+    logoutCustomer,
+    setActiveStep,
+    setViewResultDirectly
   } = useVisualizerStore();
   const [mounted, setMounted] = useState<boolean>(false);
 
@@ -29,11 +31,13 @@ export const Header: React.FC = () => {
     if (targetMode) {
       setMode(targetMode);
     }
+    setActiveStep(1);
+    setViewResultDirectly(false);
     if (typeof window !== 'undefined') {
       if (window.location.pathname === '/') {
-        const el = document.getElementById('studio');
+        const el = document.getElementById('studio') || document.getElementById('panel-step-1');
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth' });
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           return;
         }
       }
@@ -42,9 +46,22 @@ export const Header: React.FC = () => {
   };
 
   const handleLogoClick = (e: React.MouseEvent) => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/') {
-      e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Divert user directly to Step 1 Room Selector
+    setActiveStep(1);
+    setViewResultDirectly(false);
+
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname === '/') {
+        e.preventDefault();
+        const studioEl = document.getElementById('studio') || document.getElementById('panel-step-1');
+        if (studioEl) {
+          studioEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        window.scrollTo({ top: 400, behavior: 'smooth' });
+      } else {
+        window.location.href = '/#studio';
+      }
     }
   };
 
@@ -66,11 +83,11 @@ export const Header: React.FC = () => {
         {/* Brand / Logo */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
-            href="/"
+            href="/#studio"
             onClick={handleLogoClick}
             className="flex items-center gap-2 sm:gap-2.5 text-left group cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-lg p-1"
-            title="Wakefit AI Spatial Visualizer"
-            aria-label="Wakefit Studio Home"
+            title="Wakefit Studio - Go to Room Selector"
+            aria-label="Wakefit Studio - Go to Room Selector"
           >
             <div
               className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-xs group-hover:scale-105 transition-all shrink-0 ${
