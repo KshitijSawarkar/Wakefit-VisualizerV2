@@ -129,6 +129,15 @@ class EmployeeServiceClass {
   }
 
   /**
+   * Synchronous lookup by employee code (case-insensitive)
+   */
+  public getEmployeeByCodeSync(code?: string | null): Employee | null {
+    if (!code) return null;
+    const clean = code.trim().toLowerCase();
+    return this._cachedEmployees.find((e) => e.emp_code.toLowerCase() === clean) || null;
+  }
+
+  /**
    * Fetches full employee roster from Supabase with fallback to local defaults.
    */
   public async getAllEmployees(): Promise<Employee[]> {

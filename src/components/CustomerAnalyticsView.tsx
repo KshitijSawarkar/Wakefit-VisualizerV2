@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { analyticsTracker, AnalyticsTracker, formatDuration } from '@/services/analytics/analyticsTracker';
+import { employeeService } from '@/services/employee/employeeService';
 import {
   Clock,
   Users,
@@ -24,7 +25,12 @@ import {
   HelpCircle,
   KeyRound,
   UserCheck,
-  BadgeCheck
+  BadgeCheck,
+  Eye,
+  X,
+  ExternalLink,
+  Copy,
+  Check
 } from 'lucide-react';
 
 interface SegmentStat {
@@ -67,6 +73,8 @@ export const CustomerAnalyticsView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [segmentFilter, setSegmentFilter] = useState<'all' | 'sofa' | 'bed' | 'leads' | 'mobile' | 'staff'>('all');
   const [selectedStaffCode, setSelectedStaffCode] = useState<string>('all');
+  const [selectedSessionForDetail, setSelectedSessionForDetail] = useState<SessionRow | null>(null);
+  const [copiedSql, setCopiedSql] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [supabaseTableReady, setSupabaseTableReady] = useState<boolean | null>(null);
 
@@ -294,12 +302,16 @@ export const CustomerAnalyticsView: React.FC = () => {
 
   // Unique list of attending staff from recorded sessions
   const uniqueStaffList = useMemo(() => {
-    const map = new Map<string, { code: string; name: string; count: number }>();
+    const map = new Map<string, { code: string; name: string; location?: string; count: number }>();
     for (const s of sessions) {
       if (s.employee_code) {
+        const resolved = employeeService.getEmployeeByCodeSync(s.employee_code);
+        const empName = s.employee_name || resolved?.name || `Staff #${s.employee_code}`;
+        const empLoc = s.employee_location || resolved?.location || 'Store Staff';
         const existing = map.get(s.employee_code) || {
           code: s.employee_code,
-          name: s.employee_name || `Staff #${s.employee_code}`,
+          name: empName,
+          location: empLoc,
           count: 0
         };
         existing.count++;
@@ -394,6 +406,18 @@ export const CustomerAnalyticsView: React.FC = () => {
     link.download = `wakefit_customer_analytics_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const copyMigrationSql = () => {
+    const sql = `ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_code VARCHAR(50);
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_name VARCHAR(150);
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_location VARCHAR(100);
+CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessions(employee_code);`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(sql);
+      setCopiedSql(true);
+      setTimeout(() => setCopiedSql(false), 2500);
+    }
   };
 
   return (
@@ -753,6 +777,52 @@ export const CustomerAnalyticsView: React.FC = () => {
           </div>
         </div>
 
+        {/* Attending Staff Roster Quick Bar */}
+        {uniqueStaffList.length > 0 && (
+          <div className="px-4 py-2.5 bg-[#fbf9fe] border-b border-purple-100 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-bold text-[#502880] uppercase tracking-wider flex items-center gap-1 mr-1">
+                <UserCheck className="w-3.5 h-3.5 text-[#502880]" />
+                <span>Attending Staff ({uniqueStaffList.length}):</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => { setSelectedStaffCode('all'); setSegmentFilter('all'); }}
+                className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                  selectedStaffCode === 'all' && segmentFilter !== 'staff'
+                    ? 'bg-[#502880] text-white shadow-2xs'
+                    : 'bg-white text-[#502880] border border-purple-200 hover:bg-purple-50'
+                }`}
+              >
+                All Staff ({sessions.length})
+              </button>
+              {uniqueStaffList.map((st) => (
+                <button
+                  key={st.code}
+                  type="button"
+                  onClick={() => { setSelectedStaffCode(st.code); }}
+                  className={`px-2.5 py-1 rounded text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
+                    selectedStaffCode === st.code
+                      ? 'bg-[#502880] text-white font-bold shadow-2xs ring-2 ring-purple-400/40'
+                      : 'bg-white text-[#4d4d4d] border border-purple-200 hover:text-[#502880] hover:bg-purple-50'
+                  }`}
+                  title={`Show sessions attended by ${st.name} (${st.location || 'Store'})`}
+                >
+                  <span className="font-mono font-bold text-[#502880] bg-purple-100/60 px-1 py-0.2 rounded text-[10px]">
+                    #{st.code}
+                  </span>
+                  <span className="font-medium">{st.name}</span>
+                  <span className="text-[10px] font-mono opacity-80">({st.count})</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-purple-900 font-medium hidden lg:flex items-center gap-1">
+              <span>{metrics.verifiedWithStaffCount} customer consultations attended by store staff</span>
+            </div>
+          </div>
+        )}
+
         {/* Table View */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -765,13 +835,14 @@ export const CustomerAnalyticsView: React.FC = () => {
                 <th className="py-2.5 px-4 font-semibold">Primary Segment</th>
                 <th className="py-2.5 px-4 font-semibold">Models Explored</th>
                 <th className="py-2.5 px-4 font-semibold">Device</th>
-                <th className="py-2.5 px-4 font-semibold text-right">Last Active</th>
+                <th className="py-2.5 px-4 font-semibold">Last Active</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ebebeb]">
               {filteredSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-xs text-[#8f8f8f]">
+                  <td colSpan={9} className="py-8 text-center text-xs text-[#8f8f8f]">
                     No customer activity matching this filter.
                   </td>
                 </tr>
@@ -779,12 +850,17 @@ export const CustomerAnalyticsView: React.FC = () => {
                 filteredSessions.map((s) => {
                   const hasPhone = Boolean(s.customer_phone);
                   const hasLead = Boolean(s.customer_name || s.customer_phone || s.customer_email);
+                  const resolvedStaff = s.employee_code ? employeeService.getEmployeeByCodeSync(s.employee_code) : null;
+                  const empCode = s.employee_code;
+                  const empName = s.employee_name || resolvedStaff?.name || (empCode ? `Staff #${empCode}` : null);
+                  const empLocation = s.employee_location || resolvedStaff?.location;
+
                   return (
                     <tr key={s.session_id} className="hover:bg-[#fafafa] transition-colors">
                       {/* Customer / Mobile Number */}
                       <td className="py-3 px-4">
                         {hasPhone ? (
-                          <div className="space-y-0.5">
+                          <div className="space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-mono font-bold text-xs text-[#171717]">
                                 +91 {s.customer_phone}
@@ -797,18 +873,34 @@ export const CustomerAnalyticsView: React.FC = () => {
                             <span className="text-[11px] text-[#4d4d4d] block font-medium">
                               {s.customer_name || 'Wakefit Customer'}
                             </span>
+                            {empCode ? (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#502880] bg-purple-50 border border-purple-200/80 px-1.5 py-0.5 rounded">
+                                <UserCheck className="w-2.5 h-2.5 text-[#502880]" />
+                                <span>Attended by: #{empCode} {empName}</span>
+                              </div>
+                            ) : (
+                              <span className="text-[9px] font-mono text-[#8f8f8f] bg-[#f5f5f5] px-1 py-0.2 rounded inline-block">
+                                Self-service
+                              </span>
+                            )}
                             <span className="text-[10px] text-[#8f8f8f] block font-mono">
                               ID: {s.session_id.slice(0, 10)}...
                             </span>
                           </div>
                         ) : hasLead ? (
-                          <div className="space-y-0.5">
+                          <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
                               <span className="font-bold text-[#171717]">{s.customer_name}</span>
                               <span className="text-[9px] font-mono bg-blue-100 text-blue-800 px-1 py-0.2 rounded font-bold">
                                 LEAD
                               </span>
                             </div>
+                            {empCode && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#502880] bg-purple-50 border border-purple-200/80 px-1.5 py-0.5 rounded">
+                                <UserCheck className="w-2.5 h-2.5 text-[#502880]" />
+                                <span>Attended by: #{empCode} {empName}</span>
+                              </div>
+                            )}
                             <span className="text-[10px] text-[#8f8f8f] block font-mono">
                               ID: {s.session_id.slice(0, 10)}...
                             </span>
@@ -833,7 +925,7 @@ export const CustomerAnalyticsView: React.FC = () => {
                         {hasPhone ? (
                           <div className="space-y-1">
                             <a
-                              href={`https://wa.me/91${s.customer_phone?.replace(/\D/g, '')}?text=Hi%20${encodeURIComponent(s.customer_name || 'there')}%2C%20thank%20you%20for%20designing%20with%20Wakefit%20Studio!`}
+                              href={`https://wa.me/91${s.customer_phone?.replace(/\D/g, '')}?text=Hi%20${encodeURIComponent(s.customer_name || 'there')}%2C%20this%20is%20${encodeURIComponent(empName || 'Wakefit Team')}%20from%20Wakefit%20${encodeURIComponent(empLocation || 'Studio')}.%20Thank%20you%20for%20designing%20with%20us!`}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-mono text-[10px] font-semibold transition-colors"
@@ -875,30 +967,36 @@ export const CustomerAnalyticsView: React.FC = () => {
                         )}
                       </td>
 
-                      {/* Attending Staff */}
+                      {/* Attending Staff Column */}
                       <td className="py-3 px-4">
-                        {s.employee_code ? (
-                          <div className="space-y-0.5">
+                        {empCode ? (
+                          <div className="space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono font-bold text-xs text-[#502880] bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
-                                <UserCheck className="w-2.5 h-2.5 text-[#502880]" />
-                                <span>#{s.employee_code}</span>
+                              <span className="font-mono font-bold text-xs text-[#502880] bg-purple-100/80 border border-purple-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1 shadow-2xs">
+                                <UserCheck className="w-3 h-3 text-[#502880]" />
+                                <span>#{empCode}</span>
+                              </span>
+                              <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-1 py-0.2 rounded border border-purple-100">
+                                Staff
                               </span>
                             </div>
-                            <span className="text-[11px] font-semibold text-[#171717] block">
-                              {s.employee_name || 'Store Staff'}
+                            <span className="text-xs font-bold text-[#171717] block">
+                              {empName}
                             </span>
-                            {s.employee_location && (
-                              <span className="text-[10px] text-[#8f8f8f] block flex items-center gap-1">
-                                <MapPin className="w-2.5 h-2.5 shrink-0" />
-                                <span>{s.employee_location}</span>
+                            {empLocation && (
+                              <span className="text-[10px] text-[#4d4d4d] flex items-center gap-1 font-medium">
+                                <MapPin className="w-2.5 h-2.5 text-[#8f8f8f] shrink-0" />
+                                <span>{empLocation}</span>
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-[#8f8f8f] italic">
-                            Self-service
-                          </span>
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-[#8f8f8f] bg-[#f5f5f5] border border-[#ebebeb]">
+                              <span>Self-service</span>
+                            </span>
+                            <span className="text-[9px] text-[#a3a3a3] block font-mono">Online Direct</span>
+                          </div>
                         )}
                       </td>
 
@@ -962,13 +1060,26 @@ export const CustomerAnalyticsView: React.FC = () => {
                       </td>
 
                       {/* Last Active */}
-                      <td className="py-3 px-4 text-right text-[11px] font-mono text-[#8f8f8f]">
+                      <td className="py-3 px-4 text-[11px] font-mono text-[#8f8f8f]">
                         {s.last_active_at || s.created_at
                           ? new Date(s.last_active_at || s.created_at!).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit'
                             })
                           : 'Just now'}
+                      </td>
+
+                      {/* Action / View Details */}
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSessionForDetail(s)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#171717] bg-white border border-[#ebebeb] hover:border-[#502880] hover:text-[#502880] hover:bg-purple-50/50 rounded-lg transition-all shadow-2xs cursor-pointer active:scale-95"
+                          title="View complete customer & attending employee details"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-[#502880]" />
+                          <span>View</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -978,6 +1089,237 @@ export const CustomerAnalyticsView: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* 5. Comprehensive Session & Attending Staff Dossier Modal */}
+      {selectedSessionForDetail && (() => {
+        const s = selectedSessionForDetail;
+        const resolved = s.employee_code ? employeeService.getEmployeeByCodeSync(s.employee_code) : null;
+        const empCode = s.employee_code;
+        const empName = s.employee_name || resolved?.name || (empCode ? `Staff #${empCode}` : null);
+        const empLoc = s.employee_location || resolved?.location || 'Wakefit Store';
+        const hasPhone = Boolean(s.customer_phone);
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+          >
+            <div className="bg-white rounded-2xl max-w-lg w-full border border-[#ebebeb] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+              {/* Modal Header */}
+              <div className="p-4 border-b border-[#ebebeb] flex items-center justify-between bg-[#fafafa]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-[#502880] shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#171717] tracking-tight">
+                      Customer & Staff Consultation Details
+                    </h3>
+                    <p className="text-[11px] font-mono text-[#8f8f8f]">
+                      Session ID: {s.session_id}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSessionForDetail(null)}
+                  className="p-1.5 text-[#8f8f8f] hover:text-[#171717] hover:bg-[#f2f2f2] rounded-lg transition-colors cursor-pointer"
+                  aria-label="Close details"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-5 space-y-4 overflow-y-auto">
+                {/* Section 1: Attending Employee Details (Large Highlight Card) */}
+                <div className="p-4 rounded-xl border border-purple-200 bg-gradient-to-br from-purple-50/70 to-white shadow-2xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-[#502880] uppercase tracking-wider font-mono flex items-center gap-1">
+                      <BadgeCheck className="w-3.5 h-3.5 text-[#502880]" />
+                      <span>Attending Store Staff Details</span>
+                    </span>
+                    {empCode ? (
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-purple-200/80 text-[#502880]">
+                        Code #{empCode}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-gray-100 text-[#8f8f8f]">
+                        No Staff Code
+                      </span>
+                    )}
+                  </div>
+
+                  {empCode ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-base font-bold text-[#171717]">
+                          {empName}
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded font-bold">
+                          VERIFIED ATTENDANT
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#4d4d4d] pt-1">
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-[#502880]" />
+                          <span>Store Branch: <strong>{empLoc}</strong></span>
+                        </span>
+                        <span className="text-[#8f8f8f]">•</span>
+                        <span className="flex items-center gap-1 font-mono text-[11px]">
+                          <Clock className="w-3 h-3 text-[#8f8f8f]" />
+                          <span>Attended Time: {formatDuration(s.total_duration_seconds || 0)}</span>
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-2 text-xs text-[#8f8f8f] italic leading-relaxed">
+                      This customer session was a self-service online visit. No store employee code was entered during this session.
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 2: Customer Lead Info & WhatsApp Action */}
+                <div className="p-4 rounded-xl border border-[#ebebeb] bg-white shadow-2xs space-y-3">
+                  <span className="text-[10px] font-bold text-[#8f8f8f] uppercase tracking-wider font-mono block">
+                    Customer Lead Information
+                  </span>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-sm font-bold text-[#171717] block">
+                        {s.customer_name || 'Wakefit Customer'}
+                      </span>
+                      <span className="text-xs font-mono font-semibold text-[#171717]">
+                        {hasPhone ? `+91 ${s.customer_phone}` : 'No mobile number linked'}
+                      </span>
+                    </div>
+
+                    {hasPhone && (
+                      <a
+                        href={`https://wa.me/91${s.customer_phone?.replace(/\D/g, '')}?text=Hi%20${encodeURIComponent(s.customer_name || 'there')}%2C%20this%20is%20${encodeURIComponent(empName || 'Wakefit Team')}%20from%20Wakefit%20${encodeURIComponent(empLoc || 'Studio')}.%20Thank%20you%20for%20designing%20with%20us!`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Chat WhatsApp</span>
+                      </a>
+                    )}
+                  </div>
+
+                  {(s.customer_email || s.customer_city) && (
+                    <div className="pt-2 border-t border-[#f2f2f2] flex items-center gap-4 text-xs text-[#8f8f8f]">
+                      {s.customer_email && (
+                        <span className="flex items-center gap-1">
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>{s.customer_email}</span>
+                        </span>
+                      )}
+                      {s.customer_city && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5" />
+                          <span>{s.customer_city}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 3: Furniture & Studio Activity */}
+                <div className="p-4 rounded-xl border border-[#ebebeb] bg-[#fafafa] space-y-3">
+                  <span className="text-[10px] font-bold text-[#8f8f8f] uppercase tracking-wider font-mono block">
+                    Furniture Engagement & Activity
+                  </span>
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-white p-2 rounded-lg border border-[#ebebeb]">
+                      <span className="text-[10px] text-[#8f8f8f] block">Category</span>
+                      <span className="text-xs font-bold text-[#171717] capitalize">
+                        {s.primary_segment === 'bed' ? '🛏️ Bed' : '🛋️ Sofa'}
+                      </span>
+                    </div>
+                    <div className="bg-white p-2 rounded-lg border border-[#ebebeb]">
+                      <span className="text-[10px] text-[#8f8f8f] block">Visualizations</span>
+                      <span className="text-xs font-bold text-purple-600 font-mono">
+                        {s.visualizations_count || 0}
+                      </span>
+                    </div>
+                    <div className="bg-white p-2 rounded-lg border border-[#ebebeb]">
+                      <span className="text-[10px] text-[#8f8f8f] block">Time Spent</span>
+                      <span className="text-xs font-bold text-[#171717] font-mono">
+                        {formatDuration(s.total_duration_seconds || 0)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {s.models_viewed && s.models_viewed.length > 0 && (
+                    <div>
+                      <span className="text-[11px] text-[#4d4d4d] font-semibold block mb-1">
+                        Models Explored:
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {s.models_viewed.map((m) => (
+                          <span
+                            key={m}
+                            className="px-2 py-0.5 rounded text-[11px] bg-white border border-[#ebebeb] text-[#171717] font-medium"
+                          >
+                            {m}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 4: Device & Technical Details */}
+                <div className="p-3 bg-white rounded-lg border border-[#ebebeb] text-[11px] text-[#8f8f8f] space-y-1.5 font-mono">
+                  <div className="flex items-center justify-between">
+                    <span>Device & OS:</span>
+                    <span className="text-[#171717] font-sans font-medium">{s.device_type} • {s.browser} ({s.os})</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Visitor ID:</span>
+                    <span className="truncate max-w-[200px] text-[#171717]">{s.visitor_id}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Session Activity:</span>
+                    <span className="text-[#171717]">
+                      {s.last_active_at ? new Date(s.last_active_at).toLocaleString('en-IN') : 'Just now'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 border-t border-[#ebebeb] bg-[#fafafa] flex items-center justify-between">
+                {empCode ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedStaffCode(empCode);
+                      setSelectedSessionForDetail(null);
+                    }}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-100 hover:bg-purple-200 text-[#502880] transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Filter Sessions Attended by {empName?.split(' ')[0]}</span>
+                  </button>
+                ) : <div />}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedSessionForDetail(null)}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#171717] hover:bg-black text-white transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

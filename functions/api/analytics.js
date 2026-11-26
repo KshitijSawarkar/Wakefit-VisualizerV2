@@ -54,7 +54,7 @@ export async function onRequestPost(context) {
     // 1. Upsert Customer Session record to Supabase REST if available
     let sessionResStatus = null;
     try {
-      const sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
+      let sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
         method: 'POST',
         headers: {
           'apikey': supabaseKey,
@@ -65,6 +65,26 @@ export async function onRequestPost(context) {
         body: JSON.stringify(sessionBody)
       });
       sessionResStatus = sessionRes.status;
+
+      // Resilient fallback: if Supabase table does not yet have employee columns (HTTP 400),
+      // retry without employee fields so standard session tracking never fails
+      if (!sessionRes.ok && sessionRes.status === 400 && (sessionBody.employee_code || sessionBody.employee_name)) {
+        const fallbackBody = { ...sessionBody };
+        delete fallbackBody.employee_code;
+        delete fallbackBody.employee_name;
+        delete fallbackBody.employee_location;
+        sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify(fallbackBody)
+        });
+        sessionResStatus = sessionRes.status;
+      }
     } catch (supaErr) {
       console.warn('[Analytics Function] Supabase session sync note:', supaErr);
     }

@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS customer_sessions (
     customer_phone VARCHAR(30),
     customer_email VARCHAR(150),
     customer_city VARCHAR(100),
+    employee_code VARCHAR(50),
+    employee_name VARCHAR(150),
+    employee_location VARCHAR(100),
     total_duration_seconds INT DEFAULT 0,
     active_dwell_seconds INT DEFAULT 0,
     primary_segment VARCHAR(50) DEFAULT 'sofa',
@@ -34,11 +37,17 @@ CREATE TABLE IF NOT EXISTS customer_sessions (
     last_active_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Ensure employee columns exist on existing customer_sessions tables
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_code VARCHAR(50);
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_name VARCHAR(150);
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_location VARCHAR(100);
+
 -- Indexes for lightning fast lookups & aggregation
 CREATE INDEX IF NOT EXISTS idx_customer_sessions_visitor ON customer_sessions(visitor_id);
 CREATE INDEX IF NOT EXISTS idx_customer_sessions_created ON customer_sessions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_customer_sessions_segment ON customer_sessions(primary_segment);
 CREATE INDEX IF NOT EXISTS idx_customer_sessions_duration ON customer_sessions(total_duration_seconds DESC);
+CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessions(employee_code);
 
 -- =========================================================================
 -- 2. SEGMENT ENGAGEMENT & DWELL TIME TABLE
