@@ -359,11 +359,11 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Visitor ID',
       'Customer Mobile (+91)',
       'Customer Name',
+      'Attended by (Employee Code)',
+      'Attending Staff Name',
+      'Store Location',
       'Email',
       'City',
-      'Attending Employee Code',
-      'Attending Employee Name',
-      'Store Location',
       'Total Time (seconds)',
       'Total Time (formatted)',
       'Primary Segment',
@@ -376,27 +376,33 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Created At'
     ];
 
-    const rows = sessions.map((s) => [
-      `"${s.session_id}"`,
-      `"${s.visitor_id}"`,
-      `"${s.customer_phone ? '+91 ' + s.customer_phone : ''}"`,
-      `"${s.customer_name || ''}"`,
-      `"${s.customer_email || ''}"`,
-      `"${s.customer_city || ''}"`,
-      `"${s.employee_code || ''}"`,
-      `"${s.employee_name || ''}"`,
-      `"${s.employee_location || ''}"`,
-      s.total_duration_seconds || 0,
-      `"${formatDuration(s.total_duration_seconds || 0)}"`,
-      `"${s.primary_segment || 'sofa'}"`,
-      `"${s.device_type || 'desktop'}"`,
-      `"${s.browser || ''}"`,
-      `"${s.os || ''}"`,
-      `"${(s.models_viewed || []).join(', ')}"`,
-      s.visualizations_count || 0,
-      s.downloads_count || 0,
-      `"${s.created_at || s.last_active_at || ''}"`
-    ]);
+    const rows = sessions.map((s) => {
+      const resolved = s.employee_code ? employeeService.getEmployeeByCodeSync(s.employee_code) : null;
+      const empCode = s.employee_code || '';
+      const empName = s.employee_name || resolved?.name || (empCode ? `Staff #${empCode}` : '');
+      const empLoc = s.employee_location || resolved?.location || '';
+      return [
+        `"${s.session_id}"`,
+        `"${s.visitor_id}"`,
+        `"${s.customer_phone ? '+91 ' + s.customer_phone : ''}"`,
+        `"${s.customer_name || ''}"`,
+        `"${empCode}"`,
+        `"${empName}"`,
+        `"${empLoc}"`,
+        `"${s.customer_email || ''}"`,
+        `"${s.customer_city || ''}"`,
+        s.total_duration_seconds || 0,
+        `"${formatDuration(s.total_duration_seconds || 0)}"`,
+        `"${s.primary_segment || 'sofa'}"`,
+        `"${s.device_type || 'desktop'}"`,
+        `"${s.browser || ''}"`,
+        `"${s.os || ''}"`,
+        `"${(s.models_viewed || []).join(', ')}"`,
+        s.visualizations_count || 0,
+        s.downloads_count || 0,
+        `"${s.created_at || s.last_active_at || ''}"`
+      ];
+    });
 
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -829,8 +835,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
             <thead>
               <tr className="border-b border-[#ebebeb] bg-[#fdfdfd] text-[#8f8f8f] font-mono text-[11px] uppercase tracking-wider">
                 <th className="py-2.5 px-4 font-semibold">Customer (Mobile Number)</th>
+                <th className="py-2.5 px-4 font-semibold text-[#502880] bg-purple-50/70 border-x border-purple-100">Attended by</th>
                 <th className="py-2.5 px-4 font-semibold">Contact & Channel</th>
-                <th className="py-2.5 px-4 font-semibold">Attending Staff</th>
                 <th className="py-2.5 px-4 font-semibold">Time Used</th>
                 <th className="py-2.5 px-4 font-semibold">Primary Segment</th>
                 <th className="py-2.5 px-4 font-semibold">Models Explored</th>
@@ -857,7 +863,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
 
                   return (
                     <tr key={s.session_id} className="hover:bg-[#fafafa] transition-colors">
-                      {/* Customer / Mobile Number */}
+                      {/* 1. Customer / Mobile Number */}
                       <td className="py-3 px-4">
                         {hasPhone ? (
                           <div className="space-y-1">
@@ -876,7 +882,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                             {empCode ? (
                               <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#502880] bg-purple-50 border border-purple-200/80 px-1.5 py-0.5 rounded">
                                 <UserCheck className="w-2.5 h-2.5 text-[#502880]" />
-                                <span>Attended by: #{empCode} {empName}</span>
+                                <span>Attended by: Code {empCode}</span>
                               </div>
                             ) : (
                               <span className="text-[9px] font-mono text-[#8f8f8f] bg-[#f5f5f5] px-1 py-0.2 rounded inline-block">
@@ -898,7 +904,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                             {empCode && (
                               <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#502880] bg-purple-50 border border-purple-200/80 px-1.5 py-0.5 rounded">
                                 <UserCheck className="w-2.5 h-2.5 text-[#502880]" />
-                                <span>Attended by: #{empCode} {empName}</span>
+                                <span>Attended by: Code {empCode}</span>
                               </div>
                             )}
                             <span className="text-[10px] text-[#8f8f8f] block font-mono">
@@ -920,7 +926,40 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         )}
                       </td>
 
-                      {/* Contact Info & WhatsApp Link */}
+                      {/* 2. Attended by Column (Employee Code & Store Staff) */}
+                      <td className="py-3 px-4 bg-purple-50/20 border-x border-purple-100/40">
+                        {empCode ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-bold text-xs text-[#502880] bg-purple-100 border border-purple-300 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shadow-2xs">
+                                <UserCheck className="w-3.5 h-3.5 text-[#502880]" />
+                                <span>Code: {empCode}</span>
+                              </span>
+                              <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded border border-emerald-200">
+                                ATTENDED
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-[#171717] block">
+                              {empName}
+                            </span>
+                            {empLocation && (
+                              <span className="text-[10px] text-[#4d4d4d] flex items-center gap-1 font-medium">
+                                <MapPin className="w-2.5 h-2.5 text-[#8f8f8f] shrink-0" />
+                                <span>{empLocation}</span>
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-[#8f8f8f] bg-[#f5f5f5] border border-[#ebebeb] font-mono">
+                              <span>No Employee Code</span>
+                            </span>
+                            <span className="text-[9px] text-[#a3a3a3] block font-mono">Self-service direct</span>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* 3. Contact Info & WhatsApp Link */}
                       <td className="py-3 px-4">
                         {hasPhone ? (
                           <div className="space-y-1">
@@ -967,40 +1006,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         )}
                       </td>
 
-                      {/* Attending Staff Column */}
-                      <td className="py-3 px-4">
-                        {empCode ? (
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono font-bold text-xs text-[#502880] bg-purple-100/80 border border-purple-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1 shadow-2xs">
-                                <UserCheck className="w-3 h-3 text-[#502880]" />
-                                <span>#{empCode}</span>
-                              </span>
-                              <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-1 py-0.2 rounded border border-purple-100">
-                                Staff
-                              </span>
-                            </div>
-                            <span className="text-xs font-bold text-[#171717] block">
-                              {empName}
-                            </span>
-                            {empLocation && (
-                              <span className="text-[10px] text-[#4d4d4d] flex items-center gap-1 font-medium">
-                                <MapPin className="w-2.5 h-2.5 text-[#8f8f8f] shrink-0" />
-                                <span>{empLocation}</span>
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-[#8f8f8f] bg-[#f5f5f5] border border-[#ebebeb]">
-                              <span>Self-service</span>
-                            </span>
-                            <span className="text-[9px] text-[#a3a3a3] block font-mono">Online Direct</span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Time Used */}
+                      {/* 4. Time Used */}
                       <td className="py-3 px-4 font-mono">
                         <span className="font-bold text-[#171717]">
                           {formatDuration(s.total_duration_seconds || 0)}
