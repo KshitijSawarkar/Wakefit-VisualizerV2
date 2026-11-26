@@ -38,3 +38,7 @@ next-env.d.ts
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+
+# local runtime data
+/data/*.json
+

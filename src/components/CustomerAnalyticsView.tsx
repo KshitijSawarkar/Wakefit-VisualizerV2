@@ -61,30 +61,80 @@ export const CustomerAnalyticsView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [segmentFilter, setSegmentFilter] = useState<'all' | 'sofa' | 'bed' | 'leads' | 'mobile'>('all');
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [supabaseTableReady, setSupabaseTableReady] = useState<boolean | null>(null);
 
-  // Fetch analytics from Supabase, with automatic fallback to client local cache
+  // Fetch analytics from Server API, Supabase, with automatic fallback to client local cache
   const fetchAnalytics = async () => {
     setLoading(true);
     try {
+      let combinedSessions: SessionRow[] = [];
+      let mappedSegments: SegmentStat[] = [];
+
+      // 1. Fetch from Server Persistence API (/api/analytics)
+      try {
+        const apiRes = await fetch('/api/analytics?limit=200');
+        if (apiRes.ok) {
+          const apiJson = await apiRes.json();
+          if (apiJson.supabaseTableReady !== undefined) {
+            setSupabaseTableReady(apiJson.supabaseTableReady);
+          }
+          if (apiJson.success && Array.isArray(apiJson.sessions)) {
+            combinedSessions = apiJson.sessions;
+
+            if (apiJson.metrics?.topModels && Array.isArray(apiJson.metrics.topModels)) {
+              const totalSec = apiJson.metrics.totalSeconds || 1;
+              mappedSegments = apiJson.metrics.topModels.map((m: any) => ({
+                name: m.name,
+                type: m.type || 'model',
+                seconds: m.seconds,
+                formattedTime: formatDuration(m.seconds),
+                percentage: m.percentage || (totalSec > 0 ? Math.round((m.seconds / totalSec) * 100) : 0),
+                interactions: m.interactions || 0
+              }));
+            }
+          }
+        }
+      } catch (apiErr) {
+        console.debug('[AnalyticsView] Server API fetch notice:', apiErr);
+      }
+
+      // 2. Fetch from Supabase if configured (and merge if present)
       if (isSupabaseConfigured && supabase) {
-        const [sessRes, segRes] = await Promise.all([
-          supabase
-            .from('customer_sessions')
-            .select('*')
-            .order('last_active_at', { ascending: false })
-            .limit(100),
-          supabase
-            .from('customer_segment_durations')
-            .select('*')
-            .order('duration_seconds', { ascending: false })
-            .limit(100)
-        ]);
+        try {
+          const [sessRes, segRes] = await Promise.all([
+            supabase
+              .from('customer_sessions')
+              .select('*')
+              .order('last_active_at', { ascending: false })
+              .limit(100),
+            supabase
+              .from('customer_segment_durations')
+              .select('*')
+              .order('duration_seconds', { ascending: false })
+              .limit(100)
+          ]);
 
-        if (sessRes.data && sessRes.data.length > 0) {
-          setSessions(sessRes.data);
+          if (sessRes.error && sessRes.error.code === 'PGRST205') {
+            setSupabaseTableReady(false);
+          } else if (sessRes.data) {
+            setSupabaseTableReady(true);
+            if (sessRes.data.length > 0) {
+              const sessionMap = new Map<string, SessionRow>();
+              for (const s of combinedSessions) {
+                sessionMap.set(s.session_id, s);
+              }
+              for (const s of sessRes.data) {
+                sessionMap.set(s.session_id, s);
+              }
+              combinedSessions = Array.from(sessionMap.values()).sort((a, b) => {
+                const tA = new Date(a.last_active_at || a.created_at || 0).getTime();
+                const tB = new Date(b.last_active_at || b.created_at || 0).getTime();
+                return tB - tA;
+              });
+            }
+          }
 
-          if (segRes.data && segRes.data.length > 0) {
-            // Aggregate segment records by segment_name
+          if (segRes.data && segRes.data.length > 0 && mappedSegments.length === 0) {
             const map = new Map<string, { type: string; seconds: number; interactions: number }>();
             for (const s of segRes.data) {
               const cur = map.get(s.segment_name) || { type: s.segment_type, seconds: 0, interactions: 0 };
@@ -94,7 +144,7 @@ export const CustomerAnalyticsView: React.FC = () => {
             }
 
             const totalTime = Array.from(map.values()).reduce((sum, v) => sum + v.seconds, 0) || 1;
-            const mappedSegments: SegmentStat[] = Array.from(map.entries())
+            mappedSegments = Array.from(map.entries())
               .map(([name, data]) => ({
                 name,
                 type: data.type,
@@ -104,20 +154,37 @@ export const CustomerAnalyticsView: React.FC = () => {
                 interactions: data.interactions
               }))
               .sort((a, b) => b.seconds - a.seconds);
-
-            setSegments(mappedSegments);
-            setLoading(false);
-            setLastRefreshed(new Date());
-            return;
           }
+        } catch {
+          // Silent fallback if remote table is not yet created
         }
       }
 
-      // Fallback to client localStorage analytics
+      // 3. Fallback / Merge with client localStorage analytics
       const summary = AnalyticsTracker.getLocalAnalyticsSummary();
+      if (summary.recentSessions && summary.recentSessions.length > 0) {
+        const sessionMap = new Map<string, SessionRow>();
+        for (const s of combinedSessions) {
+          sessionMap.set(s.session_id, s);
+        }
+        for (const s of summary.recentSessions) {
+          if (!sessionMap.has(s.session_id)) {
+            sessionMap.set(s.session_id, s);
+          }
+        }
+        combinedSessions = Array.from(sessionMap.values()).sort((a, b) => {
+          const tA = new Date(a.last_active_at || a.created_at || 0).getTime();
+          const tB = new Date(b.last_active_at || b.created_at || 0).getTime();
+          return tB - tA;
+        });
+      }
 
-      setSessions(summary.recentSessions || []);
-      setSegments(summary.topModels || []);
+      if (mappedSegments.length === 0 && summary.topModels && summary.topModels.length > 0) {
+        mappedSegments = summary.topModels;
+      }
+
+      setSessions(combinedSessions);
+      setSegments(mappedSegments);
     } catch (err) {
       console.warn('[AnalyticsView] Using fallback analytics summary:', err);
       const summary = AnalyticsTracker.getLocalAnalyticsSummary();
@@ -326,6 +393,31 @@ export const CustomerAnalyticsView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Cloud Migration Notification Banner */}
+      {supabaseTableReady === false && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs text-amber-900 animate-in fade-in">
+          <div className="flex items-start gap-2.5">
+            <HelpCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-[#171717]">Supabase Cloud Sync: Tables Pending Execution</p>
+              <p className="text-[11px] text-amber-800 leading-relaxed">
+                Customer mobile numbers & dwell times are currently saving safely in local browser cache. To enable permanent cloud synchronization across all devices and team members, run the schema SQL script in your Supabase SQL editor.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-stretch md:self-auto shrink-0">
+            <a
+              href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3 py-1.5 rounded-lg bg-[#171717] hover:bg-black text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>Open Supabase SQL Editor</span>
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* 2. Executive KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">

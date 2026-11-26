@@ -347,7 +347,7 @@ export class AnalyticsTracker {
 
     const primaryIdentifier = lead.phone || lead.name || 'Anonymous';
     this.trackEvent('customer_identified', 'customer', primaryIdentifier, lead);
-    this._flush(true);
+    this._flush(false);
   }
 
   public getCustomerPhone(): string | null {
@@ -434,7 +434,21 @@ export class AnalyticsTracker {
     // 1. Save local snapshot so admin panel always has immediate real-time analytics
     this._saveLocalSessionSnapshot(sessionPayload);
 
-    // 2. Send via Beacon on unload for maximum reliability
+    // 2. Persist to server API (/api/analytics) via fetch with keepalive
+    if (typeof fetch !== 'undefined') {
+      try {
+        fetch('/api/analytics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sessionPayload),
+          keepalive: true
+        }).catch(() => {
+          // Silent catch for background telemetry
+        });
+      } catch { }
+    }
+
+    // 3. Send via Beacon on unload for maximum reliability
     if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
       try {
         const blob = new Blob([JSON.stringify(sessionPayload)], { type: 'application/json' });
@@ -442,45 +456,49 @@ export class AnalyticsTracker {
       } catch { }
     }
 
-    // 3. Sync to Supabase directly if configured
+    // 4. Sync to Supabase directly if configured (with graceful fallback)
     if (isSupabaseConfigured && supabase) {
       try {
         // Upsert session
-        await supabase.from('customer_sessions').upsert({
-          session_id: sessionPayload.session_id,
-          visitor_id: sessionPayload.visitor_id,
-          customer_name: sessionPayload.customer_name,
-          customer_phone: sessionPayload.customer_phone,
-          customer_email: sessionPayload.customer_email,
-          customer_city: sessionPayload.customer_city,
-          total_duration_seconds: sessionPayload.total_duration_seconds,
-          active_dwell_seconds: sessionPayload.active_dwell_seconds,
-          primary_segment: sessionPayload.primary_segment,
-          device_type: sessionPayload.device_type,
-          browser: sessionPayload.browser,
-          os: sessionPayload.os,
-          referrer: sessionPayload.referrer,
-          landing_page: sessionPayload.landing_page,
-          models_viewed: sessionPayload.models_viewed,
-          visualizations_count: sessionPayload.visualizations_count,
-          downloads_count: sessionPayload.downloads_count,
-          last_active_at: sessionPayload.last_active_at
-        }, { onConflict: 'session_id' });
+        Promise.resolve(
+          supabase.from('customer_sessions').upsert({
+            session_id: sessionPayload.session_id,
+            visitor_id: sessionPayload.visitor_id,
+            customer_name: sessionPayload.customer_name,
+            customer_phone: sessionPayload.customer_phone,
+            customer_email: sessionPayload.customer_email,
+            customer_city: sessionPayload.customer_city,
+            total_duration_seconds: sessionPayload.total_duration_seconds,
+            active_dwell_seconds: sessionPayload.active_dwell_seconds,
+            primary_segment: sessionPayload.primary_segment,
+            device_type: sessionPayload.device_type,
+            browser: sessionPayload.browser,
+            os: sessionPayload.os,
+            referrer: sessionPayload.referrer,
+            landing_page: sessionPayload.landing_page,
+            models_viewed: sessionPayload.models_viewed,
+            visualizations_count: sessionPayload.visualizations_count,
+            downloads_count: sessionPayload.downloads_count,
+            last_active_at: sessionPayload.last_active_at
+          }, { onConflict: 'session_id' })
+        ).catch(() => {});
 
         // Upsert each segment duration
         for (const seg of segmentsArray) {
-          await supabase.from('customer_segment_durations').upsert({
-            session_id: this._sessionId,
-            visitor_id: this._visitorId,
-            segment_type: seg.type,
-            segment_name: seg.name,
-            duration_seconds: seg.seconds,
-            interactions_count: seg.interactions,
-            last_active_at: new Date().toISOString()
-          }, { onConflict: 'session_id,segment_type,segment_name' });
+          Promise.resolve(
+            supabase.from('customer_segment_durations').upsert({
+              session_id: this._sessionId,
+              visitor_id: this._visitorId,
+              segment_type: seg.type,
+              segment_name: seg.name,
+              duration_seconds: seg.seconds,
+              interactions_count: seg.interactions,
+              last_active_at: new Date().toISOString()
+            }, { onConflict: 'session_id,segment_type,segment_name' })
+          ).catch(() => {});
         }
-      } catch (err) {
-        console.debug('[Analytics] Supabase sync fallback:', err);
+      } catch {
+        // Graceful fallback when remote tables are not yet migrated
       }
     }
   }

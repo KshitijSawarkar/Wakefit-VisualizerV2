@@ -280,6 +280,25 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       phone: cleanPhone,
       name: cleanName || undefined
     });
+
+    if (typeof fetch !== 'undefined') {
+      try {
+        fetch('/api/analytics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: analyticsTracker.getSessionId(),
+            visitor_id: analyticsTracker.getVisitorId(),
+            customer_phone: cleanPhone,
+            customer_name: cleanName || undefined,
+            primary_segment: get().mode || 'sofa',
+            total_duration_seconds: analyticsTracker.getTotalSeconds()
+          }),
+          keepalive: true
+        }).catch(() => {});
+      } catch {}
+    }
+
     set({
       customerPhone: cleanPhone,
       customerName: cleanName || null,

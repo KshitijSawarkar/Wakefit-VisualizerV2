@@ -51,31 +51,10 @@ export async function onRequestPost(context) {
       last_active_at: new Date().toISOString()
     };
 
-    const sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions`, {
-      method: 'POST',
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify(sessionBody)
-    });
-
-    // 2. Upsert Segments if provided
-    const segments = payload.segments || [];
-    if (Array.isArray(segments) && segments.length > 0) {
-      const segmentRows = segments.map(s => ({
-        session_id: payload.session_id,
-        visitor_id: payload.visitor_id || 'unknown',
-        segment_type: s.type,
-        segment_name: s.name,
-        duration_seconds: s.seconds || 0,
-        interactions_count: s.interactions || 0,
-        last_active_at: new Date().toISOString()
-      }));
-
-      await fetch(`${supabaseUrl}/rest/v1/customer_segment_durations`, {
+    // 1. Upsert Customer Session record to Supabase REST if available
+    let sessionResStatus = null;
+    try {
+      const sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions`, {
         method: 'POST',
         headers: {
           'apikey': supabaseKey,
@@ -83,14 +62,68 @@ export async function onRequestPost(context) {
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates'
         },
-        body: JSON.stringify(segmentRows)
+        body: JSON.stringify(sessionBody)
       });
+      sessionResStatus = sessionRes.status;
+    } catch (supaErr) {
+      console.warn('[Analytics Function] Supabase session sync note:', supaErr);
+    }
+
+    // 2. Upsert Segments if provided
+    const segments = payload.segments || [];
+    if (Array.isArray(segments) && segments.length > 0) {
+      try {
+        const segmentRows = segments.map(s => ({
+          session_id: payload.session_id,
+          visitor_id: payload.visitor_id || 'unknown',
+          segment_type: s.type,
+          segment_name: s.name,
+          duration_seconds: s.seconds || 0,
+          interactions_count: s.interactions || 0,
+          last_active_at: new Date().toISOString()
+        }));
+
+        await fetch(`${supabaseUrl}/rest/v1/customer_segment_durations`, {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify(segmentRows)
+        });
+      } catch (segErr) {
+        console.warn('[Analytics Function] Segments sync note:', segErr);
+      }
+    }
+
+    // 3. Fallback to Cloudflare KV if bound in project
+    const kv = env.ANALYTICS_KV || env.WAKEFIT_KV || env.KV;
+    if (kv && typeof kv.put === 'function') {
+      try {
+        await kv.put(`sess:${payload.session_id}`, JSON.stringify(sessionBody), {
+          expirationTtl: 60 * 60 * 24 * 60 // 60 days
+        });
+        if (payload.customer_phone) {
+          await kv.put(`lead:${payload.customer_phone}`, JSON.stringify({
+            phone: payload.customer_phone,
+            name: payload.customer_name || 'Wakefit Customer',
+            sessionId: payload.session_id,
+            lastActive: new Date().toISOString()
+          }), {
+            expirationTtl: 60 * 60 * 24 * 180 // 180 days
+          });
+        }
+      } catch (kvErr) {
+        console.warn('[Analytics Function] KV sync note:', kvErr);
+      }
     }
 
     return json({
       success: true,
       sessionId: payload.session_id,
-      sessionStatus: sessionRes.status
+      sessionStatus: sessionResStatus
     });
 
   } catch (err) {
@@ -109,22 +142,52 @@ export async function onRequestGet(context) {
     }
 
     // Query top segments and recent customer sessions
-    const [segmentsRes, sessionsRes] = await Promise.all([
-      fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?select=*&order=duration_seconds.desc&limit=50`, {
-        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
-      }),
-      fetch(`${supabaseUrl}/rest/v1/customer_sessions?select=*&order=last_active_at.desc&limit=50`, {
-        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
-      })
-    ]);
+    let segments = [];
+    let sessions = [];
+    let supabaseTableReady = false;
 
-    const segments = segmentsRes.ok ? await segmentsRes.json() : [];
-    const sessions = sessionsRes.ok ? await sessionsRes.json() : [];
+    try {
+      const [segmentsRes, sessionsRes] = await Promise.all([
+        fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?select=*&order=duration_seconds.desc&limit=50`, {
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+        }),
+        fetch(`${supabaseUrl}/rest/v1/customer_sessions?select=*&order=last_active_at.desc&limit=50`, {
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+        })
+      ]);
+
+      if (sessionsRes.ok) {
+        sessions = await sessionsRes.json();
+        supabaseTableReady = true;
+      }
+      if (segmentsRes.ok) {
+        segments = await segmentsRes.json();
+      }
+    } catch (queryErr) {
+      console.warn('[Analytics Function] Supabase query note:', queryErr);
+    }
+
+    // Secondary source: Cloudflare KV if bound
+    const kv = env.ANALYTICS_KV || env.WAKEFIT_KV || env.KV;
+    if (sessions.length === 0 && kv && typeof kv.list === 'function') {
+      try {
+        const list = await kv.list({ prefix: 'sess:', limit: 50 });
+        for (const key of list.keys) {
+          const raw = await kv.get(key.name);
+          if (raw) {
+            try { sessions.push(JSON.parse(raw)); } catch {}
+          }
+        }
+      } catch (kvReadErr) {
+        console.warn('[Analytics Function] KV read note:', kvReadErr);
+      }
+    }
 
     return json({
       success: true,
       segments,
-      sessions
+      sessions,
+      supabaseTableReady
     });
 
   } catch (err) {
