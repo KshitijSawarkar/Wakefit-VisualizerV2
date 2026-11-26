@@ -21,8 +21,6 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
-  Maximize2,
-  Minimize2,
   Smartphone,
   ArrowLeft
 } from 'lucide-react';
@@ -86,7 +84,7 @@ export const SofaSelector: React.FC = () => {
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [forceRotatedLandscape, setForceRotatedLandscape] = useState(false);
-  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [columnCount, setColumnCount] = useState(3);
 
   const isBed = mode === 'bed';
   const categories = isBed ? BED_CATEGORIES : SOFA_CATEGORIES;
@@ -132,28 +130,28 @@ export const SofaSelector: React.FC = () => {
     accentColor: '#ea580c'
   };
 
-  // Detect screen orientation & fullscreen changes
+  // Detect screen orientation & responsive grid column count
   useEffect(() => {
     const checkViewport = () => {
       if (typeof window !== 'undefined') {
         setIsPortrait(window.innerHeight > window.innerWidth);
-        setIsNativeFullscreen(!!document.fullscreenElement || !!(document as any).webkitFullscreenElement);
+        const w = window.innerWidth;
+        if (w < 640) setColumnCount(1);
+        else if (w < 1024) setColumnCount(2);
+        else if (w < 1536) setColumnCount(3);
+        else setColumnCount(4);
       }
     };
     checkViewport();
     window.addEventListener('resize', checkViewport);
     window.addEventListener('orientationchange', checkViewport);
-    document.addEventListener('fullscreenchange', checkViewport);
-    document.addEventListener('webkitfullscreenchange', checkViewport);
     return () => {
       window.removeEventListener('resize', checkViewport);
       window.removeEventListener('orientationchange', checkViewport);
-      document.removeEventListener('fullscreenchange', checkViewport);
-      document.removeEventListener('webkitfullscreenchange', checkViewport);
     };
   }, []);
 
-  // Stop camera media stream helper & exit fullscreen
+  // Stop camera media stream helper
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -170,15 +168,6 @@ export const SofaSelector: React.FC = () => {
     try {
       if (screen.orientation && 'unlock' in screen.orientation) {
         (screen.orientation as any).unlock();
-      }
-    } catch {}
-
-    // Exit native fullscreen if active
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      } else if ((document as any).webkitFullscreenElement && (document as any).webkitExitFullscreen) {
-        (document as any).webkitExitFullscreen();
       }
     } catch {}
   }, []);
@@ -202,42 +191,12 @@ export const SofaSelector: React.FC = () => {
     };
   }, [stopCamera]);
 
-  // Toggle Native Fullscreen
-  const toggleNativeFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement && !(document as any).webkitFullscreenElement) {
-        const docEl = document.documentElement as any;
-        if (docEl.requestFullscreen) {
-          await docEl.requestFullscreen();
-        } else if (docEl.webkitRequestFullscreen) {
-          await docEl.webkitRequestFullscreen();
-        }
-      } else {
-        if (document.exitFullscreen) {
-          await document.exitFullscreen();
-        } else if ((document as any).webkitExitFullscreen) {
-          await (document as any).webkitExitFullscreen();
-        }
-      }
-    } catch {}
-  };
-
-  // Launch live camera viewfinder in Fullscreen Landscape mode
+  // Launch live camera viewfinder in Landscape mode (in-app modal without triggering browser fullscreen warnings)
   const startCamera = async (facing: 'environment' | 'user' = facingMode) => {
     stopCamera();
     setCameraError(null);
     setIsCameraLoading(true);
     setIsCameraActive(true);
-
-    // Request native fullscreen for edge-to-edge experience
-    try {
-      const docEl = document.documentElement as any;
-      if (docEl.requestFullscreen && !document.fullscreenElement) {
-        await docEl.requestFullscreen().catch(() => {});
-      } else if (docEl.webkitRequestFullscreen && !(document as any).webkitFullscreenElement) {
-        await docEl.webkitRequestFullscreen().catch(() => {});
-      }
-    } catch {}
 
     // Attempt to lock device orientation to landscape
     try {
@@ -648,6 +607,25 @@ export const SofaSelector: React.FC = () => {
       return true;
     });
   }, [catalogItems, activeCategory, filterModel, filterVariant, filterVariantCategory, filterFabric, filterColor, searchQuery, isBed]);
+
+  // Distribute custom upload tile + catalog items across columns in left-to-right round-robin order
+  const columnBuckets = useMemo(() => {
+    const buckets: Array<Array<{ type: 'custom' } | { type: 'item'; item: SofaItem }>> = Array.from(
+      { length: columnCount },
+      () => []
+    );
+
+    // Slot 0 is always custom upload tile in column 0
+    buckets[0].push({ type: 'custom' });
+
+    // Subsequent catalog items distributed round-robin across columns for natural horizontal ordering
+    filteredItems.forEach((item, index) => {
+      const targetCol = (index + 1) % columnCount;
+      buckets[targetCol].push({ type: 'item', item });
+    });
+
+    return buckets;
+  }, [columnCount, filteredItems]);
 
   const handleSelectItem = (item: SofaItem) => {
     setCustomSofaImage(null);
@@ -1871,336 +1849,340 @@ export const SofaSelector: React.FC = () => {
         )}
       </div>
 
-      {/* Furniture Grid with Big Room */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 md:gap-5 grid-flow-dense items-start">
-        {/* Custom Upload & Camera Tile */}
-        <div
-          className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-between text-center min-h-[230px] h-fit transition-all group ${
-            customSofaImage
-              ? `${theme.primaryBorder} ${theme.softBg} shadow-xs`
-              : `border-[#ebebeb] hover:${theme.primaryBorder} bg-white`
-          }`}
-        >
-          {customSofaImage ? (
-            <div className="w-full h-full flex flex-col items-center justify-between relative">
-              <button
-                onClick={handleClearCustom}
-                className="absolute top-0 right-0 p-1 rounded-full bg-black/60 text-white hover:bg-black transition-colors z-10"
-                title="Remove custom photo"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+      {/* Hidden file pickers for custom upload */}
+      <input
+        ref={customFileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleCustomUpload}
+        className="hidden"
+      />
 
-              <div className="w-full h-32 rounded-lg overflow-hidden mb-2 bg-neutral-100">
-                <img
-                  src={customSofaImage}
-                  alt={isBed ? "Custom bed reference" : "Custom sofa reference"}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+      <input
+        ref={mobileCameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleCustomUpload}
+        className="hidden"
+      />
 
-              <div className="space-y-2 w-full">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#171717]">
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{isBed ? 'Custom Bed Reference' : 'Custom Sofa Reference'}</span>
-                </div>
-
-                <div className="flex items-center justify-center gap-2 pt-1 border-t border-[#ebebeb]">
-                  <button
-                    type="button"
-                    onClick={() => startCamera('environment')}
-                    className={`btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 cursor-pointer font-medium ${theme.primaryText}`}
-                  >
-                    <Camera className="w-3 h-3 text-[#0070f3]" />
-                    <span>Retake</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => customFileInputRef.current?.click()}
-                    className="btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 text-[#4d4d4d] cursor-pointer"
-                  >
-                    <Upload className="w-3 h-3" />
-                    <span>Change</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-between py-1">
-              <div className="w-full flex flex-col items-center">
-                <div className={`w-11 h-11 rounded-full bg-white border border-[#ebebeb] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform ${theme.softBorder}`}>
-                  <Camera className={`w-5 h-5 ${theme.primaryText}`} />
-                </div>
-                <p className="text-xs font-semibold text-[#171717] mb-0.5">
-                  {isBed ? 'Add Any Custom Bed' : 'Add Any Custom Sofa'}
-                </p>
-                <p className="text-[11px] text-[#8f8f8f] max-w-[170px] leading-relaxed mb-3">
-                  Snap a live photo with your camera or upload a reference image
-                </p>
-              </div>
-
-              {/* Action Buttons: Camera & Upload */}
-              <div className="flex flex-col sm:flex-row items-center gap-2 w-full max-w-[210px]">
-                <button
-                  type="button"
-                  onClick={() => startCamera('environment')}
-                  className={`w-full py-2 px-3 rounded-lg min-h-[40px] ${theme.primaryBg} hover:opacity-90 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all touch-manipulation`}
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Take Photo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => customFileInputRef.current?.click()}
-                  className={`w-full py-2 px-3 rounded-lg min-h-[40px] bg-white hover:bg-neutral-50 text-[#4d4d4d] hover:${theme.primaryText} border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all touch-manipulation`}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Standard file picker */}
-          <input
-            ref={customFileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleCustomUpload}
-            className="hidden"
-          />
-
-          {/* Mobile direct camera capture fallback */}
-          <input
-            ref={mobileCameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleCustomUpload}
-            className="hidden"
-          />
+      {/* Furniture Catalog Layout with Responsive Column Masonry (Tightly packed, no empty drop down void) */}
+      {filteredItems.length === 0 ? (
+        <div className="p-8 bg-white border border-[#ebebeb] rounded-2xl text-center space-y-3 my-2 w-full">
+          <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mx-auto text-[#8f8f8f]">
+            <SlidersHorizontal className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="text-sm font-semibold text-[#171717]">No {isBed ? 'beds' : 'sofas'} found</h4>
+            <p className="text-xs text-[#8f8f8f] mt-1 max-w-sm mx-auto">
+              No items match your active filter combination. Try clearing some filters to explore more Wakefit models.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className={`px-4 py-2 ${theme.primaryBg} hover:opacity-90 text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5`}
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset All Filters</span>
+          </button>
         </div>
+      ) : (
+        <div className="flex gap-4 md:gap-5 items-start w-full">
+          {columnBuckets.map((bucket, colIdx) => (
+            <div key={colIdx} className="flex flex-col gap-4 md:gap-5 flex-1 min-w-0">
+              {bucket.map((entry) => {
+                if (entry.type === 'custom') {
+                  return (
+                    <div
+                      key="custom-tile"
+                      className={`relative border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-between text-center min-h-[230px] h-fit transition-all group ${
+                        customSofaImage
+                          ? `${theme.primaryBorder} ${theme.softBg} shadow-xs`
+                          : `border-[#ebebeb] hover:${theme.primaryBorder} bg-white`
+                      }`}
+                    >
+                      {customSofaImage ? (
+                        <div className="w-full h-full flex flex-col items-center justify-between relative">
+                          <button
+                            onClick={handleClearCustom}
+                            className="absolute top-0 right-0 p-1 rounded-full bg-black/60 text-white hover:bg-black transition-colors z-10"
+                            title="Remove custom photo"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
 
-        {/* Catalog Items */}
-        {filteredItems.map((item) => {
-          const isSelected = selectedSofa?.id === item.id && !customSofaImage;
-          const hasExpandedVariants = isSelected && Boolean(selectedSofa?.options && selectedSofa.options.length > 0);
+                          <div className="w-full h-32 rounded-lg overflow-hidden mb-2 bg-neutral-100">
+                            <img
+                              src={customSofaImage}
+                              alt={isBed ? "Custom bed reference" : "Custom sofa reference"}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
 
-          // Find active matching variant for live card preview
-          const previewVariant = item.variants?.find((v) => {
-            const vVal = v.attributes['Variant'] || v.attributes['Size'] || '';
-            let matchV = true;
-            if (filterVariant !== 'all') {
-              if (filterVariant.startsWith('category:')) {
-                matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariant.replace('category:', '');
-              } else {
-                matchV = vVal === filterVariant;
-              }
-            } else if (filterVariantCategory !== 'all') {
-              matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariantCategory;
-            }
-            const matchF = filterFabric === 'all' || v.attributes['Fabric'] === filterFabric;
-            const matchC = filterColor === 'all' || v.attributes['Color'] === filterColor;
-            return matchV && matchF && matchC;
-          });
+                          <div className="space-y-2 w-full">
+                            <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#171717]">
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>{isBed ? 'Custom Bed Reference' : 'Custom Sofa Reference'}</span>
+                            </div>
 
-          const displayImage = previewVariant?.cutoutImage || item.imageUrl;
-          const displayPrice = previewVariant?.price || item.price;
+                            <div className="flex items-center justify-center gap-2 pt-1 border-t border-[#ebebeb]">
+                              <button
+                                type="button"
+                                onClick={() => startCamera('environment')}
+                                className={`btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 cursor-pointer font-medium ${theme.primaryText}`}
+                              >
+                                <Camera className="w-3 h-3 text-[#0070f3]" />
+                                <span>Retake</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => customFileInputRef.current?.click()}
+                                className="btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 text-[#4d4d4d] cursor-pointer"
+                              >
+                                <Upload className="w-3 h-3" />
+                                <span>Change</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-between py-1">
+                          <div className="w-full flex flex-col items-center">
+                            <div className={`w-11 h-11 rounded-full bg-white border border-[#ebebeb] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform ${theme.softBorder}`}>
+                              <Camera className={`w-5 h-5 ${theme.primaryText}`} />
+                            </div>
+                            <p className="text-xs font-semibold text-[#171717] mb-0.5">
+                              {isBed ? 'Add Any Custom Bed' : 'Add Any Custom Sofa'}
+                            </p>
+                            <p className="text-[11px] text-[#8f8f8f] max-w-[170px] leading-relaxed mb-3">
+                              Snap a live photo with your camera or upload a reference image
+                            </p>
+                          </div>
 
-          return (
-            <div
-              key={item.id}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isSelected}
-              aria-label={`Select ${item.name}, priced at ${displayPrice}`}
-              onClick={() => handleSelectItem(item)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleSelectItem(item);
-                }
-              }}
-              className={`hairline-card p-3 cursor-pointer flex flex-col transition-all duration-200 relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 hover:-translate-y-0.5 ${
-                hasExpandedVariants ? 'sm:row-span-2' : 'h-fit'
-              } ${
-                isSelected ? `${theme.activeCard} ring-1` : `hover:${theme.primaryBorder} hover:shadow-md`
-              }`}
-            >
-              <div className="space-y-2">
-                {/* Image & Tag */}
-                <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-2.5">
-                  <img
-                    src={normalizeImageUrl(displayImage)}
-                    alt={item.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80';
-                    }}
-                  />
-                  {item.tag && (
-                    <span className="absolute top-2 left-2 bg-black/75 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium border border-white/10">
-                      {item.tag}
-                    </span>
-                  )}
-                  {isSelected && (
-                    <div className={`absolute top-2 right-2 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-md ${theme.checkBg}`}>
-                      <Check className="w-3 h-3 text-white stroke-[3]" />
+                          {/* Action Buttons: Camera & Upload */}
+                          <div className="flex flex-col sm:flex-row items-center gap-2 w-full max-w-[210px]">
+                            <button
+                              type="button"
+                              onClick={() => startCamera('environment')}
+                              className={`w-full py-2 px-3 rounded-lg min-h-[40px] ${theme.primaryBg} hover:opacity-90 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all touch-manipulation`}
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Take Photo</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => customFileInputRef.current?.click()}
+                              className={`w-full py-2 px-3 rounded-lg min-h-[40px] bg-white hover:bg-neutral-50 text-[#4d4d4d] hover:${theme.primaryText} border border-[#ebebeb] text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all touch-manipulation`}
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>Upload</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                }
 
-                {/* Info */}
-                <div className="flex items-start justify-between gap-2 mb-1">
-                  <h4 className="font-semibold text-xs text-[#171717] leading-tight">
-                    {item.name}
-                  </h4>
-                  <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
-                    {displayPrice}
-                  </span>
-                </div>
+                const item = entry.item;
+                const isSelected = selectedSofa?.id === item.id && !customSofaImage;
+                const hasExpandedVariants = isSelected && Boolean(selectedSofa?.options && selectedSofa.options.length > 0);
 
-                <p className="text-[11px] text-[#8f8f8f] line-clamp-2 leading-relaxed">
-                  {item.description}
-                </p>
+                // Find active matching variant for live card preview
+                const previewVariant = item.variants?.find((v) => {
+                  const vVal = v.attributes['Variant'] || v.attributes['Size'] || '';
+                  let matchV = true;
+                  if (filterVariant !== 'all') {
+                    if (filterVariant.startsWith('category:')) {
+                      matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariant.replace('category:', '');
+                    } else {
+                      matchV = vVal === filterVariant;
+                    }
+                  } else if (filterVariantCategory !== 'all') {
+                    matchV = categorizeVariant(vVal, isBed, v.variant_category) === filterVariantCategory;
+                  }
+                  const matchF = filterFabric === 'all' || v.attributes['Fabric'] === filterFabric;
+                  const matchC = filterColor === 'all' || v.attributes['Color'] === filterColor;
+                  return matchV && matchF && matchC;
+                });
 
-                {/* Specs footer */}
-                <div className="pt-2 border-t border-[#ebebeb] flex items-center justify-between text-[10px] text-[#8f8f8f]">
-                  <span className="truncate max-w-[130px] font-medium text-[#4d4d4d]">{item.fabric}</span>
-                  <span className="font-mono text-[9px] bg-[#f2f2f2] px-1.5 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
-                    {item.dimensions.split('x')[0]}
-                  </span>
-                </div>
-              </div>
+                const displayImage = previewVariant?.cutoutImage || item.imageUrl;
+                const displayPrice = previewVariant?.price || item.price;
 
-              {/* Inline Variant Options for clicked sofa (Appears right below the sofa on click) */}
-              {hasExpandedVariants && selectedSofa && selectedSofa.options && selectedSofa.options.length > 0 && (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="pt-3 mt-2 border-t border-[#ebebeb] space-y-2.5 text-left animate-in fade-in duration-200"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373]">
-                      {isBed ? 'Bed Variants & Colors' : 'Sofa Variants & Colors'}:
-                    </span>
-                    <span className={`text-[10px] font-mono font-bold ${theme.primaryText}`}>
-                      {selectedSofa.price}
-                    </span>
-                  </div>
+                return (
+                  <div
+                    key={item.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    aria-label={`Select ${item.name}, priced at ${displayPrice}`}
+                    onClick={() => handleSelectItem(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectItem(item);
+                      }
+                    }}
+                    className={`hairline-card p-3 cursor-pointer flex flex-col transition-all duration-200 relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 hover:-translate-y-0.5 h-fit ${
+                      isSelected ? `${theme.activeCard} ring-1` : `hover:${theme.primaryBorder} hover:shadow-md`
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      {/* Image & Tag */}
+                      <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-2.5">
+                        <img
+                          src={normalizeImageUrl(displayImage)}
+                          alt={item.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80';
+                          }}
+                        />
+                        {item.tag && (
+                          <span className="absolute top-2 left-2 bg-black/75 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium border border-white/10">
+                            {item.tag}
+                          </span>
+                        )}
+                        {isSelected && (
+                          <div className={`absolute top-2 right-2 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-md ${theme.checkBg}`}>
+                            <Check className="w-3 h-3 text-white stroke-[3]" />
+                          </div>
+                        )}
+                      </div>
 
-                  {selectedSofa.options.map((option) => (
-                    <div key={option.name} className="space-y-1">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-semibold text-[#4d4d4d]">{option.name}:</span>
-                        <span className={`font-mono font-medium ${theme.primaryText}`}>
-                          {selectedAttributes[option.name] || ''}
+                      {/* Info */}
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <h4 className="font-semibold text-xs text-[#171717] leading-tight">
+                          {item.name}
+                        </h4>
+                        <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
+                          {displayPrice}
                         </span>
                       </div>
 
-                      {option.type === 'color_swatch' ? (
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {option.values.map((val) => {
-                            const isOptionActive = selectedAttributes[option.name] === val.code;
-                            const hexColor = val.metadata?.hex || '#999999';
-                            return (
-                              <button
-                                key={val.code}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOptionChange(option.name, val.code);
-                                }}
-                                title={`${val.label} (${hexColor})`}
-                                style={{ backgroundColor: hexColor }}
-                                className={`w-6 h-6 rounded-full border-2 transition-all cursor-pointer shadow-2xs touch-manipulation active:scale-95 ${
-                                  isOptionActive
-                                    ? `border-[#171717] ring-2 ${theme.primaryRing} scale-110`
-                                    : 'border-white hover:scale-105'
-                                }`}
-                              />
-                            );
-                          })}
+                      <p className="text-[11px] text-[#8f8f8f] line-clamp-2 leading-relaxed">
+                        {item.description}
+                      </p>
+
+                      {/* Specs footer */}
+                      <div className="pt-2 border-t border-[#ebebeb] flex items-center justify-between text-[10px] text-[#8f8f8f]">
+                        <span className="truncate max-w-[130px] font-medium text-[#4d4d4d]">{item.fabric}</span>
+                        <span className="font-mono text-[9px] bg-[#f2f2f2] px-1.5 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                          {item.dimensions.split('x')[0]}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Inline Variant Options for clicked sofa (Appears right below the sofa on click) */}
+                    {hasExpandedVariants && selectedSofa && selectedSofa.options && selectedSofa.options.length > 0 && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="pt-3 mt-2 border-t border-[#ebebeb] space-y-2.5 text-left animate-in fade-in duration-200"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373]">
+                            {isBed ? 'Bed Variants & Colors' : 'Sofa Variants & Colors'}:
+                          </span>
+                          <span className={`text-[10px] font-mono font-bold ${theme.primaryText}`}>
+                            {selectedSofa.price}
+                          </span>
                         </div>
-                      ) : (
-                        <div className="flex items-center gap-1 flex-wrap">
-                          {option.values.map((val) => {
-                            const isOptionActive = selectedAttributes[option.name] === val.code;
-                            return (
+
+                        {selectedSofa.options.map((option) => (
+                          <div key={option.name} className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="font-semibold text-[#4d4d4d]">{option.name}:</span>
+                              <span className={`font-mono font-medium ${theme.primaryText}`}>
+                                {selectedAttributes[option.name] || ''}
+                              </span>
+                            </div>
+
+                            {option.type === 'color_swatch' ? (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {option.values.map((val) => {
+                                  const isOptionActive = selectedAttributes[option.name] === val.code;
+                                  const hexColor = val.metadata?.hex || '#999999';
+                                  return (
+                                    <button
+                                      key={val.code}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOptionChange(option.name, val.code);
+                                      }}
+                                      title={`${val.label} (${hexColor})`}
+                                      style={{ backgroundColor: hexColor }}
+                                      className={`w-6 h-6 rounded-full border-2 transition-all cursor-pointer shadow-2xs touch-manipulation active:scale-95 ${
+                                        isOptionActive
+                                          ? `border-[#171717] ring-2 ${theme.primaryRing} scale-110`
+                                          : 'border-white hover:scale-105'
+                                      }`}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1 flex-wrap">
+                                {option.values.map((val) => {
+                                  const isOptionActive = selectedAttributes[option.name] === val.code;
+                                  return (
+                                    <button
+                                      key={val.code}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOptionChange(option.name, val.code);
+                                      }}
+                                      className={`px-2 py-1 rounded-md text-[10px] font-medium border transition-all cursor-pointer touch-manipulation active:scale-95 ${
+                                        isOptionActive
+                                          ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
+                                          : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
+                                      }`}
+                                    >
+                                      {val.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        {/* Room Alignment */}
+                        <div className="space-y-1 pt-1.5 border-t border-[#f0f0f0]">
+                          <span className="text-[10px] font-semibold text-[#4d4d4d] block">Alignment:</span>
+                          <div className="flex items-center gap-1">
+                            {(['left', 'center', 'right'] as const).map((pos) => (
                               <button
-                                key={val.code}
+                                key={pos}
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleOptionChange(option.name, val.code);
+                                  setAlignment(pos);
                                 }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-medium border transition-all cursor-pointer touch-manipulation active:scale-95 ${
-                                  isOptionActive
+                                className={`flex-1 py-1 rounded-md text-[10px] font-medium border capitalize cursor-pointer transition-all ${
+                                  alignment === pos
                                     ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
                                     : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
                                 }`}
                               >
-                                {val.label}
+                                {pos}
                               </button>
-                            );
-                          })}
+                            ))}
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  ))}
-
-                  {/* Room Alignment */}
-                  <div className="space-y-1 pt-1.5 border-t border-[#f0f0f0]">
-                    <span className="text-[10px] font-semibold text-[#4d4d4d] block">Alignment:</span>
-                    <div className="flex items-center gap-1">
-                      {(['left', 'center', 'right'] as const).map((pos) => (
-                        <button
-                          key={pos}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAlignment(pos);
-                          }}
-                          className={`flex-1 py-1 rounded-md text-[10px] font-medium border capitalize cursor-pointer transition-all ${
-                            alignment === pos
-                              ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
-                              : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
-                          }`}
-                        >
-                          {pos}
-                        </button>
-                      ))}
-                    </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })}
             </div>
-          );
-        })}
-
-        {/* Empty State when no items match active filters */}
-        {filteredItems.length === 0 && (
-          <div className="col-span-full p-8 bg-white border border-[#ebebeb] rounded-2xl text-center space-y-3 my-2">
-            <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mx-auto text-[#8f8f8f]">
-              <SlidersHorizontal className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-[#171717]">No {isBed ? 'beds' : 'sofas'} found</h4>
-              <p className="text-xs text-[#8f8f8f] mt-1 max-w-sm mx-auto">
-                No items match your active filter combination. Try clearing some filters to explore more Wakefit models.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className={`px-4 py-2 ${theme.primaryBg} hover:opacity-90 text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5`}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset All Filters</span>
-            </button>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* LIVE FULLSCREEN LANDSCAPE CAMERA VIEWFINDER */}
       {isCameraActive && (
@@ -2300,7 +2282,7 @@ export const SofaSelector: React.FC = () => {
             {isCameraLoading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-40 text-white space-y-3">
                 <div className="w-10 h-10 border-3 border-white/20 border-t-amber-400 rounded-full animate-spin" />
-                <p className="text-sm font-medium font-mono text-white/90">Starting Fullscreen Landscape Camera...</p>
+                <p className="text-sm font-medium font-mono text-white/90">Starting Landscape Camera...</p>
               </div>
             )}
 
@@ -2387,16 +2369,6 @@ export const SofaSelector: React.FC = () => {
                     <RotateCcw className="w-4 h-4" />
                   </button>
                 )}
-
-                {/* Toggle Native Fullscreen */}
-                <button
-                  onClick={toggleNativeFullscreen}
-                  type="button"
-                  title="Toggle Fullscreen"
-                  className="p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer shadow-lg"
-                >
-                  {isNativeFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                </button>
 
                 {/* Close camera */}
                 <button
