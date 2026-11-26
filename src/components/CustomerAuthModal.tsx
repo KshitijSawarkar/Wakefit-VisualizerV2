@@ -10,11 +10,16 @@ import {
   RefreshCw,
   Lock,
   User,
-  X
+  X,
+  KeyRound,
+  MapPin,
+  BadgeCheck,
+  AlertCircle
 } from 'lucide-react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { analyticsTracker } from '@/services/analytics/analyticsTracker';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { employeeService, Employee } from '@/services/employee/employeeService';
 
 export const CustomerAuthModal: React.FC = () => {
   const {
@@ -23,35 +28,44 @@ export const CustomerAuthModal: React.FC = () => {
     isAuthenticated,
     customerPhone: activePhone,
     customerName: activeName,
+    employeeCode: activeEmpCode,
+    employeeName: activeEmpName,
     setCustomerAuth,
     mode
   } = useVisualizerStore();
 
-  const [step, setStep] = useState<'phone' | 'otp' | 'success'>('phone');
+  const [step, setStep] = useState<'phone' | 'employee' | 'success'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [customerName, setCustomerName] = useState('');
-  const [otp, setOtp] = useState(['', '', '', '']);
+  const [employeeCode, setEmployeeCode] = useState('');
+  const [matchedEmployee, setMatchedEmployee] = useState<Employee | null>(null);
+  const [staffRoster, setStaffRoster] = useState<Employee[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [countdown, setCountdown] = useState(30);
-  const [canResend, setCanResend] = useState(false);
 
   const isBed = mode === 'bed';
   const phoneInputRef = useRef<HTMLInputElement>(null);
-  const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const empInputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input when opened
+  // Load staff roster
+  useEffect(() => {
+    employeeService.getAllEmployees().then((emps) => {
+      setStaffRoster(emps.filter((e) => e.is_active !== false));
+    });
+  }, []);
+
+  // Focus input when opened or step changes
   useEffect(() => {
     if (isAuthModalOpen) {
       if (step === 'phone') {
         setTimeout(() => phoneInputRef.current?.focus(), 150);
-      } else if (step === 'otp') {
-        setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
+      } else if (step === 'employee') {
+        setTimeout(() => empInputRef.current?.focus(), 150);
       }
     }
   }, [isAuthModalOpen, step]);
 
-  // Handle ESC key to dismiss (only if already authenticated)
+  // Handle ESC key to dismiss (ONLY if already authenticated)
   useEffect(() => {
     if (!isAuthModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -63,26 +77,6 @@ export const CustomerAuthModal: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuthModalOpen, setAuthModalOpen, isAuthenticated]);
 
-  // Resend Countdown Timer
-  useEffect(() => {
-    if (step !== 'otp') return;
-    setCountdown(30);
-    setCanResend(false);
-
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          setCanResend(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [step]);
-
   // Pre-fill existing data if already authenticated or partially saved
   useEffect(() => {
     if (activePhone) {
@@ -91,7 +85,23 @@ export const CustomerAuthModal: React.FC = () => {
     if (activeName) {
       setCustomerName(activeName);
     }
-  }, [activePhone, activeName]);
+    if (activeEmpCode) {
+      setEmployeeCode(activeEmpCode);
+    }
+  }, [activePhone, activeName, activeEmpCode]);
+
+  // Auto-detect employee match as code is typed
+  useEffect(() => {
+    const clean = employeeCode.trim().toLowerCase();
+    if (!clean) {
+      setMatchedEmployee(null);
+      return;
+    }
+    const match = staffRoster.find(
+      (e) => e.emp_code.toLowerCase() === clean && e.is_active !== false
+    );
+    setMatchedEmployee(match || null);
+  }, [employeeCode, staffRoster]);
 
   if (!isAuthModalOpen) return null;
 
@@ -104,7 +114,7 @@ export const CustomerAuthModal: React.FC = () => {
     }
   };
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  const handleProceedToEmployee = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = phoneNumber.replace(/\D/g, '');
     if (clean.length !== 10) {
@@ -116,98 +126,88 @@ export const CustomerAuthModal: React.FC = () => {
     setIsSubmitting(true);
     setErrorMessage('');
 
-    // Simulate OTP sending to customer phone
     setTimeout(() => {
       setIsSubmitting(false);
-      setStep('otp');
-      setOtp(['', '', '', '']);
-      analyticsTracker.trackEvent('auth_otp_requested', 'auth', clean, {
+      setStep('employee');
+      analyticsTracker.trackEvent('auth_phone_entered', 'auth', clean, {
         name: customerName.trim() || undefined
       });
-    }, 600);
+    }, 200);
   };
 
-  const handleOtpChange = (index: number, val: string) => {
-    const digit = val.replace(/\D/g, '').slice(-1);
-    const updated = [...otp];
-    updated[index] = digit;
-    setOtp(updated);
-    setErrorMessage('');
-
-    // Auto-advance to next input
-    if (digit && index < 3) {
-      otpInputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      otpInputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handleVerifyEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4);
-    if (!pasted) return;
-
-    const updated = ['', '', '', ''];
-    for (let i = 0; i < pasted.length; i++) {
-      updated[i] = pasted[i];
-    }
-    setOtp(updated);
-    const targetIdx = Math.min(pasted.length, 3);
-    otpInputRefs.current[targetIdx]?.focus();
-  };
-
-  const handleQuickFillDemoOtp = () => {
-    setOtp(['1', '2', '3', '4']);
-    setErrorMessage('');
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    const entered = otp.join('');
-    if (entered.length !== 4) {
-      setErrorMessage('Please enter the 4-digit verification code.');
+    const cleanCode = employeeCode.trim();
+    if (!cleanCode) {
+      setErrorMessage('Please enter your Employee Code.');
+      empInputRef.current?.focus();
       return;
     }
 
     setIsSubmitting(true);
     setErrorMessage('');
 
-    // Verification check: accept '1234' or any 4-digit demo input
-    setTimeout(() => {
+    // Strict Employee Code validation
+    const result = await employeeService.validateEmployeeCode(cleanCode);
+
+    if (!result.valid || !result.employee) {
       setIsSubmitting(false);
-      setStep('success');
+      // APPLICATION MUST NOT WORK IF EMPLOYEE CODE IS WRONG
+      setErrorMessage(
+        result.error ||
+          `Invalid Employee Code "${cleanCode}". Access Denied. Please enter a valid authorized Wakefit Staff Code.`
+      );
+      empInputRef.current?.focus();
+      return;
+    }
 
-      const cleanPhone = phoneNumber.replace(/\D/g, '');
-      const cleanName = customerName.trim();
+    const employee = result.employee;
+    const cleanPhone = phoneNumber.replace(/\D/g, '');
+    const cleanName = customerName.trim();
 
-      // Store in Zustand + persistent storage + identify in AnalyticsTracker
-      setCustomerAuth(cleanPhone, cleanName || undefined);
-      analyticsTracker.trackEvent('auth_verified_success', 'auth', cleanPhone, {
-        name: cleanName
-      });
+    // Verification successful
+    setMatchedEmployee(employee);
+    setIsSubmitting(false);
+    setStep('success');
 
-      // Direct write to Supabase database so all devices and admin portal see this customer instantly
-      if (isSupabaseConfigured && supabase) {
-        Promise.resolve(
-          supabase.from('customer_sessions').upsert({
+    // 1. Store in Zustand + persistent localStorage + identify in AnalyticsTracker
+    setCustomerAuth(cleanPhone, cleanName || undefined, {
+      code: employee.emp_code,
+      name: employee.name,
+      location: employee.location
+    });
+
+    analyticsTracker.trackEvent('auth_employee_verified', 'auth', employee.emp_code, {
+      employee_name: employee.name,
+      employee_location: employee.location,
+      customer_phone: cleanPhone,
+      customer_name: cleanName
+    });
+
+    // 2. Direct write to Supabase customer_sessions table
+    if (isSupabaseConfigured && supabase) {
+      Promise.resolve(
+        supabase.from('customer_sessions').upsert(
+          {
             session_id: analyticsTracker.getSessionId(),
             visitor_id: analyticsTracker.getVisitorId(),
             customer_phone: cleanPhone,
             customer_name: cleanName || 'Wakefit Customer',
+            employee_code: employee.emp_code,
+            employee_name: employee.name,
+            employee_location: employee.location,
             last_active_at: new Date().toISOString()
-          }, { onConflict: 'session_id' })
-        ).catch(() => {});
-      }
+          },
+          { onConflict: 'session_id' }
+        )
+      ).catch(() => {});
+    }
 
-      setTimeout(() => {
-        setStep('phone');
-        setAuthModalOpen(false);
-      }, 1400);
-    }, 700);
+    // Auto-close success modal after short animation
+    setTimeout(() => {
+      setStep('phone');
+      setAuthModalOpen(false);
+    }, 1400);
   };
 
   return (
@@ -228,10 +228,11 @@ export const CustomerAuthModal: React.FC = () => {
       >
         {/* Top Accent Stripe */}
         <div
-          className={`h-1.5 w-full ${isBed
+          className={`h-1.5 w-full ${
+            isBed
               ? 'bg-gradient-to-r from-[#502880] to-[#7c3aed]'
               : 'bg-gradient-to-r from-[#ea580c] to-[#f97316]'
-            }`}
+          }`}
         />
 
         {/* Close Button - ONLY present when already authenticated */}
@@ -247,27 +248,27 @@ export const CustomerAuthModal: React.FC = () => {
         )}
 
         <div className="p-6 sm:p-7">
-          {/* STEP 1: PHONE NUMBER INPUT */}
+          {/* STEP 1: CUSTOMER PHONE & NAME INPUT */}
           {step === 'phone' && (
-            <form onSubmit={handleSendOtp} className="space-y-5">
+            <form onSubmit={handleProceedToEmployee} className="space-y-4">
               {/* Header */}
               <div className="space-y-1.5 text-left">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-mono text-amber-900 mb-1 font-semibold">
                   <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Compulsory Verification to Use Studio</span>
+                  <span>Compulsory Customer & Staff Verification</span>
                 </div>
                 <h3 id="auth-modal-title" className="text-xl font-bold text-[#171717] tracking-tight">
-                  Mobile Number Required
+                  Customer Contact Details
                 </h3>
                 <p className="text-xs text-[#8f8f8f] leading-relaxed">
-                  Taking your mobile number is mandatory to use the Wakefit AI Studio. Please enter and verify your number to unlock the visualizer.
+                  Taking the customer mobile number is mandatory to save spatial design preferences and track simulation orders.
                 </p>
               </div>
 
               {/* Mobile Number Input */}
               <div className="space-y-1.5 text-left">
                 <label htmlFor="customer-mobile" className="block text-xs font-semibold text-[#171717]">
-                  Mobile Number <span className="text-red-500">*</span>
+                  Customer Mobile Number <span className="text-red-500">*</span>
                 </label>
                 <div className="flex items-center rounded-lg border border-[#ebebeb] bg-[#fafafa] focus-within:bg-white focus-within:border-[#171717] focus-within:ring-2 focus-within:ring-[#171717]/10 transition-all overflow-hidden">
                   <div className="px-3 py-2.5 bg-[#f5f5f5] border-r border-[#ebebeb] flex items-center gap-1.5 text-xs font-medium text-[#4d4d4d] select-none">
@@ -289,14 +290,14 @@ export const CustomerAuthModal: React.FC = () => {
                   />
                 </div>
                 <span className="text-[10px] text-[#8f8f8f] block">
-                  10-digit Indian mobile number for order & design identification
+                  10-digit customer mobile number for design tracking
                 </span>
               </div>
 
               {/* Optional Name Input */}
               <div className="space-y-1.5 text-left">
                 <label htmlFor="customer-name" className="block text-xs font-semibold text-[#171717]">
-                  Full Name <span className="text-[10px] text-[#8f8f8f] font-normal">(Optional)</span>
+                  Customer Name <span className="text-[10px] text-[#8f8f8f] font-normal">(Optional)</span>
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-3 pointer-events-none" />
@@ -314,8 +315,9 @@ export const CustomerAuthModal: React.FC = () => {
 
               {/* Error Alert */}
               {errorMessage && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 animate-in fade-in">
-                  {errorMessage}
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 animate-in fade-in flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                  <span>{errorMessage}</span>
                 </div>
               )}
 
@@ -328,129 +330,174 @@ export const CustomerAuthModal: React.FC = () => {
                 {isSubmitting ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Sending Code...</span>
+                    <span>Processing...</span>
                   </>
                 ) : (
                   <>
-                    <span>Continue with Mobile</span>
+                    <span>Next: Staff Verification</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </>
                 )}
               </button>
 
               <p className="text-[10px] text-center text-[#8f8f8f] leading-normal">
-                By verifying your mobile, you authorize Wakefit to store your design preferences and track spatial simulation requests.
+                After customer details, the attending Wakefit employee code is required to authorize the session.
               </p>
             </form>
           )}
 
-          {/* STEP 2: OTP VERIFICATION */}
-          {step === 'otp' && (
-            <form onSubmit={handleVerifyOtp} className="space-y-5">
+          {/* STEP 2: EMPLOYEE CODE VERIFICATION (Replaced OTP) */}
+          {step === 'employee' && (
+            <form onSubmit={handleVerifyEmployee} className="space-y-4">
               {/* Header */}
               <div className="space-y-1.5 text-left">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#fafafa] border border-[#ebebeb] text-[11px] font-mono text-[#4d4d4d] mb-1">
-                  <Lock className="w-3.5 h-3.5 text-amber-600" />
-                  <span>One-Time Password</span>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#502880]/10 border border-[#502880]/20 text-[11px] font-mono text-[#502880] mb-1 font-semibold">
+                  <KeyRound className="w-3.5 h-3.5 text-[#502880]" />
+                  <span>Attending Staff Verification</span>
                 </div>
                 <h3 className="text-xl font-bold text-[#171717] tracking-tight">
-                  Enter Verification Code
+                  Enter Employee Code
                 </h3>
-                <p className="text-xs text-[#8f8f8f]">
-                  We sent a 4-digit code to{' '}
-                  <span className="font-mono font-semibold text-[#171717]">
-                    +91 {phoneNumber.slice(0, 5)} {phoneNumber.slice(5)}
-                  </span>
-                  .{' '}
+                <div className="flex items-center justify-between text-xs text-[#8f8f8f] bg-[#fafafa] border border-[#ebebeb] p-2 rounded-lg">
+                  <div>
+                    <span className="text-[#8f8f8f]">Customer: </span>
+                    <span className="font-mono font-semibold text-[#171717]">
+                      +91 {phoneNumber}
+                    </span>
+                    {customerName && <span className="text-[#4d4d4d]"> ({customerName})</span>}
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setStep('phone')}
-                    className="text-[#0070f3] hover:underline font-semibold ml-1 cursor-pointer"
+                    onClick={() => {
+                      setErrorMessage('');
+                      setStep('phone');
+                    }}
+                    className="text-[#502880] hover:underline font-semibold cursor-pointer text-[11px]"
                   >
-                    Edit
+                    Edit Phone
                   </button>
-                </p>
+                </div>
               </div>
 
-              {/* 4-Digit OTP Boxes */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-center gap-3">
-                  {[0, 1, 2, 3].map((idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => {
-                        otpInputRefs.current[idx] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={otp[idx]}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      onPaste={idx === 0 ? handleOtpPaste : undefined}
-                      className="w-12 h-14 text-center text-xl font-mono font-bold bg-[#fafafa] focus:bg-white border border-[#ebebeb] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/15 rounded-xl outline-none transition-all"
-                    />
-                  ))}
+              {/* Employee Code Input */}
+              <div className="space-y-1.5 text-left">
+                <label htmlFor="employee-code" className="block text-xs font-semibold text-[#171717]">
+                  Wakefit Employee Code <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    ref={empInputRef}
+                    id="employee-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={employeeCode}
+                    onChange={(e) => {
+                      setEmployeeCode(e.target.value);
+                      setErrorMessage('');
+                    }}
+                    placeholder="e.g. 2540, 2747, 4791, 9999"
+                    className="w-full pl-9 pr-3 py-2 text-sm font-mono font-bold tracking-wider text-[#171717] bg-[#fafafa] focus:bg-white border border-[#ebebeb] rounded-lg focus:outline-none focus:border-[#502880] focus:ring-2 focus:ring-[#502880]/15 transition-all"
+                    required
+                  />
                 </div>
 
-                {/* Instant Demo Fill Helper */}
-                <div className="flex items-center justify-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleQuickFillDemoOtp}
-                    className="text-[11px] font-mono text-[#4d4d4d] hover:text-[#171717] bg-[#f5f5f5] hover:bg-[#ebebeb] px-2.5 py-1 rounded-md border border-[#ebebeb] transition-all cursor-pointer flex items-center gap-1.5"
-                    title="Fill test OTP 1234 instantly"
-                  >
-                    <Sparkles className="w-3 h-3 text-amber-500" />
-                    <span>Auto-Fill Demo Code (1234)</span>
-                  </button>
+                {/* Live Match Badge */}
+                {matchedEmployee ? (
+                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium flex items-center justify-between animate-in fade-in">
+                    <div className="flex items-center gap-1.5">
+                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>
+                        <strong className="font-bold">{matchedEmployee.name}</strong> •{' '}
+                        <span className="text-emerald-700">{matchedEmployee.location}</span>
+                      </span>
+                    </div>
+                    <span className="font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-200 text-[10px]">
+                      #{matchedEmployee.emp_code}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-[10px] text-[#8f8f8f] block">
+                    Enter the code of the staff member attending this customer.
+                  </span>
+                )}
+              </div>
+
+              {/* Quick Staff Selection Chips (for quick store tablet entry) */}
+              <div className="space-y-1 text-left pt-1">
+                <span className="text-[10px] font-semibold text-[#737373] uppercase tracking-wider block">
+                  Quick Staff Select (Marathahalli / Master):
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap max-h-24 overflow-y-auto pr-1">
+                  {staffRoster.slice(0, 9).map((emp) => {
+                    const isSelected = employeeCode.trim() === emp.emp_code;
+                    return (
+                      <button
+                        key={emp.emp_code}
+                        type="button"
+                        onClick={() => {
+                          setEmployeeCode(emp.emp_code);
+                          setErrorMessage('');
+                        }}
+                        className={`text-[10px] font-mono px-2 py-1 rounded-md border transition-all cursor-pointer flex items-center gap-1 ${
+                          isSelected
+                            ? 'bg-[#502880] text-white border-[#502880] font-bold shadow-2xs'
+                            : 'bg-[#fafafa] hover:bg-[#f2f2f2] text-[#4d4d4d] border-[#ebebeb]'
+                        }`}
+                      >
+                        <span className="font-bold">#{emp.emp_code}</span>
+                        <span className="text-[9px] truncate max-w-[80px]">
+                          {emp.name.split(' ')[0]}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Error Message */}
               {errorMessage && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 animate-in fade-in">
-                  {errorMessage}
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 animate-in fade-in flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+                  <div>
+                    <strong className="block font-bold">Verification Failed</strong>
+                    <span>{errorMessage}</span>
+                  </div>
                 </div>
               )}
 
               {/* Submit CTA */}
               <button
                 type="submit"
-                disabled={isSubmitting || otp.join('').length < 4}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#171717] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717]"
+                disabled={isSubmitting || !employeeCode.trim()}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#502880] hover:bg-[#381c5a] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#502880]"
               >
                 {isSubmitting ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Verifying...</span>
+                    <span>Verifying Employee...</span>
                   </>
                 ) : (
                   <>
-                    <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Verify & Unlock Studio</span>
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>Verify Code & Unlock Studio</span>
                   </>
                 )}
               </button>
 
-              {/* Resend Link */}
-              <div className="text-center text-xs text-[#8f8f8f]">
-                {canResend ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCountdown(30);
-                      setCanResend(false);
-                      setOtp(['', '', '', '']);
-                      analyticsTracker.trackEvent('auth_otp_resend', 'auth', phoneNumber);
-                    }}
-                    className="text-[#0070f3] hover:underline font-semibold cursor-pointer"
-                  >
-                    Resend Code
-                  </button>
-                ) : (
-                  <span>Resend code in {countdown}s</span>
-                )}
+              <div className="flex items-center justify-between text-[11px] text-[#8f8f8f] pt-1">
+                <span>Access strictly restricted to authorized staff.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMessage('');
+                    setStep('phone');
+                  }}
+                  className="text-[#4d4d4d] hover:text-[#171717] underline cursor-pointer"
+                >
+                  Back to Customer Details
+                </button>
               </div>
             </form>
           )}
@@ -462,13 +509,17 @@ export const CustomerAuthModal: React.FC = () => {
                 <CheckCircle className="w-8 h-8 stroke-[2.5]" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-xl font-bold text-[#171717]">Verified Successfully!</h3>
+                <h3 className="text-xl font-bold text-[#171717]">Authorized & Verified!</h3>
                 <p className="text-xs text-[#8f8f8f]">
-                  Welcome{customerName ? `, ${customerName}` : ''}! Your mobile{' '}
+                  Customer{' '}
                   <span className="font-mono font-semibold text-[#171717]">
                     +91 {phoneNumber}
                   </span>{' '}
-                  is linked. Unlocking Wakefit Studio...
+                  attended by{' '}
+                  <span className="font-semibold text-emerald-800">
+                    {matchedEmployee?.name} (#{matchedEmployee?.emp_code})
+                  </span>
+                  . Unlocking Wakefit Studio...
                 </p>
               </div>
             </div>

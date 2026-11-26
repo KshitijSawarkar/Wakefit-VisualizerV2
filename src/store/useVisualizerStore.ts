@@ -81,9 +81,12 @@ interface VisualizerState {
   isSettingsOpen: boolean;
   isHelpOpen: boolean;
 
-  // Customer Authentication (Mobile-First)
+  // Customer Authentication (Mobile-First + Staff Code)
   customerPhone: string | null;
   customerName: string | null;
+  employeeCode: string | null;
+  employeeName: string | null;
+  employeeLocation: string | null;
   isAuthenticated: boolean;
   isAuthModalOpen: boolean;
 
@@ -106,7 +109,11 @@ interface VisualizerState {
   setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setHelpOpen: (open: boolean) => void;
-  setCustomerAuth: (phone: string, name?: string) => void;
+  setCustomerAuth: (
+    phone: string,
+    name?: string,
+    employee?: { code: string; name: string; location?: string }
+  ) => void;
   logoutCustomer: () => void;
   setAuthModalOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
@@ -170,6 +177,9 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
 
   customerPhone: null,
   customerName: null,
+  employeeCode: null,
+  employeeName: null,
+  employeeLocation: null,
   isAuthenticated: false,
   isAuthModalOpen: false,
 
@@ -265,20 +275,43 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setHelpOpen: (open) => set({ isHelpOpen: open }),
-  setCustomerAuth: (phone: string, name?: string) => {
+  setCustomerAuth: (
+    phone: string,
+    name?: string,
+    employee?: { code: string; name: string; location?: string }
+  ) => {
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
     const cleanName = (name || '').trim();
+    const empCode = employee?.code ? employee.code.trim() : null;
+    const empName = employee?.name ? employee.name.trim() : null;
+    const empLocation = employee?.location ? employee.location.trim() : null;
+
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('wakefit_auth_phone', cleanPhone);
         if (cleanName) {
           localStorage.setItem('wakefit_auth_name', cleanName);
+        } else {
+          localStorage.removeItem('wakefit_auth_name');
+        }
+        if (empCode) {
+          localStorage.setItem('wakefit_auth_emp_code', empCode);
+        }
+        if (empName) {
+          localStorage.setItem('wakefit_auth_emp_name', empName);
+        }
+        if (empLocation) {
+          localStorage.setItem('wakefit_auth_emp_location', empLocation);
         }
       } catch {}
     }
+
     analyticsTracker.identifyCustomer({
       phone: cleanPhone,
-      name: cleanName || undefined
+      name: cleanName || undefined,
+      employee_code: empCode || undefined,
+      employee_name: empName || undefined,
+      employee_location: empLocation || undefined
     });
 
     if (typeof fetch !== 'undefined') {
@@ -291,6 +324,9 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
             visitor_id: analyticsTracker.getVisitorId(),
             customer_phone: cleanPhone,
             customer_name: cleanName || undefined,
+            employee_code: empCode || undefined,
+            employee_name: empName || undefined,
+            employee_location: empLocation || undefined,
             primary_segment: get().mode || 'sofa',
             total_duration_seconds: analyticsTracker.getTotalSeconds()
           }),
@@ -302,6 +338,9 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     set({
       customerPhone: cleanPhone,
       customerName: cleanName || null,
+      employeeCode: empCode,
+      employeeName: empName,
+      employeeLocation: empLocation,
       isAuthenticated: true,
       isAuthModalOpen: false
     });
@@ -311,12 +350,18 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       try {
         localStorage.removeItem('wakefit_auth_phone');
         localStorage.removeItem('wakefit_auth_name');
+        localStorage.removeItem('wakefit_auth_emp_code');
+        localStorage.removeItem('wakefit_auth_emp_name');
+        localStorage.removeItem('wakefit_auth_emp_location');
       } catch {}
     }
     analyticsTracker.clearCustomerAuth();
     set({
       customerPhone: null,
       customerName: null,
+      employeeCode: null,
+      employeeName: null,
+      employeeLocation: null,
       isAuthenticated: false,
       isAuthModalOpen: false
     });
@@ -450,13 +495,19 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       const storedMock = localStorage.getItem('wakefit_mock_mode');
       const storedPhone = (localStorage.getItem('wakefit_auth_phone') || '').trim();
       const storedName = (localStorage.getItem('wakefit_auth_name') || '').trim();
+      const storedEmpCode = (localStorage.getItem('wakefit_auth_emp_code') || '').trim();
+      const storedEmpName = (localStorage.getItem('wakefit_auth_emp_name') || '').trim();
+      const storedEmpLocation = (localStorage.getItem('wakefit_auth_emp_location') || '').trim();
 
-      const isAuthed = Boolean(storedPhone && storedPhone.length >= 10);
+      const isAuthed = Boolean(storedPhone && storedPhone.length >= 10 && storedEmpCode);
       set({
         userApiKey: storedKey,
         isMockMode: storedMock === 'true',
         customerPhone: isAuthed ? storedPhone : null,
         customerName: isAuthed ? storedName || null : null,
+        employeeCode: isAuthed ? storedEmpCode || null : null,
+        employeeName: isAuthed ? storedEmpName || null : null,
+        employeeLocation: isAuthed ? storedEmpLocation || null : null,
         isAuthenticated: isAuthed,
         isAuthModalOpen: !isAuthed
       });
@@ -464,7 +515,10 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       if (isAuthed) {
         analyticsTracker.identifyCustomer({
           phone: storedPhone,
-          name: storedName || undefined
+          name: storedName || undefined,
+          employee_code: storedEmpCode || undefined,
+          employee_name: storedEmpName || undefined,
+          employee_location: storedEmpLocation || undefined
         });
       }
     } catch {

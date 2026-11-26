@@ -47,6 +47,9 @@ export async function onRequestPost(context) {
     if (payload.customer_name) sessionBody.customer_name = String(payload.customer_name).trim();
     if (payload.customer_email) sessionBody.customer_email = String(payload.customer_email).trim();
     if (payload.customer_city) sessionBody.customer_city = String(payload.customer_city).trim();
+    if (payload.employee_code) sessionBody.employee_code = String(payload.employee_code).trim();
+    if (payload.employee_name) sessionBody.employee_name = String(payload.employee_name).trim();
+    if (payload.employee_location) sessionBody.employee_location = String(payload.employee_location).trim();
 
     // 1. Upsert Customer Session record to Supabase REST if available
     let sessionResStatus = null;

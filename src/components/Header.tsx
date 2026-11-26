@@ -13,6 +13,8 @@ export const Header: React.FC = () => {
     setHelpOpen,
     customerPhone,
     customerName,
+    employeeCode,
+    employeeName,
     isAuthenticated,
     setAuthModalOpen,
     logoutCustomer,
@@ -202,17 +204,27 @@ export const Header: React.FC = () => {
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {/* Customer Mobile Auth Badge / Sign-In Button */}
           {isAuthenticated && customerPhone ? (
-            <div className="flex items-center gap-1 bg-emerald-50 border border-emerald-200/80 rounded-full px-2.5 py-1 text-emerald-900 shadow-2xs">
+            <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200/80 rounded-full px-2.5 py-1 text-emerald-900 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 className="flex items-center gap-1.5 text-xs font-mono font-medium hover:text-emerald-950 cursor-pointer"
-                title={`Customer Linked: ${customerName || 'Customer'} (+91 ${customerPhone}). Click to edit.`}
+                title={`Customer Linked: ${customerName || 'Customer'} (+91 ${customerPhone})${employeeCode ? ` | Staff: #${employeeCode} ${employeeName || ''}` : ''}. Click to edit.`}
                 aria-label={`Logged in as ${customerName || 'Customer'}`}
               >
                 <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
                 <span className="hidden sm:inline font-semibold">+91 {customerPhone}</span>
                 <span className="sm:hidden font-semibold">..{customerPhone.slice(-4)}</span>
+                {employeeCode && (
+                  <span className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.2 bg-purple-100 text-[#502880] text-[10px] font-bold rounded-full font-mono">
+                    <span>#{employeeCode}</span>
+                    {employeeName && (
+                      <span className="font-sans font-medium text-[10px] text-purple-900 truncate max-w-[80px]">
+                        {employeeName.split(' ')[0]}
+                      </span>
+                    )}
+                  </span>
+                )}
               </button>
               <button
                 type="button"

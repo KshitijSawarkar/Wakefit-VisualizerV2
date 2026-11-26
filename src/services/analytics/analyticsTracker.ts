@@ -11,6 +11,9 @@ export interface CustomerLeadInfo {
   phone?: string;
   email?: string;
   city?: string;
+  employee_code?: string;
+  employee_name?: string;
+  employee_location?: string;
 }
 
 export type SegmentType = 'category' | 'model' | 'funnel_step' | 'feature';
@@ -109,6 +112,10 @@ export class AnalyticsTracker {
       const savedLead = localStorage.getItem('wakefit_customer_lead');
       const savedPhone = localStorage.getItem('wakefit_auth_phone');
       const savedName = localStorage.getItem('wakefit_auth_name');
+      const savedEmpCode = localStorage.getItem('wakefit_auth_emp_code');
+      const savedEmpName = localStorage.getItem('wakefit_auth_emp_name');
+      const savedEmpLocation = localStorage.getItem('wakefit_auth_emp_location');
+
       if (savedLead) {
         try {
           this._customerInfo = JSON.parse(savedLead);
@@ -119,6 +126,15 @@ export class AnalyticsTracker {
       }
       if (savedName && !this._customerInfo.name) {
         this._customerInfo.name = savedName;
+      }
+      if (savedEmpCode && !this._customerInfo.employee_code) {
+        this._customerInfo.employee_code = savedEmpCode;
+      }
+      if (savedEmpName && !this._customerInfo.employee_name) {
+        this._customerInfo.employee_name = savedEmpName;
+      }
+      if (savedEmpLocation && !this._customerInfo.employee_location) {
+        this._customerInfo.employee_location = savedEmpLocation;
       }
     } catch {
       this._visitorId = 'wf_vis_temp_' + Date.now();
@@ -343,6 +359,15 @@ export class AnalyticsTracker {
       if (lead.name) {
         localStorage.setItem('wakefit_auth_name', lead.name);
       }
+      if (lead.employee_code) {
+        localStorage.setItem('wakefit_auth_emp_code', lead.employee_code);
+      }
+      if (lead.employee_name) {
+        localStorage.setItem('wakefit_auth_emp_name', lead.employee_name);
+      }
+      if (lead.employee_location) {
+        localStorage.setItem('wakefit_auth_emp_location', lead.employee_location);
+      }
     } catch { }
 
     const primaryIdentifier = lead.phone || lead.name || 'Anonymous';
@@ -358,6 +383,9 @@ export class AnalyticsTracker {
           customer_name: lead.name || this._customerInfo.name || 'Wakefit Customer',
           customer_email: lead.email || this._customerInfo.email || null,
           customer_city: lead.city || this._customerInfo.city || null,
+          employee_code: lead.employee_code || this._customerInfo.employee_code || null,
+          employee_name: lead.employee_name || this._customerInfo.employee_name || null,
+          employee_location: lead.employee_location || this._customerInfo.employee_location || null,
           primary_segment: this._primarySegment,
           total_duration_seconds: this._totalSeconds,
           active_dwell_seconds: this._activeDwellSeconds,
@@ -385,6 +413,9 @@ export class AnalyticsTracker {
       localStorage.removeItem('wakefit_customer_lead');
       localStorage.removeItem('wakefit_auth_phone');
       localStorage.removeItem('wakefit_auth_name');
+      localStorage.removeItem('wakefit_auth_emp_code');
+      localStorage.removeItem('wakefit_auth_emp_name');
+      localStorage.removeItem('wakefit_auth_emp_location');
     } catch { }
     this._flush(true);
   }
@@ -436,6 +467,9 @@ export class AnalyticsTracker {
 
     const resolvedPhone = this._customerInfo.phone || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') : null) || null;
     const resolvedName = this._customerInfo.name || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_name') : null) || null;
+    const resolvedEmpCode = this._customerInfo.employee_code || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_code') : null) || null;
+    const resolvedEmpName = this._customerInfo.employee_name || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_name') : null) || null;
+    const resolvedEmpLocation = this._customerInfo.employee_location || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_location') : null) || null;
 
     const sessionPayload = {
       session_id: this._sessionId,
@@ -444,6 +478,9 @@ export class AnalyticsTracker {
       customer_phone: resolvedPhone,
       customer_email: this._customerInfo.email || null,
       customer_city: this._customerInfo.city || null,
+      employee_code: resolvedEmpCode,
+      employee_name: resolvedEmpName,
+      employee_location: resolvedEmpLocation,
       total_duration_seconds: this._totalSeconds,
       active_dwell_seconds: this._activeDwellSeconds,
       primary_segment: this._primarySegment,
@@ -496,6 +533,9 @@ export class AnalyticsTracker {
             customer_phone: sessionPayload.customer_phone,
             customer_email: sessionPayload.customer_email,
             customer_city: sessionPayload.customer_city,
+            employee_code: sessionPayload.employee_code,
+            employee_name: sessionPayload.employee_name,
+            employee_location: sessionPayload.employee_location,
             total_duration_seconds: sessionPayload.total_duration_seconds,
             active_dwell_seconds: sessionPayload.active_dwell_seconds,
             primary_segment: sessionPayload.primary_segment,

@@ -21,7 +21,10 @@ import {
   Calendar,
   Layers,
   TrendingUp,
-  HelpCircle
+  HelpCircle,
+  KeyRound,
+  UserCheck,
+  BadgeCheck
 } from 'lucide-react';
 
 interface SegmentStat {
@@ -40,6 +43,9 @@ interface SessionRow {
   customer_phone?: string;
   customer_email?: string;
   customer_city?: string;
+  employee_code?: string;
+  employee_name?: string;
+  employee_location?: string;
   total_duration_seconds: number;
   active_dwell_seconds: number;
   primary_segment: string;
@@ -59,7 +65,8 @@ export const CustomerAnalyticsView: React.FC = () => {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [segments, setSegments] = useState<SegmentStat[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [segmentFilter, setSegmentFilter] = useState<'all' | 'sofa' | 'bed' | 'leads' | 'mobile'>('all');
+  const [segmentFilter, setSegmentFilter] = useState<'all' | 'sofa' | 'bed' | 'leads' | 'mobile' | 'staff'>('all');
+  const [selectedStaffCode, setSelectedStaffCode] = useState<string>('all');
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [supabaseTableReady, setSupabaseTableReady] = useState<boolean | null>(null);
 
@@ -264,6 +271,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       .sort((a, b) => b.seconds - a.seconds);
 
     const verifiedMobileCount = sessions.filter((s) => Boolean(s.customer_phone)).length;
+    const verifiedWithStaffCount = sessions.filter((s) => Boolean(s.employee_code)).length;
 
     return {
       totalSessions: sessions.length,
@@ -277,10 +285,28 @@ export const CustomerAnalyticsView: React.FC = () => {
       bedFormatted: formatDuration(bedSec),
       leadsCount,
       verifiedMobileCount,
+      verifiedWithStaffCount,
       totalVisualizations,
       topModels,
       funnelSteps
     };
+  }, [sessions]);
+
+  // Unique list of attending staff from recorded sessions
+  const uniqueStaffList = useMemo(() => {
+    const map = new Map<string, { code: string; name: string; count: number }>();
+    for (const s of sessions) {
+      if (s.employee_code) {
+        const existing = map.get(s.employee_code) || {
+          code: s.employee_code,
+          name: s.employee_name || `Staff #${s.employee_code}`,
+          count: 0
+        };
+        existing.count++;
+        map.set(s.employee_code, existing);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [sessions]);
 
   // Filtered Sessions
@@ -293,16 +319,24 @@ export const CustomerAnalyticsView: React.FC = () => {
         (s.customer_name && s.customer_name.toLowerCase().includes(q)) ||
         (s.customer_phone && s.customer_phone.includes(q)) ||
         (s.customer_city && s.customer_city.toLowerCase().includes(q)) ||
-        (s.customer_email && s.customer_email.toLowerCase().includes(q));
+        (s.customer_email && s.customer_email.toLowerCase().includes(q)) ||
+        (s.employee_code && s.employee_code.toLowerCase().includes(q)) ||
+        (s.employee_name && s.employee_name.toLowerCase().includes(q)) ||
+        (s.employee_location && s.employee_location.toLowerCase().includes(q));
 
       if (segmentFilter === 'sofa' && s.primary_segment !== 'sofa') return false;
       if (segmentFilter === 'bed' && s.primary_segment !== 'bed') return false;
       if (segmentFilter === 'leads' && (!s.customer_name && !s.customer_phone && !s.customer_email)) return false;
       if (segmentFilter === 'mobile' && !s.customer_phone) return false;
+      if (segmentFilter === 'staff' && !s.employee_code) return false;
+
+      if (selectedStaffCode !== 'all' && s.employee_code !== selectedStaffCode) {
+        return false;
+      }
 
       return matchesSearch;
     });
-  }, [sessions, searchQuery, segmentFilter]);
+  }, [sessions, searchQuery, segmentFilter, selectedStaffCode]);
 
   // Export Analytics CSV
   const exportAnalyticsCsv = () => {
@@ -315,6 +349,9 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Customer Name',
       'Email',
       'City',
+      'Attending Employee Code',
+      'Attending Employee Name',
+      'Store Location',
       'Total Time (seconds)',
       'Total Time (formatted)',
       'Primary Segment',
@@ -334,6 +371,9 @@ export const CustomerAnalyticsView: React.FC = () => {
       `"${s.customer_name || ''}"`,
       `"${s.customer_email || ''}"`,
       `"${s.customer_city || ''}"`,
+      `"${s.employee_code || ''}"`,
+      `"${s.employee_name || ''}"`,
+      `"${s.employee_location || ''}"`,
       s.total_duration_seconds || 0,
       `"${formatDuration(s.total_duration_seconds || 0)}"`,
       `"${s.primary_segment || 'sofa'}"`,
@@ -496,7 +536,7 @@ export const CustomerAnalyticsView: React.FC = () => {
         {/* Leads Captured & Verified Users */}
         <div className="bg-white border border-[#ebebeb] p-3.5 rounded-xl shadow-2xs">
           <span className="text-[11px] font-bold text-[#8f8f8f] uppercase tracking-wider block mb-1">
-            Verified Mobile Users
+            Verified & Staff
           </span>
           <div className="flex items-baseline justify-between">
             <span className="text-lg font-bold text-emerald-600 tracking-tight">
@@ -505,7 +545,7 @@ export const CustomerAnalyticsView: React.FC = () => {
             <Smartphone className="w-4 h-4 text-emerald-500" />
           </div>
           <span className="text-[10px] text-[#8f8f8f] block mt-1">
-            {metrics.leadsCount} consultations recorded
+            {metrics.verifiedWithStaffCount} assisted by store staff
           </span>
         </div>
       </div>
@@ -662,6 +702,17 @@ export const CustomerAnalyticsView: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setSegmentFilter('staff')}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  segmentFilter === 'staff' ? 'bg-[#502880] text-white shadow-xs' : 'text-[#4d4d4d] hover:text-[#171717]'
+                }`}
+                title="Filter customer sessions assisted by store staff"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-purple-200" />
+                <span>Staff Assisted ({metrics.verifiedWithStaffCount})</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setSegmentFilter('leads')}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   segmentFilter === 'leads' ? 'bg-emerald-600 text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
@@ -671,12 +722,29 @@ export const CustomerAnalyticsView: React.FC = () => {
               </button>
             </div>
 
+            {/* Staff Member Selector Dropdown */}
+            {uniqueStaffList.length > 0 && (
+              <select
+                value={selectedStaffCode}
+                onChange={(e) => setSelectedStaffCode(e.target.value)}
+                className="px-2.5 py-1 text-xs font-semibold bg-white border border-[#ebebeb] rounded-lg text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                aria-label="Filter by Attending Staff"
+              >
+                <option value="all">All Staff Members ({uniqueStaffList.length})</option>
+                {uniqueStaffList.map((st) => (
+                  <option key={st.code} value={st.code}>
+                    #{st.code} - {st.name} ({st.count})
+                  </option>
+                ))}
+              </select>
+            )}
+
             {/* Search Input */}
             <div className="relative min-w-[220px]">
               <Search className="w-3.5 h-3.5 text-[#8f8f8f] absolute left-2.5 top-2.5" />
               <input
                 type="text"
-                placeholder="Search mobile (+91), name, visitor..."
+                placeholder="Search mobile, staff code (#2540), name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#ebebeb] rounded-lg focus:outline-none focus:border-[#171717]"
@@ -692,6 +760,7 @@ export const CustomerAnalyticsView: React.FC = () => {
               <tr className="border-b border-[#ebebeb] bg-[#fdfdfd] text-[#8f8f8f] font-mono text-[11px] uppercase tracking-wider">
                 <th className="py-2.5 px-4 font-semibold">Customer (Mobile Number)</th>
                 <th className="py-2.5 px-4 font-semibold">Contact & Channel</th>
+                <th className="py-2.5 px-4 font-semibold">Attending Staff</th>
                 <th className="py-2.5 px-4 font-semibold">Time Used</th>
                 <th className="py-2.5 px-4 font-semibold">Primary Segment</th>
                 <th className="py-2.5 px-4 font-semibold">Models Explored</th>
@@ -702,7 +771,7 @@ export const CustomerAnalyticsView: React.FC = () => {
             <tbody className="divide-y divide-[#ebebeb]">
               {filteredSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-xs text-[#8f8f8f]">
+                  <td colSpan={8} className="py-8 text-center text-xs text-[#8f8f8f]">
                     No customer activity matching this filter.
                   </td>
                 </tr>
@@ -803,6 +872,33 @@ export const CustomerAnalyticsView: React.FC = () => {
                           </div>
                         ) : (
                           <span className="text-[#8f8f8f] text-[11px] italic">Anonymous Visitor</span>
+                        )}
+                      </td>
+
+                      {/* Attending Staff */}
+                      <td className="py-3 px-4">
+                        {s.employee_code ? (
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-bold text-xs text-[#502880] bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
+                                <UserCheck className="w-2.5 h-2.5 text-[#502880]" />
+                                <span>#{s.employee_code}</span>
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-semibold text-[#171717] block">
+                              {s.employee_name || 'Store Staff'}
+                            </span>
+                            {s.employee_location && (
+                              <span className="text-[10px] text-[#8f8f8f] block flex items-center gap-1">
+                                <MapPin className="w-2.5 h-2.5 shrink-0" />
+                                <span>{s.employee_location}</span>
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-[#8f8f8f] italic">
+                            Self-service
+                          </span>
                         )}
                       </td>
 
