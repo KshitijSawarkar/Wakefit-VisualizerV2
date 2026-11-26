@@ -114,7 +114,11 @@ export const GeneratingLoadingScreen: React.FC<GeneratingLoadingScreenProps> = (
       };
 
   return (
-    <div className={`w-full max-w-5xl mx-auto rounded-3xl border border-[#ebebeb] bg-gradient-to-b ${theme.bgGradient} p-4 sm:p-8 md:p-10 shadow-xl space-y-8 animate-in fade-in duration-300`}>
+    <div
+      role="status"
+      aria-live="polite"
+      className={`w-full max-w-5xl mx-auto rounded-3xl border border-[#ebebeb] bg-gradient-to-b ${theme.bgGradient} p-4 sm:p-8 md:p-10 shadow-xl space-y-8 animate-in fade-in duration-300`}
+    >
       {/* Top Header Badge */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-black/5 pb-6">
         <div className="flex items-center gap-3">
@@ -300,7 +304,14 @@ export const GeneratingLoadingScreen: React.FC<GeneratingLoadingScreenProps> = (
               <span className="font-medium text-[#171717]">{currentStep.label}</span>
               <span className={`font-mono font-bold ${theme.primaryText}`}>{progress}%</span>
             </div>
-            <div className="w-full h-2.5 bg-neutral-200/80 rounded-full overflow-hidden p-0.5">
+            <div
+              role="progressbar"
+              aria-label="Visualization generation progress"
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="w-full h-2.5 bg-neutral-200/80 rounded-full overflow-hidden p-0.5"
+            >
               <div
                 className={`h-full rounded-full transition-all duration-500 ease-out ${theme.progressBar}`}
                 style={{ width: `${progress}%` }}

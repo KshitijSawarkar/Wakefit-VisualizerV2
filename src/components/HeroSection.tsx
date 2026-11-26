@@ -9,12 +9,16 @@ interface HeroSectionProps {
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
-  const { mode, setMode } = useVisualizerStore();
+  const { mode, setMode, isAuthenticated, setAuthModalOpen } = useVisualizerStore();
 
   const isBed = mode === 'bed';
 
   const handleLaunchMode = (targetMode: 'sofa' | 'bed') => {
     setMode(targetMode);
+    if (!isAuthenticated) {
+      setAuthModalOpen(true);
+      return;
+    }
     onStartClick();
   };
 
@@ -78,30 +82,42 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartClick }) => {
         </p>
 
         {/* Dual Mode Switcher & Launch Pills */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md sm:max-w-none">
+        <div
+          role="tablist"
+          aria-label="Visualizer Category Selection"
+          className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md sm:max-w-none"
+        >
           {/* Sofa Theme Pill */}
           <button
+            type="button"
+            role="tab"
+            aria-selected={!isBed}
+            aria-label="Launch Sofa Visualizer"
             onClick={() => handleLaunchMode('sofa')}
-            className={`w-full sm:w-auto justify-center min-h-[44px] cursor-pointer transition-all flex items-center gap-2 ${
+            className={`w-full sm:w-auto justify-center min-h-[44px] cursor-pointer transition-all flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#ea580c] active:scale-[0.98] ${
               !isBed
                 ? 'btn-pill-primary ring-2 ring-offset-2 ring-amber-500 shadow-md font-semibold'
                 : 'btn-pill-secondary hover:border-amber-400'
             }`}
           >
-            <Armchair className={`w-4 h-4 ${!isBed ? 'text-amber-300' : 'text-[#8f8f8f]'}`} />
+            <Armchair className={`w-4 h-4 ${!isBed ? 'text-amber-300' : 'text-[#8f8f8f]'}`} aria-hidden="true" />
             <span>Sofa Visualizer</span>
           </button>
           
           {/* Bed Theme Pill */}
           <button
+            type="button"
+            role="tab"
+            aria-selected={isBed}
+            aria-label="Launch Bed Visualizer"
             onClick={() => handleLaunchMode('bed')}
-            className={`w-full sm:w-auto justify-center min-h-[44px] cursor-pointer transition-all flex items-center gap-2 ${
+            className={`w-full sm:w-auto justify-center min-h-[44px] cursor-pointer transition-all flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#502880] active:scale-[0.98] ${
               isBed
                 ? 'btn-pill-primary bg-[#1e1b4b] hover:bg-[#17143a] ring-2 ring-offset-2 ring-indigo-500 shadow-md font-semibold'
                 : 'btn-pill-secondary hover:border-indigo-400'
             }`}
           >
-            <Bed className={`w-4 h-4 ${isBed ? 'text-indigo-300' : 'text-[#8f8f8f]'}`} />
+            <Bed className={`w-4 h-4 ${isBed ? 'text-indigo-300' : 'text-[#8f8f8f]'}`} aria-hidden="true" />
             <span>Bed Visualizer</span>
           </button>
         </div>

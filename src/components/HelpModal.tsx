@@ -55,6 +55,18 @@ export const HelpModal: React.FC = () => {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    if (!isHelpOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setHelpOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isHelpOpen, setHelpOpen]);
+
   if (!isHelpOpen) return null;
 
   // Resolved furniture details
@@ -206,8 +218,17 @@ ${hasRoom || hasResult ? '(Note: Local images have been downloaded to the custom
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
-      <div className="w-full max-w-xl bg-white rounded-2xl border border-[#ebebeb] shadow-2xl p-5 sm:p-6 relative my-auto animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col justify-between">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="help-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+      onClick={() => setHelpOpen(false)}
+    >
+      <div
+        className="w-full max-w-xl bg-white rounded-2xl border border-[#ebebeb] shadow-2xl p-5 sm:p-6 relative my-auto animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col justify-between"
+        onClick={(e) => e.stopPropagation()}
+      >
         
         {/* Top Header */}
         <div className="flex items-start justify-between pb-3.5 border-b border-[#ebebeb]">
@@ -215,11 +236,11 @@ ${hasRoom || hasResult ? '(Note: Local images have been downloaded to the custom
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs ${
               selectedSubject.includes('Bed') ? 'bg-[#1e1b4b]' : 'bg-[#171717]'
             }`}>
-              <HelpCircle className="w-5 h-5 text-amber-300" />
+              <HelpCircle className="w-5 h-5 text-amber-300" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-semibold text-[#171717] tracking-tight flex items-center gap-2">
-                <span>Help & Support</span>
+              <h2 id="help-modal-title" className="text-base sm:text-lg font-semibold text-[#171717] tracking-tight flex items-center gap-2">
+                <span>Help &amp; Support</span>
                 <span className="text-[10px] font-mono bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
                   DIRECT ASSISTANCE
                 </span>

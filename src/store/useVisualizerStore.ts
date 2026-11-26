@@ -81,6 +81,12 @@ interface VisualizerState {
   isSettingsOpen: boolean;
   isHelpOpen: boolean;
 
+  // Customer Authentication (Mobile-First)
+  customerPhone: string | null;
+  customerName: string | null;
+  isAuthenticated: boolean;
+  isAuthModalOpen: boolean;
+
   // Navigation & Step management
   activeStep: 1 | 2;
   viewResultDirectly: boolean;
@@ -100,6 +106,9 @@ interface VisualizerState {
   setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setHelpOpen: (open: boolean) => void;
+  setCustomerAuth: (phone: string, name?: string) => void;
+  logoutCustomer: () => void;
+  setAuthModalOpen: (open: boolean) => void;
   setActiveStep: (step: 1 | 2) => void;
   setViewResultDirectly: (view: boolean) => void;
   setDimensionEstimate: (estimate: DimensionEstimate | null) => void;
@@ -159,6 +168,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   isSettingsOpen: false,
   isHelpOpen: false,
 
+  customerPhone: null,
+  customerName: null,
+  isAuthenticated: false,
+  isAuthModalOpen: false,
+
   dimensionEstimate: null,
   isEstimatingDimensions: false,
 
@@ -166,6 +180,10 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   viewResultDirectly: false,
 
   setRoomImage: (room) => {
+    if (!get().isAuthenticated) {
+      set({ isAuthModalOpen: true });
+      return;
+    }
     set({ roomImage: room, result: null, viewResultDirectly: false });
     if (room) {
       get().estimateDimensionsFromRoom(room);
@@ -173,8 +191,18 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       set({ dimensionEstimate: null });
     }
   },
-  setSelectedSofa: (sofa) => set({ selectedSofa: sofa, customSofaImage: null, result: null }),
+  setSelectedSofa: (sofa) => {
+    if (!get().isAuthenticated) {
+      set({ isAuthModalOpen: true });
+      return;
+    }
+    set({ selectedSofa: sofa, customSofaImage: null, result: null });
+  },
   setCustomSofaImage: (dataUrl) => {
+    if (!get().isAuthenticated) {
+      set({ isAuthModalOpen: true });
+      return;
+    }
     if (!dataUrl) {
       set({ customSofaImage: null });
       return;
@@ -237,6 +265,44 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setHelpOpen: (open) => set({ isHelpOpen: open }),
+  setCustomerAuth: (phone: string, name?: string) => {
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    const cleanName = (name || '').trim();
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('wakefit_auth_phone', cleanPhone);
+        if (cleanName) {
+          localStorage.setItem('wakefit_auth_name', cleanName);
+        }
+      } catch {}
+    }
+    analyticsTracker.identifyCustomer({
+      phone: cleanPhone,
+      name: cleanName || undefined
+    });
+    set({
+      customerPhone: cleanPhone,
+      customerName: cleanName || null,
+      isAuthenticated: true,
+      isAuthModalOpen: false
+    });
+  },
+  logoutCustomer: () => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('wakefit_auth_phone');
+        localStorage.removeItem('wakefit_auth_name');
+      } catch {}
+    }
+    analyticsTracker.clearCustomerAuth();
+    set({
+      customerPhone: null,
+      customerName: null,
+      isAuthenticated: false,
+      isAuthModalOpen: false
+    });
+  },
+  setAuthModalOpen: (open: boolean) => set({ isAuthModalOpen: open }),
   setActiveStep: (step) => set({ activeStep: step }),
   setViewResultDirectly: (view) => set({ viewResultDirectly: view }),
 
@@ -363,18 +429,38 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
 
       const storedKey = (localStorage.getItem('wakefit_user_api_key') || '').trim();
       const storedMock = localStorage.getItem('wakefit_mock_mode');
+      const storedPhone = (localStorage.getItem('wakefit_auth_phone') || '').trim();
+      const storedName = (localStorage.getItem('wakefit_auth_name') || '').trim();
+
+      const isAuthed = Boolean(storedPhone && storedPhone.length >= 10);
       set({
         userApiKey: storedKey,
-        isMockMode: storedMock === 'true'
+        isMockMode: storedMock === 'true',
+        customerPhone: isAuthed ? storedPhone : null,
+        customerName: isAuthed ? storedName || null : null,
+        isAuthenticated: isAuthed,
+        isAuthModalOpen: !isAuthed
       });
+
+      if (isAuthed) {
+        analyticsTracker.identifyCustomer({
+          phone: storedPhone,
+          name: storedName || undefined
+        });
+      }
     } catch {
       // Ignore localStorage access restrictions
     }
   },
 
   runVisualizer: async () => {
-    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, alignment, customPrompt, userApiKey } = get();
+    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, alignment, customPrompt, userApiKey, isAuthenticated } = get();
     const itemLabel = mode === 'bed' ? 'bed' : 'sofa';
+
+    if (!isAuthenticated) {
+      set({ isAuthModalOpen: true });
+      return;
+    }
 
     if (!roomImage) {
       set({ stage: 'error', statusMessage: 'Please upload a room photo first.' });

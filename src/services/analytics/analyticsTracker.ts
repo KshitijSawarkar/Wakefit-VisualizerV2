@@ -107,10 +107,18 @@ export class AnalyticsTracker {
 
       // Load existing saved customer lead info if previously captured
       const savedLead = localStorage.getItem('wakefit_customer_lead');
+      const savedPhone = localStorage.getItem('wakefit_auth_phone');
+      const savedName = localStorage.getItem('wakefit_auth_name');
       if (savedLead) {
         try {
           this._customerInfo = JSON.parse(savedLead);
-        } catch {}
+        } catch { }
+      }
+      if (savedPhone && !this._customerInfo.phone) {
+        this._customerInfo.phone = savedPhone;
+      }
+      if (savedName && !this._customerInfo.name) {
+        this._customerInfo.name = savedName;
       }
     } catch {
       this._visitorId = 'wf_vis_temp_' + Date.now();
@@ -329,9 +337,30 @@ export class AnalyticsTracker {
 
     try {
       localStorage.setItem('wakefit_customer_lead', JSON.stringify(this._customerInfo));
-    } catch {}
+      if (lead.phone) {
+        localStorage.setItem('wakefit_auth_phone', lead.phone);
+      }
+      if (lead.name) {
+        localStorage.setItem('wakefit_auth_name', lead.name);
+      }
+    } catch { }
 
-    this.trackEvent('lead_captured', 'customer', lead.name || 'Anonymous', lead);
+    const primaryIdentifier = lead.phone || lead.name || 'Anonymous';
+    this.trackEvent('customer_identified', 'customer', primaryIdentifier, lead);
+    this._flush(true);
+  }
+
+  public getCustomerPhone(): string | null {
+    return this._customerInfo.phone || null;
+  }
+
+  public clearCustomerAuth() {
+    this._customerInfo = {};
+    try {
+      localStorage.removeItem('wakefit_customer_lead');
+      localStorage.removeItem('wakefit_auth_phone');
+      localStorage.removeItem('wakefit_auth_name');
+    } catch { }
     this._flush(true);
   }
 
@@ -410,7 +439,7 @@ export class AnalyticsTracker {
       try {
         const blob = new Blob([JSON.stringify(sessionPayload)], { type: 'application/json' });
         navigator.sendBeacon('/api/analytics', blob);
-      } catch {}
+      } catch { }
     }
 
     // 3. Sync to Supabase directly if configured
@@ -475,7 +504,7 @@ export class AnalyticsTracker {
       // Keep up to 100 recent sessions in localStorage
       if (sessions.length > 100) sessions = sessions.slice(0, 100);
       localStorage.setItem('wakefit_analytics_sessions', JSON.stringify(sessions));
-    } catch {}
+    } catch { }
   }
 
   private _recordLocalEvent(name: string, payload: any) {
@@ -485,7 +514,7 @@ export class AnalyticsTracker {
       events.unshift(payload);
       if (events.length > 150) events = events.slice(0, 150);
       localStorage.setItem('wakefit_analytics_events', JSON.stringify(events));
-    } catch {}
+    } catch { }
   }
 
   public getSessionId(): string {

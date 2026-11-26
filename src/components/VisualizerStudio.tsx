@@ -19,7 +19,8 @@ import {
   Sun,
   Moon,
   Key,
-  ExternalLink
+  ExternalLink,
+  Smartphone
 } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
@@ -38,10 +39,14 @@ export const VisualizerStudio: React.FC = () => {
     setMockMode,
     setSettingsOpen,
     userApiKey,
-    isMockMode
+    isMockMode,
+    isAuthenticated,
+    customerPhone,
+    setAuthModalOpen
   } = useVisualizerStore();
 
   const [fakeProgress, setFakeProgress] = useState(15);
+  const [statusAnnouncement, setStatusAnnouncement] = useState('');
 
   const isBed = mode === 'bed';
   const itemLabel = isBed ? 'Bed' : 'Sofa';
@@ -158,7 +163,16 @@ export const VisualizerStudio: React.FC = () => {
   };
 
   const navigateToStep = (step: 1 | 2) => {
+    if (!isAuthenticated) {
+      setAuthModalOpen(true);
+      return;
+    }
     setActiveStep(step);
+    setStatusAnnouncement(
+      step === 1
+        ? `Navigated to Step 1: Select ${isBed ? 'Bedroom' : 'Living Room'}`
+        : `Navigated to Step 2: Select ${itemLabel}`
+    );
     const el = document.getElementById('studio');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -166,6 +180,11 @@ export const VisualizerStudio: React.FC = () => {
   };
 
   const handleGenerateClick = () => {
+    if (!isAuthenticated) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setStatusAnnouncement(`Starting 3D visualizer synthesis for ${itemLabel}...`);
     const el = document.getElementById('studio');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
     runVisualizer();
@@ -173,6 +192,43 @@ export const VisualizerStudio: React.FC = () => {
 
   return (
     <section id="studio" className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 lg:px-8 py-6 sm:py-10 pb-12 lg:pb-10">
+      {/* Screen Reader Live Region for Dynamic Announcements */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {statusAnnouncement}
+      </div>
+
+      {/* Mobile Verification Banner for Unauthenticated Customers */}
+      {!isAuthenticated && (
+        <div className="mb-6 p-4 rounded-xl border border-amber-200/90 bg-gradient-to-r from-amber-50/90 via-orange-50/70 to-amber-50/90 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-white border border-amber-300 flex items-center justify-center shrink-0 shadow-2xs">
+              <Smartphone className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h4 className="text-xs sm:text-sm font-bold text-amber-950">
+                  Customer Mobile Authentication Required
+                </h4>
+                <span className="text-[10px] font-mono font-bold bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded">
+                  REQUIRED
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                Verify your 10-digit mobile number to personalize your room visualizer, save custom designs, and unlock 3D AI spatial generation.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="w-full sm:w-auto px-4 py-2 rounded-lg bg-[#171717] hover:bg-black text-white text-xs font-semibold shrink-0 cursor-pointer transition-all shadow-xs flex items-center justify-center gap-1.5 touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717]"
+          >
+            <span>Verify Mobile Number</span>
+            <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+          </button>
+        </div>
+      )}
+
       {/* 1. Loading Page Screen while image is being generated */}
       {isProcessing ? (
         <GeneratingLoadingScreen progress={fakeProgress} />
@@ -181,15 +237,53 @@ export const VisualizerStudio: React.FC = () => {
         <ResultViewer />
       ) : (
         /* 3. Interactive Studio Configuration & Staging Form */
-        <div className="space-y-6">
+        <div className="space-y-6 relative">
+          {/* Mandatory Lock Shield: Blocks all interaction until mobile number is authenticated */}
+          {!isAuthenticated && (
+            <div className="absolute inset-0 z-30 bg-[#fafafa]/85 backdrop-blur-xs flex flex-col items-center justify-start pt-20 sm:pt-28 p-6 text-center rounded-2xl border border-amber-200 shadow-inner">
+              <div className="max-w-md p-6 bg-white rounded-2xl shadow-xl border border-[#ebebeb] space-y-4 text-center animate-in zoom-in-95 duration-200">
+                <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto shadow-2xs">
+                  <Smartphone className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] font-mono font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wider">
+                    Mandatory Step
+                  </span>
+                  <h3 className="text-base font-bold text-[#171717] pt-1">
+                    Mobile Number Required to Use App
+                  </h3>
+                  <p className="text-xs text-[#8f8f8f] leading-relaxed">
+                    Taking your mobile number is compulsory to use the Wakefit AI Visualizer. Please verify your phone number to unlock room staging and 3D simulation.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#171717] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all active:scale-95"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Enter Mobile Number to Unlock</span>
+                </button>
+              </div>
+            </div>
+          )}
           {/* Integrated Mode Switcher & Step Navigation Bar (Tablet Responsive) */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#e9ecef] pb-4">
             {/* Step Navigation Tabs */}
-            <div className="flex items-center gap-3 sm:gap-6 overflow-x-auto scrollbar-none pb-1 md:pb-0">
+            <div
+              role="tablist"
+              aria-label="Studio Configuration Steps"
+              className="flex items-center gap-3 sm:gap-6 overflow-x-auto scrollbar-none pb-1 md:pb-0"
+            >
               {/* Step 1 Tab */}
               <button
+                type="button"
+                role="tab"
+                id="tab-step-1"
+                aria-selected={activeStep === 1}
+                aria-controls="panel-step-1"
                 onClick={() => navigateToStep(1)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
+                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-sm ${
                   activeStep === 1
                     ? theme.activeTab
                     : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
@@ -214,8 +308,13 @@ export const VisualizerStudio: React.FC = () => {
 
               {/* Step 2 Tab with Dynamic Highlight when Room is Selected */}
               <button
+                type="button"
+                role="tab"
+                id="tab-step-2"
+                aria-selected={activeStep === 2}
+                aria-controls="panel-step-2"
                 onClick={() => navigateToStep(2)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation ${
+                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-sm ${
                   activeStep === 2
                     ? theme.activeTab
                     : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
@@ -249,41 +348,55 @@ export const VisualizerStudio: React.FC = () => {
 
             {/* Mode Toggle Pills & Result Trigger */}
             <div className="flex items-center gap-3 shrink-0">
-              <div className={`inline-flex p-1 rounded-full border transition-colors ${isBed ? 'bg-[#f5f2fb] border-[#ede7f6]' : 'bg-[#fff7ed] border-[#fed7aa]'
-                }`}>
+              <div
+                role="tablist"
+                aria-label="Visualizer Studio Type"
+                className={`inline-flex p-1 rounded-full border transition-colors ${
+                  isBed ? 'bg-[#f5f2fb] border-[#ede7f6]' : 'bg-[#fff7ed] border-[#fed7aa]'
+                }`}
+              >
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isBed}
                   onClick={() => setMode('sofa')}
-                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
+                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c] ${
                     !isBed
                       ? 'bg-[#ea580c] text-white shadow-xs font-semibold'
                       : 'text-[#8f8f8f] hover:text-[#171717]'
                   }`}
                 >
-                  <Armchair className={`w-3.5 h-3.5 ${!isBed ? 'text-amber-200' : 'text-[#8f8f8f]'}`} />
+                  <Armchair className={`w-3.5 h-3.5 ${!isBed ? 'text-amber-200' : 'text-[#8f8f8f]'}`} aria-hidden="true" />
                   <span>Sofa Studio</span>
                 </button>
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isBed}
                   onClick={() => setMode('bed')}
-                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation ${
+                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#502880] ${
                     isBed
                       ? 'bg-[#502880] text-white shadow-xs font-semibold'
                       : 'text-[#8f8f8f] hover:text-[#171717]'
                   }`}
                 >
-                  <Bed className={`w-3.5 h-3.5 ${isBed ? 'text-purple-200' : 'text-[#8f8f8f]'}`} />
+                  <Bed className={`w-3.5 h-3.5 ${isBed ? 'text-purple-200' : 'text-[#8f8f8f]'}`} aria-hidden="true" />
                   <span>Bed Studio</span>
                 </button>
               </div>
 
               {result && (
                 <button
+                  type="button"
                   onClick={() => useVisualizerStore.getState().setViewResultDirectly(true)}
-                  className={`text-xs border bg-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition-colors cursor-pointer touch-manipulation shadow-2xs ${isBed
+                  className={`text-xs border bg-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition-all cursor-pointer touch-manipulation shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 ${
+                    isBed
                       ? 'text-[#502880] border-[#ede7f6] hover:bg-[#f5f2fb]'
                       : 'text-[#ea580c] border-[#fed7aa] hover:bg-[#fff7ed]'
-                    }`}
+                  }`}
+                  aria-label="View last generated visualization result"
                 >
-                  <Sparkles className={`w-3.5 h-3.5 ${theme.iconColor}`} />
+                  <Sparkles className={`w-3.5 h-3.5 ${theme.iconColor}`} aria-hidden="true" />
                   <span className="hidden sm:inline">Previous Result</span>
                   <span className="sm:hidden">Result</span>
                 </button>
@@ -339,7 +452,12 @@ export const VisualizerStudio: React.FC = () => {
             {/* Main Interactive Stage (Columns 1-8 on desktop - Scrollable with Big Room) */}
             <div className="lg:col-span-8 xl:col-span-8 2xl:col-span-9 space-y-6 min-w-0">
               {activeStep === 1 && (
-                <div className={`hairline-card p-5 sm:p-6 bg-white space-y-5 rounded-2xl border shadow-sm transition-all ${theme.cardBorder}`}>
+                <div
+                  id="panel-step-1"
+                  role="tabpanel"
+                  aria-labelledby="tab-step-1"
+                  className={`hairline-card p-5 sm:p-6 bg-white space-y-5 rounded-2xl border shadow-sm transition-all animate-in fade-in duration-200 ${theme.cardBorder}`}
+                >
                   <div className="flex items-center justify-between border-b border-[#e9ecef] pb-3">
                     <div>
                       <span className={`font-mono-eyebrow block mb-0.5 font-bold ${theme.primaryText}`}>
@@ -356,11 +474,11 @@ export const VisualizerStudio: React.FC = () => {
                     </div>
                     {isBed ? (
                       <div className="w-8 h-8 rounded-full bg-[#f5f2fb] border border-[#ede7f6] flex items-center justify-center shrink-0">
-                        <Moon className="w-4 h-4 text-[#502880]" />
+                        <Moon className="w-4 h-4 text-[#502880]" aria-hidden="true" />
                       </div>
                     ) : (
                       <div className="w-8 h-8 rounded-full bg-[#fff7ed] border border-[#fed7aa] flex items-center justify-center shrink-0">
-                        <Sun className="w-4 h-4 text-[#ea580c]" />
+                        <Sun className="w-4 h-4 text-[#ea580c]" aria-hidden="true" />
                       </div>
                     )}
                   </div>
@@ -372,7 +490,7 @@ export const VisualizerStudio: React.FC = () => {
                     <span className="text-xs text-[#737373]">
                       {roomImage ? (
                         <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
                           <span>Room selected: <strong>{roomImage.name}</strong></span>
                         </span>
                       ) : (
@@ -380,24 +498,26 @@ export const VisualizerStudio: React.FC = () => {
                       )}
                     </span>
                     <button
+                      type="button"
                       onClick={() => navigateToStep(2)}
                       disabled={!roomImage}
-                      className={`text-xs disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer flex items-center justify-center gap-2 py-2.5 px-6 font-semibold rounded-full transition-all ${roomImage
+                      aria-label={`Proceed to step 2: Select ${itemLabel}`}
+                      className={`text-xs disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer flex items-center justify-center gap-2 py-2.5 px-6 font-semibold rounded-full transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#171717] active:scale-[0.98] ${roomImage
                         ? `${theme.primaryBg} ${theme.primaryHoverBg} text-white ring-4 ${theme.primaryRing} ring-offset-2 border ${theme.primaryBorder} shadow-md scale-[1.02]`
                         : 'bg-neutral-200 text-neutral-500'
                         }`}
                     >
                       {isBed ? (
                         <>
-                          <Bed className="w-3.5 h-3.5 text-amber-300" />
+                          <Bed className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
                           <span>Next: Select Bed</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </>
                       ) : (
                         <>
-                          <Armchair className="w-3.5 h-3.5 text-amber-300" />
+                          <Armchair className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
                           <span>Next: Select Sofa</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </>
                       )}
                     </button>
@@ -406,7 +526,12 @@ export const VisualizerStudio: React.FC = () => {
               )}
 
               {activeStep === 2 && (
-                <div className="space-y-4">
+                <div
+                  id="panel-step-2"
+                  role="tabpanel"
+                  aria-labelledby="tab-step-2"
+                  className="space-y-4 animate-in fade-in duration-200"
+                >
                   {/* MOBILE & TABLET STATIC UPPER SECTION (lg:hidden sticky top-14 sm:top-16 z-30) */}
                   <div
                     className={`lg:hidden sticky top-14 sm:top-16 z-30 bg-white/98 backdrop-blur-md border rounded-2xl shadow-md p-3 sm:p-3.5 space-y-2.5 transition-all ${theme.softBorder}`}

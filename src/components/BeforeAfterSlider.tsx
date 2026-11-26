@@ -116,6 +116,12 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
     <div className="space-y-3">
       <div
         ref={containerRef}
+        role="slider"
+        aria-label="Before and after comparison slider. Use left and right arrow keys to adjust divider."
+        aria-valuenow={Math.round(sliderPosition)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={`${Math.round(sliderPosition)} percent before image`}
         tabIndex={0}
         onKeyDown={handleKeyDown}
         onMouseDown={(e) => {
@@ -128,7 +134,7 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
             handleMove(e.touches[0].clientX);
           }
         }}
-        className="relative w-full aspect-4/3 sm:aspect-16/10 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#ebebeb] shadow-md bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#171717] touch-none"
+        className="relative w-full aspect-4/3 sm:aspect-16/10 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#ebebeb] shadow-md bg-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 touch-none"
       >
         {/* After Image (Background layer - 100% width) */}
         <img

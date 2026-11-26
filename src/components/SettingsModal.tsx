@@ -144,6 +144,18 @@ export const SettingsModal: React.FC = () => {
     prevOpenRef.current = isSettingsOpen;
   }, [isSettingsOpen, userApiKey, isMockMode]);
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSettingsOpen, setSettingsOpen]);
+
   if (!isSettingsOpen) return null;
 
   const maskPreview = (k: string) => {
@@ -226,18 +238,27 @@ export const SettingsModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-white rounded-2xl border border-[#ebebeb] shadow-2xl p-5 sm:p-6 relative animate-in fade-in zoom-in-95 duration-150 space-y-4 max-h-[92vh] overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+      onClick={() => setSettingsOpen(false)}
+    >
+      <div
+        className="w-full max-w-lg bg-white rounded-2xl border border-[#ebebeb] shadow-2xl p-5 sm:p-6 relative animate-in fade-in zoom-in-95 duration-150 space-y-4 max-h-[92vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
 
         {/* Header */}
         <div className="flex items-start justify-between pb-3 border-b border-[#ebebeb]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#171717] flex items-center justify-center text-white shadow-xs">
-              <Key className="w-4 h-4 text-amber-300" />
+              <Key className="w-4 h-4 text-amber-300" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-semibold text-base text-[#171717]">
-                Visualizer Studio Engine & Credentials
+              <h3 id="settings-modal-title" className="font-semibold text-base text-[#171717]">
+                Visualizer Studio Engine &amp; Credentials
               </h3>
               <p className="text-xs text-[#8f8f8f]">
                 Configure AI generation mode and developer OpenAI credentials.
@@ -246,10 +267,12 @@ export const SettingsModal: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => setSettingsOpen(false)}
-            className="p-1.5 rounded-lg text-[#8f8f8f] hover:text-[#171717] hover:bg-[#fafafa] transition-colors cursor-pointer"
+            aria-label="Close settings dialog"
+            className="p-1.5 rounded-lg text-[#8f8f8f] hover:text-[#171717] hover:bg-[#fafafa] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717]"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

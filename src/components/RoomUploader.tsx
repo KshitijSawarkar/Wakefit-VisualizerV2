@@ -649,7 +649,11 @@ export const RoomUploader: React.FC = () => {
                           step={2}
                           value={dimensionEstimate.estimatedWallWidthInches}
                           onChange={(e) => updateWallWidthInches(parseFloat(e.target.value))}
-                          className="w-full accent-blue-600 cursor-pointer"
+                          aria-label="Adjust Estimated Wall Width in Inches"
+                          aria-valuemin={72}
+                          aria-valuemax={264}
+                          aria-valuenow={Math.round(dimensionEstimate.estimatedWallWidthInches)}
+                          className="w-full accent-blue-600 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                         />
                         <div className="flex justify-between text-[10px] font-mono text-[#8f8f8f]">
                           <span>6 ft (72″)</span>
@@ -664,19 +668,29 @@ export const RoomUploader: React.FC = () => {
               ) : (
               /* MODE 3: EMPTY DROPZONE WITH CAMERA, UPLOAD, & DUMMY ROOM OPTIONS */
               <div
+                role="button"
+                tabIndex={0}
+                aria-label={`Upload or take photo of your ${roomTypeLabel}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center min-h-[240px] ${isDragging
+                className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 ${
+                  isDragging
                     ? 'border-[#0070f3] bg-[#0070f3]/5'
-                    : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-[#ffffff]'
-          }`}
-        >
-              <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-3">
+                    : 'border-[#ebebeb] hover:border-[#171717] bg-[#ffffff]'
+                }`}
+              >
+              <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-3 transition-transform group-hover:scale-105">
                 {isProcessing ? (
-                  <RefreshCw className="w-5 h-5 text-[#0070f3] animate-spin" />
+                  <RefreshCw className="w-5 h-5 text-[#0070f3] animate-spin" aria-hidden="true" />
                 ) : (
-                  <Camera className="w-5 h-5 text-[#171717]" />
+                  <Camera className="w-5 h-5 text-[#171717]" aria-hidden="true" />
                 )}
               </div>
 
@@ -687,37 +701,45 @@ export const RoomUploader: React.FC = () => {
                 Take a photo of your room, upload an image, or use our customizable studio space.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div
+                className="flex flex-wrap items-center justify-center gap-2.5"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
                   onClick={handleSelectDummyRoom}
-                  className={`text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5 ${isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"}`}
+                  className={`text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] ${
+                    isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"
+                  }`}
+                  aria-label="Use custom wall color studio room"
                 >
-                  <Palette className="w-3.5 h-3.5 text-amber-300" />
+                  <Palette className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
                   <span>Custom Color Studio Room</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => startCamera('environment')}
-                  className="btn-pill-secondary text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
+                  className="btn-pill-secondary text-xs shadow-xs cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98]"
+                  aria-label="Take live room photo using device camera"
                 >
-                  <Camera className="w-3.5 h-3.5 text-[#171717]" />
+                  <Camera className="w-3.5 h-3.5 text-[#171717]" aria-hidden="true" />
                   <span>Take Live Room Photo</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="btn-pill-secondary text-xs cursor-pointer flex items-center gap-1.5"
+                  className="btn-pill-secondary text-xs cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98]"
+                  aria-label="Browse room photos from computer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" />
+                  <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" aria-hidden="true" />
                   <span>Browse Photos</span>
                 </button>
               </div>
 
               <span className="text-[11px] text-[#a1a1a1] mt-3">
-                Supports JPEG, PNG, or WebP. Drag & drop supported.
+                Supports JPEG, PNG, or WebP. Drag &amp; drop or click to upload.
               </span>
             </div>
       )}
@@ -726,7 +748,7 @@ export const RoomUploader: React.FC = () => {
             <div className="pt-2">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#0070f3]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#0070f3]" aria-hidden="true" />
                   <span className="font-mono-eyebrow text-[#171717] text-[11px]">
                     Or Choose a Curated {isBed ? 'Bedroom' : 'Living Room'} Setting
                   </span>
@@ -734,11 +756,25 @@ export const RoomUploader: React.FC = () => {
                 <span className="text-[11px] text-[#8f8f8f]">Curated presets</span>
               </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                <div
+                  role="radiogroup"
+                  aria-label="Curated room presets"
+                  className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"
+                >
                   {/* Card 1: Dummy Studio Room with Live Color Swatch */}
                   <div
+                    role="radio"
+                    tabIndex={0}
+                    aria-checked={isDummyActive}
+                    aria-label={`Custom Color Studio Room: ${dummyColor.name}`}
                     onClick={handleSelectDummyRoom}
-                    className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all ${isDummyActive
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectDummyRoom();
+                      }
+                    }}
+                    className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] hover:-translate-y-0.5 ${isDummyActive
                         ? (isBed ? 'border-indigo-600 bg-indigo-50/20 ring-1 ring-indigo-500 shadow-xs' : 'border-amber-600 bg-amber-50/20 ring-1 ring-amber-500 shadow-xs')
                         : 'border-[#ebebeb] hover:border-[#171717] bg-white'
                       }`}
@@ -797,31 +833,41 @@ export const RoomUploader: React.FC = () => {
                     return (
                       <div
                         key={sample.id}
+                        role="radio"
+                        tabIndex={0}
+                        aria-checked={isSelected}
+                        aria-label={`Curated Room: ${sample.name}`}
                         onClick={() => handleSelectSample(sample)}
-                className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all ${isSelected
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectSample(sample);
+                          }
+                        }}
+                        className={`group cursor-pointer rounded-lg overflow-hidden border p-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] hover:-translate-y-0.5 ${isSelected
                             ? (isBed ? 'border-indigo-600 bg-indigo-50/20 ring-1 ring-indigo-500' : 'border-amber-600 bg-amber-50/20 ring-1 ring-amber-500')
-                            : 'border-[#ebebeb] hover:border-[#8f8f8f] bg-white'
-                }`}
-              >
-                <div className="aspect-16/10 rounded overflow-hidden relative mb-1.5 bg-neutral-100">
-                  <img
-                    src={sample.url}
-                    alt={sample.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  {isSelected && (
-                    <div className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-white flex items-center justify-center ${isBed ? "bg-[#1e1b4b]" : "bg-[#171717]"}`}>
-                      <Check className="w-2.5 h-2.5" />
-                    </div>
-                  )}
+                            : 'border-[#ebebeb] hover:border-[#171717] bg-white'
+                        }`}
+                      >
+                        <div className="aspect-16/10 rounded overflow-hidden relative mb-1.5 bg-neutral-100">
+                          <img
+                            src={sample.url}
+                            alt={sample.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          {isSelected && (
+                            <div className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-white flex items-center justify-center ${isBed ? "bg-[#1e1b4b]" : "bg-[#171717]"}`}>
+                              <Check className="w-2.5 h-2.5" />
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-medium text-[#171717] truncate px-1">
+                          {sample.name}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
-                <p className="text-[11px] font-medium text-[#171717] truncate px-1">
-                  {sample.name}
-                </p>
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

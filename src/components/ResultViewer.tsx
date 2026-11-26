@@ -19,7 +19,10 @@ import {
   HelpCircle,
   Ruler,
   X,
-  Sparkles
+  Sparkles,
+  Phone,
+  CheckCircle,
+  MessageCircle
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/services/catalog/catalogService';
 import { DimensionOverlay } from './DimensionOverlay';
@@ -40,6 +43,8 @@ export const ResultViewer: React.FC = () => {
     alignment,
     dimensionEstimate,
     result,
+    customerPhone,
+    customerName,
     setActiveStep,
     setViewResultDirectly,
     setHelpOpen,
@@ -52,6 +57,8 @@ export const ResultViewer: React.FC = () => {
   const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
   const [sliderPos, setSliderPos] = useState(0); // Show full staged room by default so entire sofa is immediately visible
   const [isDownloadingDimensions, setIsDownloadingDimensions] = useState(false);
+  const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
+  const [whatsAppSuccessMessage, setWhatsAppSuccessMessage] = useState<string | null>(null);
 
   const handleBackToSofaSelector = () => {
     setActiveStep(2);
@@ -287,6 +294,77 @@ export const ResultViewer: React.FC = () => {
     }
   };
 
+  const handleSendToWhatsApp = async () => {
+    if (!result?.resultImageUrl) return;
+    setIsSendingWhatsApp(true);
+    setWhatsAppSuccessMessage(null);
+
+    const cleanPhone = (customerPhone || '').replace(/\D/g, '').slice(-10);
+    const itemType = isBed ? 'Bed' : 'Sofa';
+    const messageText = `Hi ${customerName || 'there'}! 🛋️ Here is your personalized Wakefit AI Room Staging for the *${selectedSofa.name}* ${itemType} (Price: ${selectedSofa.price}). Staged in ${roomImage.name}.`;
+
+    try {
+      // 1. Mobile Native Web Share API with actual File blob (Direct image file into WhatsApp)
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        try {
+          const res = await fetch(result.resultImageUrl);
+          const blob = await res.blob();
+          const file = new File(
+            [blob],
+            `${selectedSofa.name.replace(/\s+/g, '_')}_Wakefit_Staged.jpg`,
+            { type: 'image/jpeg' }
+          );
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: `Wakefit ${selectedSofa.name} Staging`,
+              text: `${messageText}\n\nCheck out your design: ${window.location.href}`,
+              files: [file]
+            });
+            analyticsTracker.trackEvent('whatsapp_share_native', 'feature', selectedSofa.name, { phone: cleanPhone });
+            setWhatsAppSuccessMessage('Staging image shared to WhatsApp!');
+            setIsSendingWhatsApp(false);
+            return;
+          }
+        } catch (shareErr) {
+          console.debug('[WhatsApp Share] Native file share cancelled or unsupported:', shareErr);
+        }
+      }
+
+      // 2. Dispatch to server API (calls Meta Cloud API or Twilio if keys configured)
+      fetch('/api/whatsapp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: cleanPhone,
+          imageUrl: result.resultImageUrl,
+          modelName: selectedSofa.name,
+          category: mode,
+          price: selectedSofa.price,
+          customerName: customerName || '',
+          buyUrl
+        })
+      }).catch(() => {});
+
+      // 3. Open WhatsApp Web / App directly to their number with image & staging details
+      const waUrl = `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(
+        `${messageText}\n\n📸 High-Res Staging Image: ${
+          result.resultImageUrl.startsWith('data:')
+            ? 'Generated in your active session'
+            : result.resultImageUrl
+        }\n🛒 Order on Wakefit: ${buyUrl}`
+      )}`;
+
+      window.open(waUrl, '_blank');
+      analyticsTracker.trackEvent('whatsapp_image_sent', 'feature', selectedSofa.name, { phone: cleanPhone });
+      setWhatsAppSuccessMessage(`Opening WhatsApp with your room staging image (+91 ${cleanPhone})...`);
+    } catch (e: any) {
+      console.warn('[WhatsApp Send]', e);
+    } finally {
+      setIsSendingWhatsApp(false);
+      setTimeout(() => setWhatsAppSuccessMessage(null), 6000);
+    }
+  };
+
   return (
     <div className="w-full hairline-card p-5 sm:p-7 bg-white space-y-6 shadow-sm">
       {/* Top Header */}
@@ -295,10 +373,11 @@ export const ResultViewer: React.FC = () => {
           <button
             type="button"
             onClick={handleBackToSofaSelector}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#171717] hover:bg-neutral-800 text-white shadow-xs transition-all cursor-pointer touch-manipulation group shrink-0"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#171717] hover:bg-neutral-800 text-white shadow-xs transition-all cursor-pointer touch-manipulation group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
             title={`Back to ${itemLabel} Selector`}
+            aria-label={`Return to ${itemLabel} selection`}
           >
-            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
             <span>← Back to {itemLabel} Selector</span>
           </button>
           <div>
@@ -320,6 +399,19 @@ export const ResultViewer: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {customerPhone && (
+            <button
+              type="button"
+              onClick={handleSendToWhatsApp}
+              disabled={isSendingWhatsApp}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs touch-manipulation active:scale-95"
+              title={`Send this generated image to WhatsApp (+91 ${customerPhone})`}
+            >
+              <Phone className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{isSendingWhatsApp ? 'Sending...' : 'Send to WhatsApp'}</span>
+            </button>
+          )}
+
           <button
             onClick={handleShare}
             className="btn-square-sm text-xs"
@@ -449,10 +541,12 @@ export const ResultViewer: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              aria-pressed={showDimensions}
+              aria-label={showDimensions ? 'Hide room dimensions' : 'Show room dimensions'}
               onClick={handleToggleDimensions}
-              className="btn-square-sm text-xs py-1.5 px-3 touch-manipulation cursor-pointer flex items-center gap-1.5"
+              className="btn-square-sm text-xs py-1.5 px-3 touch-manipulation cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070f3] active:scale-95"
             >
-              <Ruler className="w-3.5 h-3.5 text-[#0070f3]" />
+              <Ruler className="w-3.5 h-3.5 text-[#0070f3]" aria-hidden="true" />
               <span>{showDimensions ? 'Hide Dimensions' : 'Show Dimensions'}</span>
             </button>
           </div>
@@ -662,6 +756,23 @@ export const ResultViewer: React.FC = () => {
         </div>
       </div>
 
+      {/* WhatsApp Dispatched Status Alert */}
+      {whatsAppSuccessMessage && (
+        <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-950 flex items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium">{whatsAppSuccessMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWhatsAppSuccessMessage(null)}
+            className="text-emerald-700 hover:text-emerald-950 p-1 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Action Controls - Mobile, Tablet & Desktop Responsive */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#ebebeb]">
         <button
@@ -674,6 +785,21 @@ export const ResultViewer: React.FC = () => {
         </button>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 sm:ml-auto">
+          {customerPhone && (
+            <button
+              type="button"
+              onClick={handleSendToWhatsApp}
+              disabled={isSendingWhatsApp}
+              className="btn-pill-secondary text-xs text-emerald-950 bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-500 font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs touch-manipulation active:scale-95"
+              title={`Send this generated staging image directly to your WhatsApp (+91 ${customerPhone})`}
+            >
+              <Phone className="w-3.5 h-3.5 text-emerald-600" />
+              <span>
+                {isSendingWhatsApp ? 'Opening WhatsApp...' : `Send to WhatsApp (+91 ${customerPhone})`}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleBackToSofaSelector}

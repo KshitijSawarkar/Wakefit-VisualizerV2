@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, CheckCircle, ShieldCheck, Sparkles, MessageCircle, Send } from 'lucide-react';
 import { analyticsTracker } from '@/services/analytics/analyticsTracker';
+import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { SofaItem } from '@/types/visualizer';
 
 interface CustomerLeadModalProps {
@@ -20,6 +21,7 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
   mode = 'sofa',
   hasVisualization = false
 }) => {
+  const { customerPhone, customerName } = useVisualizerStore();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -27,6 +29,26 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Prepopulate customer phone & name from authentication if available
+  useEffect(() => {
+    if (isOpen) {
+      if (customerPhone && !phone) setPhone(customerPhone);
+      if (customerName && !name) setName(customerName);
+    }
+  }, [isOpen, customerPhone, customerName]);
+
+  // Handle Escape key to close modal
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -74,7 +96,13 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lead-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+    >
       <div
         className="w-full max-w-md bg-white border border-[#ebebeb] rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -83,23 +111,24 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
         <div className="flex items-center justify-between p-5 border-b border-[#ebebeb] bg-[#fafafa]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#171717] text-white flex items-center justify-center shadow-xs">
-              <Sparkles className="w-4 h-4 text-amber-400" />
+              <Sparkles className="w-4 h-4 text-amber-400" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-[#171717] tracking-tight">
-                Save Design & Get Wakefit Quote
+              <h3 id="lead-modal-title" className="text-sm font-semibold text-[#171717] tracking-tight">
+                Save Design &amp; Get Wakefit Quote
               </h3>
               <p className="text-[11px] text-[#8f8f8f]">
-                Store your room dimensions & receive exclusive consultant pricing
+                Store your room dimensions &amp; receive exclusive consultant pricing
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-[#8f8f8f] hover:text-[#171717] hover:bg-[#ebebeb] transition-colors cursor-pointer"
+            aria-label="Close quote modal"
+            className="p-1.5 rounded-lg text-[#8f8f8f] hover:text-[#171717] hover:bg-[#ebebeb] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717]"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
