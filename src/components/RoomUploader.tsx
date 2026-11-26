@@ -458,29 +458,54 @@ export const RoomUploader: React.FC = () => {
               </div>
             )}
 
-            {/* Top Bar Controls */}
-            <div className="absolute top-3 inset-x-3 flex items-center justify-between pointer-events-auto">
-              <div className="bg-black/70 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-[6px] flex items-center gap-2 border border-white/15">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="font-mono text-[11px] uppercase tracking-wider">Live Camera</span>
-              </div>
-
-              <div className="flex items-center gap-2">
+            {/* Top Bar Controls with Prominent Above-Shutter */}
+            <div className="absolute top-3 inset-x-2 sm:inset-x-3 z-30 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-auto bg-black/65 backdrop-blur-md p-1.5 sm:p-2.5 rounded-2xl border border-white/20 shadow-xl">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="bg-white/10 text-white text-[11px] px-2 py-1 rounded-lg flex items-center gap-1.5 border border-white/10">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="font-mono text-[10px] uppercase tracking-wider hidden sm:inline">Live Camera</span>
+                </div>
                 {hasMultipleCameras && (
                   <button
                     onClick={toggleCameraFacing}
                     type="button"
                     title="Flip Camera (Front/Rear)"
-                    className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
+                    className="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-transform active:scale-90 cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    <RotateCcw className="w-3.5 h-3.5" />
                   </button>
                 )}
+              </div>
+
+              {/* CENTER: CAMERA SHUTTER PLACED ABOVE FOR IMMEDIATE ACCESSIBILITY */}
+              <button
+                type="button"
+                onClick={capturePhoto}
+                disabled={isCameraLoading}
+                aria-label="Capture Room Photo"
+                className="flex items-center gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full bg-white hover:bg-neutral-100 text-[#171717] shadow-2xl font-bold text-xs sm:text-sm transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer border-2 border-white/90 shrink-0"
+              >
+                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#171717] flex items-center justify-center text-white shrink-0 shadow-inner">
+                  <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </div>
+                <span className="font-bold tracking-tight">Capture Room</span>
+              </button>
+
+              {/* Right: Native & Close */}
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => mobileCameraInputRef.current?.click()}
+                  title="Use phone native camera app"
+                  className="px-2 py-1 text-white/90 hover:text-white text-[11px] font-medium rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 transition-colors hidden md:inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Native App</span>
+                </button>
                 <button
                   onClick={stopCamera}
                   type="button"
                   title="Close Camera"
-                  className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer"
+                  className="p-2 rounded-full bg-white/15 hover:bg-rose-600 text-white transition-transform active:scale-90 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

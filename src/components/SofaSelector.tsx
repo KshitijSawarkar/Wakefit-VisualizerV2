@@ -2344,6 +2344,20 @@ export const SofaSelector: React.FC = () => {
                 </span>
               </div>
 
+              {/* CENTER: CAMERA SHUTTER PLACED ABOVE FOR IMMEDIATE ACCESSIBILITY */}
+              <button
+                type="button"
+                onClick={capturePhoto}
+                disabled={isCameraLoading}
+                aria-label="Capture Furniture Photo"
+                className="flex items-center gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full bg-white hover:bg-neutral-100 text-[#171717] shadow-2xl font-bold text-xs sm:text-sm transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer border-2 border-white/90 shrink-0"
+              >
+                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#171717] flex items-center justify-center text-white shrink-0 shadow-inner">
+                  <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </div>
+                <span className="font-bold tracking-tight">Capture Photo</span>
+              </button>
+
               <div className="flex items-center gap-2">
                 {/* Mobile rotate toggle */}
                 {isPortrait && (
