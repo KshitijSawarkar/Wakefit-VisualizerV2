@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { analyticsTracker } from '@/services/analytics/analyticsTracker';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 export const CustomerAuthModal: React.FC = () => {
   const {
@@ -188,6 +189,19 @@ export const CustomerAuthModal: React.FC = () => {
       analyticsTracker.trackEvent('auth_verified_success', 'auth', cleanPhone, {
         name: cleanName
       });
+
+      // Direct write to Supabase database so all devices and admin portal see this customer instantly
+      if (isSupabaseConfigured && supabase) {
+        Promise.resolve(
+          supabase.from('customer_sessions').upsert({
+            session_id: analyticsTracker.getSessionId(),
+            visitor_id: analyticsTracker.getVisitorId(),
+            customer_phone: cleanPhone,
+            customer_name: cleanName || 'Wakefit Customer',
+            last_active_at: new Date().toISOString()
+          }, { onConflict: 'session_id' })
+        ).catch(() => {});
+      }
 
       setTimeout(() => {
         setStep('phone');

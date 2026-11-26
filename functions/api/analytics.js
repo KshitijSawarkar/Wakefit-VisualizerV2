@@ -18,25 +18,16 @@ export async function onRequestPost(context) {
     const payload = await context.request.json();
     const env = context.env || {};
     const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || 'https://azdbeijixoihiswcjozq.supabase.co';
-    const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF6ZGJlaWppeG9paGlzd2Nqb3pxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MTk2NzEsImV4cCI6MjEwODk5NTY3MX0.NAKCFUaH_0VMz0VD1TiNfZyl11CD-GMq8ycysW0bs-8';
 
     if (!payload.session_id) {
       return json({ success: false, error: 'session_id is required' }, 400);
     }
 
-    if (!supabaseKey) {
-      // Return 200 acknowledge even if no key in local dev
-      return json({ success: true, mode: 'local_acknowledged' });
-    }
-
-    // 1. Upsert Customer Session record to Supabase REST
+    // 1. Prepare Customer Session record
     const sessionBody = {
       session_id: payload.session_id,
       visitor_id: payload.visitor_id || 'unknown',
-      customer_name: payload.customer_name || null,
-      customer_phone: payload.customer_phone || null,
-      customer_email: payload.customer_email || null,
-      customer_city: payload.customer_city || null,
       total_duration_seconds: payload.total_duration_seconds || 0,
       active_dwell_seconds: payload.active_dwell_seconds || 0,
       primary_segment: payload.primary_segment || 'sofa',
@@ -51,10 +42,16 @@ export async function onRequestPost(context) {
       last_active_at: new Date().toISOString()
     };
 
+    // Only set customer details if non-empty, preventing overwriting with null
+    if (payload.customer_phone) sessionBody.customer_phone = String(payload.customer_phone).replace(/\D/g, '').slice(-10);
+    if (payload.customer_name) sessionBody.customer_name = String(payload.customer_name).trim();
+    if (payload.customer_email) sessionBody.customer_email = String(payload.customer_email).trim();
+    if (payload.customer_city) sessionBody.customer_city = String(payload.customer_city).trim();
+
     // 1. Upsert Customer Session record to Supabase REST if available
     let sessionResStatus = null;
     try {
-      const sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions`, {
+      const sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
         method: 'POST',
         headers: {
           'apikey': supabaseKey,
@@ -83,7 +80,7 @@ export async function onRequestPost(context) {
           last_active_at: new Date().toISOString()
         }));
 
-        await fetch(`${supabaseUrl}/rest/v1/customer_segment_durations`, {
+        await fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?on_conflict=session_id,segment_type,segment_name`, {
           method: 'POST',
           headers: {
             'apikey': supabaseKey,
@@ -135,11 +132,7 @@ export async function onRequestGet(context) {
   try {
     const env = context.env || {};
     const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || 'https://azdbeijixoihiswcjozq.supabase.co';
-    const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    if (!supabaseKey) {
-      return json({ success: false, error: 'Database key not configured' }, 500);
-    }
+    const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF6ZGJlaWppeG9paGlzd2Nqb3pxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MTk2NzEsImV4cCI6MjEwODk5NTY3MX0.NAKCFUaH_0VMz0VD1TiNfZyl11CD-GMq8ycysW0bs-8';
 
     // Query top segments and recent customer sessions
     let segments = [];

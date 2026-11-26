@@ -347,6 +347,31 @@ export class AnalyticsTracker {
 
     const primaryIdentifier = lead.phone || lead.name || 'Anonymous';
     this.trackEvent('customer_identified', 'customer', primaryIdentifier, lead);
+
+    // Immediate Direct Supabase Upsert
+    if (isSupabaseConfigured && supabase) {
+      Promise.resolve(
+        supabase.from('customer_sessions').upsert({
+          session_id: this._sessionId,
+          visitor_id: this._visitorId,
+          customer_phone: lead.phone || this._customerInfo.phone || null,
+          customer_name: lead.name || this._customerInfo.name || 'Wakefit Customer',
+          customer_email: lead.email || this._customerInfo.email || null,
+          customer_city: lead.city || this._customerInfo.city || null,
+          primary_segment: this._primarySegment,
+          total_duration_seconds: this._totalSeconds,
+          active_dwell_seconds: this._activeDwellSeconds,
+          device_type: this._deviceType,
+          browser: this._browser,
+          os: this._os,
+          models_viewed: Array.from(this._modelsViewed),
+          visualizations_count: this._visualizationsCount,
+          downloads_count: this._downloadsCount,
+          last_active_at: new Date().toISOString()
+        }, { onConflict: 'session_id' })
+      ).catch(() => {});
+    }
+
     this._flush(false);
   }
 
@@ -409,11 +434,14 @@ export class AnalyticsTracker {
       interactions: s.interactions
     }));
 
+    const resolvedPhone = this._customerInfo.phone || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') : null) || null;
+    const resolvedName = this._customerInfo.name || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_name') : null) || null;
+
     const sessionPayload = {
       session_id: this._sessionId,
       visitor_id: this._visitorId,
-      customer_name: this._customerInfo.name || null,
-      customer_phone: this._customerInfo.phone || null,
+      customer_name: resolvedName,
+      customer_phone: resolvedPhone,
       customer_email: this._customerInfo.email || null,
       customer_city: this._customerInfo.city || null,
       total_duration_seconds: this._totalSeconds,
