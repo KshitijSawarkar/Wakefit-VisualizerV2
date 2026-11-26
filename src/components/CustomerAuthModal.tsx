@@ -178,14 +178,35 @@ export const CustomerAuthModal: React.FC = () => {
     });
 
     analyticsTracker.trackEvent('auth_employee_verified', 'auth', employee.emp_code, {
+      employee_code: employee.emp_code,
       employee_name: employee.name,
       employee_location: employee.location,
       customer_phone: cleanPhone,
       customer_name: cleanName
     });
 
-    // 2. Direct write to Supabase customer_sessions table
+    // 2. Direct write to Supabase customer_events & customer_sessions
     if (isSupabaseConfigured && supabase) {
+      // 2a. Insert into customer_events (guaranteed table in Supabase)
+      Promise.resolve(
+        supabase.from('customer_events').insert({
+          session_id: analyticsTracker.getSessionId(),
+          visitor_id: analyticsTracker.getVisitorId(),
+          event_name: 'auth_employee_verified',
+          segment_type: 'auth',
+          segment_name: employee.emp_code,
+          metadata: {
+            employee_code: employee.emp_code,
+            employee_name: employee.name,
+            employee_location: employee.location,
+            customer_phone: cleanPhone,
+            customer_name: cleanName
+          }
+        })
+      ).catch(() => {});
+
+      // 2b. Upsert into customer_sessions with encoded staff tag in referrer/landing_page
+      const staffTag = `[Staff:${employee.emp_code}:${employee.name}:${employee.location}]`;
       Promise.resolve(
         supabase.from('customer_sessions').upsert(
           {
@@ -196,11 +217,51 @@ export const CustomerAuthModal: React.FC = () => {
             employee_code: employee.emp_code,
             employee_name: employee.name,
             employee_location: employee.location,
+            referrer: staffTag,
+            landing_page: `https://wakefit-visualizer.pages.dev/?wf_emp=${employee.emp_code}&wf_emp_name=${encodeURIComponent(employee.name)}`,
             last_active_at: new Date().toISOString()
           },
           { onConflict: 'session_id' }
         )
-      ).catch(() => {});
+      ).catch(() => {
+        // Fallback without employee_code column if remote schema doesn't have it
+        if (supabase) {
+          Promise.resolve(
+            supabase.from('customer_sessions').upsert(
+              {
+                session_id: analyticsTracker.getSessionId(),
+                visitor_id: analyticsTracker.getVisitorId(),
+                customer_phone: cleanPhone,
+                customer_name: cleanName || 'Wakefit Customer',
+                referrer: staffTag,
+                landing_page: `https://wakefit-visualizer.pages.dev/?wf_emp=${employee.emp_code}&wf_emp_name=${encodeURIComponent(employee.name)}`,
+                last_active_at: new Date().toISOString()
+              },
+              { onConflict: 'session_id' }
+            )
+          ).catch(() => {});
+        }
+      });
+    }
+
+    // 3. Post to /api/analytics endpoint for server-side persistence
+    if (typeof fetch !== 'undefined') {
+      try {
+        fetch('/api/analytics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: analyticsTracker.getSessionId(),
+            visitor_id: analyticsTracker.getVisitorId(),
+            customer_phone: cleanPhone,
+            customer_name: cleanName || 'Wakefit Customer',
+            employee_code: employee.emp_code,
+            employee_name: employee.name,
+            employee_location: employee.location
+          }),
+          keepalive: true
+        }).catch(() => {});
+      } catch {}
     }
 
     // Auto-close success modal after short animation

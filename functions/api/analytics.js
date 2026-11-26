@@ -51,6 +51,46 @@ export async function onRequestPost(context) {
     if (payload.employee_name) sessionBody.employee_name = String(payload.employee_name).trim();
     if (payload.employee_location) sessionBody.employee_location = String(payload.employee_location).trim();
 
+    // Redundant encoding in text fields so employee code is never lost even if remote columns do not exist
+    if (sessionBody.employee_code) {
+      const staffTag = `[Staff:${sessionBody.employee_code}:${sessionBody.employee_name || ''}:${sessionBody.employee_location || ''}]`;
+      if (!sessionBody.referrer || !sessionBody.referrer.includes('[Staff:')) {
+        sessionBody.referrer = (sessionBody.referrer || 'Direct Visit') + ' ' + staffTag;
+      }
+      if (!sessionBody.landing_page || !sessionBody.landing_page.includes('wf_emp=')) {
+        const base = sessionBody.landing_page || 'https://wakefit-visualizer.pages.dev/';
+        sessionBody.landing_page = base + (base.includes('?') ? '&' : '?') + `wf_emp=${sessionBody.employee_code}`;
+      }
+    }
+
+    // Always log to customer_events which exists in Supabase
+    if (sessionBody.employee_code) {
+      try {
+        fetch(`${supabaseUrl}/rest/v1/customer_events`, {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            session_id: payload.session_id,
+            visitor_id: payload.visitor_id || 'unknown',
+            event_name: 'auth_employee_verified',
+            segment_type: 'auth',
+            segment_name: sessionBody.employee_code,
+            metadata: {
+              employee_code: sessionBody.employee_code,
+              employee_name: sessionBody.employee_name,
+              employee_location: sessionBody.employee_location,
+              customer_phone: sessionBody.customer_phone,
+              customer_name: sessionBody.customer_name
+            }
+          })
+        }).catch(() => {});
+      } catch {}
+    }
+
     // 1. Upsert Customer Session record to Supabase REST if available
     let sessionResStatus = null;
     try {
@@ -163,11 +203,14 @@ export async function onRequestGet(context) {
     let supabaseTableReady = false;
 
     try {
-      const [segmentsRes, sessionsRes] = await Promise.all([
+      const [segmentsRes, sessionsRes, staffEventsRes] = await Promise.all([
         fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?select=*&order=duration_seconds.desc&limit=50`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
-        fetch(`${supabaseUrl}/rest/v1/customer_sessions?select=*&order=last_active_at.desc&limit=50`, {
+        fetch(`${supabaseUrl}/rest/v1/customer_sessions?select=*&order=last_active_at.desc&limit=100`, {
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+        }),
+        fetch(`${supabaseUrl}/rest/v1/customer_events?event_name=eq.auth_employee_verified&order=created_at.desc&limit=200`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         })
       ]);
@@ -178,6 +221,73 @@ export async function onRequestGet(context) {
       }
       if (segmentsRes.ok) {
         segments = await segmentsRes.json();
+      }
+
+      // Map employee codes from auth_employee_verified events
+      let staffEvents = [];
+      if (staffEventsRes && staffEventsRes.ok) {
+        staffEvents = await staffEventsRes.json();
+      }
+
+      const sessionStaffMap = new Map();
+      const phoneStaffMap = new Map();
+
+      for (const ev of staffEvents) {
+        const meta = ev.metadata || {};
+        const empCode = ev.segment_name || meta.employee_code;
+        const empName = meta.employee_name;
+        const empLoc = meta.employee_location;
+        const custPhone = meta.customer_phone;
+        const custName = meta.customer_name;
+
+        if (ev.session_id && !sessionStaffMap.has(ev.session_id)) {
+          sessionStaffMap.set(ev.session_id, {
+            employee_code: empCode,
+            employee_name: empName,
+            employee_location: empLoc,
+            customer_phone: custPhone,
+            customer_name: custName
+          });
+        }
+
+        if (custPhone) {
+          const cleanP = String(custPhone).replace(/\D/g, '').slice(-10);
+          if (cleanP && !phoneStaffMap.has(cleanP)) {
+            phoneStaffMap.set(cleanP, {
+              employee_code: empCode,
+              employee_name: empName,
+              employee_location: empLoc,
+              customer_name: custName
+            });
+          }
+        }
+      }
+
+      // Attach employee code to each session with multi-layer fallback
+      for (const s of sessions) {
+        const staff = sessionStaffMap.get(s.session_id) || (s.customer_phone ? phoneStaffMap.get(s.customer_phone) : null);
+        if (staff) {
+          if (!s.employee_code && staff.employee_code) s.employee_code = staff.employee_code;
+          if (!s.employee_name && staff.employee_name) s.employee_name = staff.employee_name;
+          if (!s.employee_location && staff.employee_location) s.employee_location = staff.employee_location;
+          if (!s.customer_phone && staff.customer_phone) s.customer_phone = staff.customer_phone;
+          if (!s.customer_name && staff.customer_name) s.customer_name = staff.customer_name;
+        }
+
+        // Fallback: extract from landing_page or referrer if encoded
+        if (!s.employee_code) {
+          if (s.landing_page && s.landing_page.includes('wf_emp=')) {
+            const m = s.landing_page.match(/wf_emp=([a-zA-Z0-9_-]+)/);
+            if (m) s.employee_code = m[1];
+          } else if (s.referrer && s.referrer.includes('[Staff:')) {
+            const m = s.referrer.match(/\[Staff:([a-zA-Z0-9_-]+):?([^:\]]*):?([^:\]]*)\]/);
+            if (m) {
+              s.employee_code = m[1];
+              if (m[2] && !s.employee_name) s.employee_name = m[2];
+              if (m[3] && !s.employee_location) s.employee_location = m[3];
+            }
+          }
+        }
       }
     } catch (queryErr) {
       console.warn('[Analytics Function] Supabase query note:', queryErr);

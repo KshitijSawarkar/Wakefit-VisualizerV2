@@ -52,6 +52,8 @@ interface SessionRow {
   employee_code?: string;
   employee_name?: string;
   employee_location?: string;
+  referrer?: string;
+  landing_page?: string;
   total_duration_seconds: number;
   active_dwell_seconds: number;
   primary_segment: string;
@@ -116,7 +118,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       // 2. Fetch from Supabase if configured (and merge if present)
       if (isSupabaseConfigured && supabase) {
         try {
-          const [sessRes, segRes] = await Promise.all([
+          const [sessRes, segRes, staffEvtRes] = await Promise.all([
             supabase
               .from('customer_sessions')
               .select('*')
@@ -126,8 +128,51 @@ export const CustomerAnalyticsView: React.FC = () => {
               .from('customer_segment_durations')
               .select('*')
               .order('duration_seconds', { ascending: false })
-              .limit(100)
+              .limit(100),
+            supabase
+              .from('customer_events')
+              .select('*')
+              .eq('event_name', 'auth_employee_verified')
+              .order('created_at', { ascending: false })
+              .limit(200)
           ]);
+
+          // Map employee codes from auth_employee_verified events
+          const staffEvents = (staffEvtRes?.data || []) as any[];
+          const sessionStaffMap = new Map<string, { code: string; name?: string; location?: string; phone?: string; customer_name?: string }>();
+          const phoneStaffMap = new Map<string, { code: string; name?: string; location?: string; phone?: string; customer_name?: string }>();
+
+          for (const ev of staffEvents) {
+            const meta = ev.metadata || {};
+            const empCode = ev.segment_name || meta.employee_code;
+            const empName = meta.employee_name;
+            const empLoc = meta.employee_location;
+            const phone = meta.customer_phone;
+            const cName = meta.customer_name;
+
+            if (ev.session_id && !sessionStaffMap.has(ev.session_id)) {
+              sessionStaffMap.set(ev.session_id, {
+                code: empCode,
+                name: empName,
+                location: empLoc,
+                phone: phone ? String(phone) : undefined,
+                customer_name: cName
+              });
+            }
+
+            if (phone) {
+              const cleanP = String(phone).replace(/\D/g, '').slice(-10);
+              if (cleanP && !phoneStaffMap.has(cleanP)) {
+                phoneStaffMap.set(cleanP, {
+                  code: empCode,
+                  name: empName,
+                  location: empLoc,
+                  phone: cleanP,
+                  customer_name: cName
+                });
+              }
+            }
+          }
 
           if (sessRes.error && sessRes.error.code === 'PGRST205') {
             setSupabaseTableReady(false);
@@ -139,8 +184,31 @@ export const CustomerAnalyticsView: React.FC = () => {
                 sessionMap.set(s.session_id, s);
               }
               for (const s of sessRes.data) {
-                sessionMap.set(s.session_id, s);
+                const existing = sessionMap.get(s.session_id);
+                sessionMap.set(s.session_id, {
+                  ...existing,
+                  ...s,
+                  employee_code: s.employee_code || existing?.employee_code,
+                  employee_name: s.employee_name || existing?.employee_name,
+                  employee_location: s.employee_location || existing?.employee_location,
+                  customer_phone: s.customer_phone || existing?.customer_phone,
+                  customer_name: s.customer_name || existing?.customer_name
+                });
               }
+
+              // Apply staff events map to all sessions
+              for (const [sid, row] of sessionMap.entries()) {
+                const cleanPhone = row.customer_phone ? String(row.customer_phone).replace(/\D/g, '').slice(-10) : '';
+                const staff = sessionStaffMap.get(sid) || (cleanPhone ? phoneStaffMap.get(cleanPhone) : null);
+                if (staff) {
+                  if (!row.employee_code && staff.code) row.employee_code = staff.code;
+                  if (!row.employee_name && staff.name) row.employee_name = staff.name;
+                  if (!row.employee_location && staff.location) row.employee_location = staff.location;
+                  if (!row.customer_phone && staff.phone) row.customer_phone = staff.phone;
+                  if (!row.customer_name && staff.customer_name) row.customer_name = staff.customer_name;
+                }
+              }
+
               combinedSessions = Array.from(sessionMap.values()).sort((a, b) => {
                 const tA = new Date(a.last_active_at || a.created_at || 0).getTime();
                 const tB = new Date(b.last_active_at || b.created_at || 0).getTime();
@@ -183,8 +251,18 @@ export const CustomerAnalyticsView: React.FC = () => {
           sessionMap.set(s.session_id, s);
         }
         for (const s of summary.recentSessions) {
-          if (!sessionMap.has(s.session_id)) {
+          const existing = sessionMap.get(s.session_id);
+          if (!existing) {
             sessionMap.set(s.session_id, s);
+          } else {
+            sessionMap.set(s.session_id, {
+              ...existing,
+              employee_code: existing.employee_code || s.employee_code,
+              employee_name: existing.employee_name || s.employee_name,
+              employee_location: existing.employee_location || s.employee_location,
+              customer_phone: existing.customer_phone || s.customer_phone,
+              customer_name: existing.customer_name || s.customer_name
+            });
           }
         }
         combinedSessions = Array.from(sessionMap.values()).sort((a, b) => {
@@ -196,6 +274,41 @@ export const CustomerAnalyticsView: React.FC = () => {
 
       if (mappedSegments.length === 0 && summary.topModels && summary.topModels.length > 0) {
         mappedSegments = summary.topModels;
+      }
+
+      // 4. Universal Final Resolution: extract from referrer / landing_page or active storage
+      const activeStoredPhone = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') : null;
+      const activeStoredEmpCode = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_code') : null;
+      const activeStoredEmpName = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_name') : null;
+      const activeStoredEmpLoc = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_location') : null;
+
+      for (const s of combinedSessions) {
+        if (!s.employee_code) {
+          if (s.landing_page && s.landing_page.includes('wf_emp=')) {
+            const m = s.landing_page.match(/wf_emp=([a-zA-Z0-9_-]+)/);
+            if (m) s.employee_code = m[1];
+          } else if (s.referrer && s.referrer.includes('[Staff:')) {
+            const m = s.referrer.match(/\[Staff:([a-zA-Z0-9_-]+):?([^:\]]*):?([^:\]]*)\]/);
+            if (m) {
+              s.employee_code = m[1];
+              if (m[2] && !s.employee_name) s.employee_name = m[2];
+              if (m[3] && !s.employee_location) s.employee_location = m[3];
+            }
+          } else if (activeStoredEmpCode && activeStoredPhone && s.customer_phone === activeStoredPhone) {
+            s.employee_code = activeStoredEmpCode;
+            s.employee_name = activeStoredEmpName || undefined;
+            s.employee_location = activeStoredEmpLoc || undefined;
+          }
+        }
+
+        // If employee_code is present, always ensure name and location are resolved from employee roster
+        if (s.employee_code) {
+          const resolved = employeeService.getEmployeeByCodeSync(s.employee_code);
+          if (resolved) {
+            if (!s.employee_name) s.employee_name = resolved.name;
+            if (!s.employee_location) s.employee_location = resolved.location;
+          }
+        }
       }
 
       setSessions(combinedSessions);
