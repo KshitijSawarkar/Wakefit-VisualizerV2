@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
+import { supabase, fetchAllRows } from '@/lib/supabase';
 import { resolveDimensions, resolveProductUrl } from '@/services/catalog/catalogService';
 import { CustomerAnalyticsView } from '@/components/CustomerAnalyticsView';
 import { EmployeeCredentialsView } from '@/components/EmployeeCredentialsView';
@@ -28,7 +28,11 @@ import {
   Sparkles,
   FileText,
   BarChart3,
-  KeyRound
+  KeyRound,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight
 } from 'lucide-react';
 
 interface VariantRow {
@@ -164,15 +168,20 @@ export default function AdminPage() {
 
     setLoading(true);
     setErrorMsg('');
+    const client = supabase;
 
     try {
-      // 1. Fetch models
-      const { data: mData, error: mErr } = await supabase
-        .from('models')
-        .select('*')
-        .order('sort_order', { ascending: true });
+      // 1. Fetch models (paginated chunking via fetchAllRows to support >1000 items)
+      const mData = await fetchAllRows<ModelRow>(
+        (from, to) =>
+          client
+            .from('models')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .range(from, to),
+        () => client.from('models').select('*', { count: 'exact', head: true })
+      );
 
-      if (mErr) throw mErr;
       setModels(mData || []);
 
       if (mData && mData.length > 0) {
@@ -181,13 +190,17 @@ export default function AdminPage() {
         setIsSchemaUpToDate(hasHeight);
       }
 
-      // 2. Fetch variants
-      const { data: vData, error: vErr } = await supabase
-        .from('variants')
-        .select('*')
-        .order('created_at', { ascending: false });
+      // 2. Fetch variants (paginated chunking via fetchAllRows to bypass Supabase 1000 constraint)
+      const vData = await fetchAllRows<VariantRow>(
+        (from, to) =>
+          client
+            .from('variants')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        () => client.from('variants').select('*', { count: 'exact', head: true })
+      );
 
-      if (vErr) throw vErr;
       setVariants(vData || []);
     } catch (err: any) {
       console.error('Fetch error:', err);
@@ -298,6 +311,26 @@ export default function AdminPage() {
       return matchesSearch && matchesModel && matchesVariant;
     });
   }, [variants, searchQuery, modelFilter, variantTypeFilter, activeDataset, models]);
+
+  // Pagination state for variants table (smooth rendering for >1000 items)
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number | 'all'>(50);
+
+  // Reset page whenever search or filter criteria change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, modelFilter, variantTypeFilter, activeDataset, pageSize]);
+
+  const totalVariantPages = useMemo(() => {
+    if (pageSize === 'all') return 1;
+    return Math.max(1, Math.ceil(filteredVariants.length / pageSize));
+  }, [filteredVariants.length, pageSize]);
+
+  const paginatedVariants = useMemo(() => {
+    if (pageSize === 'all') return filteredVariants;
+    const start = (currentPage - 1) * pageSize;
+    return filteredVariants.slice(start, start + pageSize);
+  }, [filteredVariants, currentPage, pageSize]);
 
   // Open Add Variant modal
   const openAddVariantModal = () => {
@@ -1174,7 +1207,7 @@ export default function AdminPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredVariants.map((v) => (
+                      paginatedVariants.map((v) => (
                         <tr key={v.sku} className="hover:bg-[#fafafa] transition-colors group">
                           {/* Image preview */}
                           <td className="px-4 py-3">
@@ -1329,6 +1362,102 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Variants Pagination Bar */}
+              {filteredVariants.length > 0 && (
+                <div className="bg-[#fafafa] border-t border-[#ebebeb] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#666]">
+                  <div className="flex items-center gap-2">
+                    <span>
+                      Showing{' '}
+                      <strong className="text-[#171717]">
+                        {pageSize === 'all' ? 1 : Math.min(filteredVariants.length, (currentPage - 1) * pageSize + 1)}
+                      </strong>{' '}
+                      to{' '}
+                      <strong className="text-[#171717]">
+                        {pageSize === 'all'
+                          ? filteredVariants.length
+                          : Math.min(filteredVariants.length, currentPage * pageSize)}
+                      </strong>{' '}
+                      of <strong className="text-[#171717]">{filteredVariants.length.toLocaleString()}</strong> variants
+                      {filteredVariants.length !== variants.length && (
+                        <span className="text-[#8f8f8f] ml-1">
+                          (filtered from {variants.length.toLocaleString()} total)
+                        </span>
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {/* Rows per page selector */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-[#8f8f8f]">Rows per page:</span>
+                      <select
+                        value={pageSize}
+                        onChange={(e) => {
+                          const val = e.target.value === 'all' ? 'all' : Number(e.target.value);
+                          setPageSize(val);
+                          setCurrentPage(1);
+                        }}
+                        className="bg-white border border-[#ebebeb] rounded-md px-2 py-1 text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                      >
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                        <option value={100}>100</option>
+                        <option value={250}>250</option>
+                        <option value={500}>500</option>
+                        <option value="all">All ({filteredVariants.length})</option>
+                      </select>
+                    </div>
+
+                    {/* Page buttons */}
+                    {pageSize !== 'all' && totalVariantPages > 1 && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setCurrentPage(1)}
+                          disabled={currentPage === 1}
+                          className="p-1.5 rounded-md border border-[#ebebeb] bg-white text-[#4d4d4d] hover:text-[#171717] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          title="First Page"
+                        >
+                          <ChevronsLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                          disabled={currentPage === 1}
+                          className="p-1.5 rounded-md border border-[#ebebeb] bg-white text-[#4d4d4d] hover:text-[#171717] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          title="Previous Page"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+
+                        <span className="px-2 text-xs font-medium text-[#171717] select-none">
+                          Page {currentPage} of {totalVariantPages}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => setCurrentPage((p) => Math.min(totalVariantPages, p + 1))}
+                          disabled={currentPage === totalVariantPages}
+                          className="p-1.5 rounded-md border border-[#ebebeb] bg-white text-[#4d4d4d] hover:text-[#171717] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          title="Next Page"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentPage(totalVariantPages)}
+                          disabled={currentPage === totalVariantPages}
+                          className="p-1.5 rounded-md border border-[#ebebeb] bg-white text-[#4d4d4d] hover:text-[#171717] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          title="Last Page"
+                        >
+                          <ChevronsRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

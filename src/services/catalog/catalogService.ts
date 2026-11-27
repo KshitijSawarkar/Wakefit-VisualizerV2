@@ -1,5 +1,5 @@
 import { SofaItem, ProductOption, ProductVariant, SofaCategory } from '@/types/visualizer';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured, fetchAllRows } from '@/lib/supabase';
 import { SOFA_CATALOG, BED_CATALOG } from './defaultCatalogData';
 export { SOFA_CATALOG, BED_CATALOG } from './defaultCatalogData';
 
@@ -317,11 +317,19 @@ export class CatalogService {
           query = query.or('category.eq.sofa,category.is.null').not('tag', 'ilike', '%bed%').not('style', 'ilike', '%bed%');
         }
 
+        const client = supabase!;
         const { data: mData } = await query;
-        const { data: vData } = await supabase
-          .from('variants')
-          .select('*')
-          .eq('is_available', true);
+        let vData: any[] = [];
+        try {
+          vData = await fetchAllRows(
+            (from, to) => client.from('variants').select('*').eq('is_available', true).range(from, to),
+            () => client.from('variants').select('*', { count: 'exact', head: true }).eq('is_available', true)
+          );
+        } catch (vErr) {
+          console.warn('[CatalogService] fetchAllRows variants error, falling back:', vErr);
+          const fallbackRes = await client.from('variants').select('*').eq('is_available', true);
+          vData = fallbackRes.data || [];
+        }
 
         modelsData = mData || [];
         variantsData = vData || [];
