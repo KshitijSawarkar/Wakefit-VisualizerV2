@@ -7,6 +7,7 @@ import { SofaSelector } from './SofaSelector';
 import { ResultViewer } from './ResultViewer';
 import { GeneratingLoadingScreen } from './GeneratingLoadingScreen';
 import { analyticsTracker } from '@/services/analytics/analyticsTracker';
+import { normalizeImageUrl } from '@/services/catalog/catalogService';
 import {
   Armchair,
   Bed,
@@ -569,7 +570,13 @@ export const VisualizerStudio: React.FC = () => {
                           <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
                             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded bg-white border border-black/10 p-0.5 shrink-0 overflow-hidden">
                               <img
-                                src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                                src={normalizeImageUrl(
+                                  selectedSofa.selectedVariant?.cutoutImage ||
+                                  (selectedSofa.selectedVariant as any)?.image_url ||
+                                  (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                                  (selectedSofa.selectedVariant as any)?.imageUrl ||
+                                  selectedSofa.imageUrl
+                                )}
                                 alt={selectedSofa.name}
                                 className="w-full h-full object-contain"
                               />
@@ -645,7 +652,13 @@ export const VisualizerStudio: React.FC = () => {
                               <>
                                 <div className="relative aspect-16/10 w-full rounded overflow-hidden bg-white border border-[#ebebeb] p-0.5 flex items-center justify-center">
                                   <img
-                                    src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                                    src={normalizeImageUrl(
+                                      selectedSofa.selectedVariant?.cutoutImage ||
+                                      (selectedSofa.selectedVariant as any)?.image_url ||
+                                      (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                                      (selectedSofa.selectedVariant as any)?.imageUrl ||
+                                      selectedSofa.imageUrl
+                                    )}
                                     alt={selectedSofa.name}
                                     className="w-full h-full object-contain"
                                   />
@@ -659,7 +672,16 @@ export const VisualizerStudio: React.FC = () => {
                                       {selectedSofa.name}
                                     </p>
                                     <p className="text-[9px] text-[#737373] truncate">
-                                      {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
+                                      {[
+                                        selectedSofa.selectedVariant?.attributes?.['Variant'] ||
+                                        selectedSofa.selectedVariant?.attributes?.['variant'] ||
+                                        selectedSofa.selectedVariant?.attributes?.['Size'] ||
+                                        selectedSofa.selectedVariant?.attributes?.['size'] ||
+                                        selectedSofa.selectedVariant?.attributes?.['Seating'] ||
+                                        'Standard',
+                                        selectedSofa.selectedVariant?.attributes?.['Color'] ||
+                                        selectedSofa.selectedVariant?.attributes?.['color']
+                                      ].filter(Boolean).join(' • ')}
                                     </p>
                                   </div>
                                   <span className={`text-[10px] font-bold font-mono shrink-0 ${theme.primaryText}`}>
@@ -763,7 +785,14 @@ export const VisualizerStudio: React.FC = () => {
                           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs relative">
                               <img
-                                src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                                key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
+                                src={normalizeImageUrl(
+                                  selectedSofa.selectedVariant?.cutoutImage ||
+                                  (selectedSofa.selectedVariant as any)?.image_url ||
+                                  (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                                  (selectedSofa.selectedVariant as any)?.imageUrl ||
+                                  selectedSofa.imageUrl
+                                )}
                                 alt={selectedSofa.name}
                                 className="w-full h-full object-contain"
                               />
@@ -773,7 +802,12 @@ export const VisualizerStudio: React.FC = () => {
                               <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
                                 <span className="text-xs font-bold text-[#101137] truncate">{selectedSofa.name}</span>
                                 <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border bg-white shrink-0 ${theme.primaryText}`}>
-                                  {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
+                                  {selectedSofa.selectedVariant?.attributes?.['Variant'] ||
+                                   selectedSofa.selectedVariant?.attributes?.['variant'] ||
+                                   selectedSofa.selectedVariant?.attributes?.['Size'] ||
+                                   selectedSofa.selectedVariant?.attributes?.['size'] ||
+                                   selectedSofa.selectedVariant?.attributes?.['Seating'] ||
+                                   'Standard'}
                                 </span>
                               </div>
                               <span className={`text-xs font-mono font-bold ${theme.primaryText}`}>{selectedSofa.price}</span>
@@ -955,7 +989,13 @@ export const VisualizerStudio: React.FC = () => {
                     </span>
                     {selectedSofa && (
                       <span className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-full border ${theme.sidebarBadge}`}>
-                        {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || 'Standard'}
+                        {selectedSofa.selectedVariant?.attributes?.['Variant'] ||
+                         selectedSofa.selectedVariant?.attributes?.['variant'] ||
+                         selectedSofa.selectedVariant?.attributes?.['Size'] ||
+                         selectedSofa.selectedVariant?.attributes?.['size'] ||
+                         selectedSofa.selectedVariant?.attributes?.['Seating'] ||
+                         selectedSofa.selectedVariant?.attributes?.['seating'] ||
+                         'Standard'}
                       </span>
                     )}
                   </div>
@@ -965,7 +1005,14 @@ export const VisualizerStudio: React.FC = () => {
                     >
                       <div className="relative aspect-16/10 w-full rounded-lg overflow-hidden bg-white border border-[#ebebeb] p-2 flex items-center justify-center shadow-2xs">
                         <img
-                          src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                          key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
+                          src={normalizeImageUrl(
+                            selectedSofa.selectedVariant?.cutoutImage ||
+                            (selectedSofa.selectedVariant as any)?.image_url ||
+                            (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                            (selectedSofa.selectedVariant as any)?.imageUrl ||
+                            selectedSofa.imageUrl
+                          )}
                           alt={itemLabel}
                           className="max-h-full max-w-full object-contain transition-transform hover:scale-105 duration-300"
                         />
@@ -984,12 +1031,25 @@ export const VisualizerStudio: React.FC = () => {
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-[#737373] pt-0.5">
                           <span className="truncate max-w-[140px] font-medium text-[#4d4d4d]">
-                            {selectedSofa.fabric || selectedSofa.selectedVariant?.attributes?.['Fabric'] || 'Fabric'}
+                            {[
+                              selectedSofa.selectedVariant?.attributes?.['Fabric'] ||
+                              selectedSofa.selectedVariant?.attributes?.['fabric'] ||
+                              selectedSofa.fabric,
+                              selectedSofa.selectedVariant?.attributes?.['Color'] ||
+                              selectedSofa.selectedVariant?.attributes?.['color']
+                            ].filter(Boolean).join(' • ')}
                           </span>
                           <span className="font-mono text-[10px]">
-                            {selectedSofa.dimensions}
+                            {selectedSofa.selectedVariant?.dimensions || selectedSofa.dimensions}
                           </span>
                         </div>
+                        {selectedSofa.sku && (
+                          <div className="pt-0.5">
+                            <span className="font-mono text-[9px] text-[#8f8f8f] block truncate">
+                              SKU: {selectedSofa.sku}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -1129,7 +1189,14 @@ export const VisualizerStudio: React.FC = () => {
               <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs">
                   <img
-                    src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
+                    key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
+                    src={normalizeImageUrl(
+                      selectedSofa.selectedVariant?.cutoutImage ||
+                      (selectedSofa.selectedVariant as any)?.image_url ||
+                      (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                      (selectedSofa.selectedVariant as any)?.imageUrl ||
+                      selectedSofa.imageUrl
+                    )}
                     alt={selectedSofa.name}
                     className="w-full h-full object-contain"
                   />
@@ -1143,7 +1210,11 @@ export const VisualizerStudio: React.FC = () => {
                       {selectedSofa.price}
                     </span>
                     <span className="text-[10px] sm:text-xs text-[#8f8f8f] truncate">
-                      {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || ''}
+                      {selectedSofa.selectedVariant?.attributes?.['Variant'] ||
+                       selectedSofa.selectedVariant?.attributes?.['variant'] ||
+                       selectedSofa.selectedVariant?.attributes?.['Size'] ||
+                       selectedSofa.selectedVariant?.attributes?.['size'] ||
+                       selectedSofa.selectedVariant?.attributes?.['Seating'] || ''}
                     </span>
                   </div>
                 </div>

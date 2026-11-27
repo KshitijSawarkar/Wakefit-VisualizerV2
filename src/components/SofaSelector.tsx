@@ -640,14 +640,24 @@ export const SofaSelector: React.FC = () => {
       const effectiveVariant = matched || item.variants[0];
 
       if (effectiveVariant) {
+        const cutout = normalizeImageUrl(
+          effectiveVariant.cutoutImage ||
+          (effectiveVariant as any).image_url ||
+          (effectiveVariant as any).cutout_image_url ||
+          (effectiveVariant as any).imageUrl ||
+          item.imageUrl
+        );
         itemToSelect = {
           ...item,
           sku: effectiveVariant.sku,
           price: effectiveVariant.price,
           dimensions: effectiveVariant.dimensions || item.dimensions,
-          fabric: effectiveVariant.attributes['Fabric'] || item.fabric,
-          imageUrl: effectiveVariant.cutoutImage || item.imageUrl,
-          selectedVariant: effectiveVariant
+          fabric: effectiveVariant.attributes['Fabric'] || (effectiveVariant.attributes as any)['fabric'] || item.fabric,
+          imageUrl: cutout,
+          selectedVariant: {
+            ...effectiveVariant,
+            cutoutImage: cutout
+          }
         };
         setSelectedAttributes({ ...effectiveVariant.attributes });
       }
@@ -857,6 +867,24 @@ export const SofaSelector: React.FC = () => {
     return { pct, savings: `₹${savings.toLocaleString('en-IN')}` };
   };
 
+  // Helper to safely extract attribute value from variant regardless of key casing
+  const getVariantAttr = (v: ProductVariant | undefined, key: string): string => {
+    if (!v || !v.attributes) return '';
+    const target = key.toLowerCase();
+    for (const [k, val] of Object.entries(v.attributes)) {
+      if (k.toLowerCase() === target && typeof val === 'string') return val.trim();
+    }
+    if (target === 'variant' || target === 'size' || target === 'seating') {
+      for (const [k, val] of Object.entries(v.attributes)) {
+        const kl = k.toLowerCase();
+        if ((kl === 'variant' || kl === 'size' || kl === 'seating') && typeof val === 'string') {
+          return val.trim();
+        }
+      }
+    }
+    return '';
+  };
+
   // When user toggles any variant option (Seating/Size, Fabric, Color) with cascading dependencies
   const handleOptionChange = (optionName: string, valueCode: string) => {
     if (!selectedSofa) return;
@@ -872,79 +900,82 @@ export const SofaSelector: React.FC = () => {
       return;
     }
 
-    let nextVariantVal = selectedAttributes[sizeOrVariantKey] ||
+    let nextVariantVal =
+      selectedAttributes[sizeOrVariantKey] ||
       selectedAttributes['Variant'] ||
       selectedAttributes['Size'] ||
-      selectedSofa.selectedVariant?.attributes?.[sizeOrVariantKey] ||
-      selectedSofa.selectedVariant?.attributes?.['Variant'] ||
-      selectedSofa.selectedVariant?.attributes?.['Size'] ||
-      selectedSofa.options?.find((o) => o.name === 'Variant' || o.name === 'Size')?.values[0]?.code || '';
+      getVariantAttr(selectedSofa.selectedVariant, 'Variant') ||
+      getVariantAttr(selectedSofa.selectedVariant, 'Size') ||
+      selectedSofa.options?.find((o) => o.name.toLowerCase() === 'variant' || o.name.toLowerCase() === 'size')?.values[0]?.code ||
+      '';
 
-    let nextFabricVal = selectedAttributes['Fabric'] ||
-      selectedSofa.selectedVariant?.attributes?.['Fabric'] || '';
+    let nextFabricVal =
+      selectedAttributes['Fabric'] ||
+      getVariantAttr(selectedSofa.selectedVariant, 'Fabric') ||
+      selectedSofa.fabric ||
+      '';
 
-    let nextColorVal = selectedAttributes['Color'] ||
-      selectedSofa.selectedVariant?.attributes?.['Color'] || '';
+    let nextColorVal =
+      selectedAttributes['Color'] ||
+      getVariantAttr(selectedSofa.selectedVariant, 'Color') ||
+      '';
 
-    if (optionName === 'Variant' || optionName === 'Size') {
-      nextVariantVal = valueCode;
+    const optLower = optionName.toLowerCase();
+    if (optLower === 'variant' || optLower === 'size' || optLower === 'seating') {
+      nextVariantVal = valueCode.trim();
 
       // 1. Get all variants matching the newly selected size/variant
       const matchingSizeVariants = selectedSofa.variants.filter((v) => {
-        const vVal = v.attributes['Variant'] || v.attributes['Size'];
-        return vVal === nextVariantVal;
+        const vVal = getVariantAttr(v, 'Variant') || getVariantAttr(v, 'Size');
+        return vVal.toLowerCase() === nextVariantVal.toLowerCase();
       });
       const candidateVariants = matchingSizeVariants.length > 0 ? matchingSizeVariants : selectedSofa.variants;
 
       // 2. Check if currently selected fabric is available in this new variant
       const availableFabrics = Array.from(
-        new Set(candidateVariants.map((v) => v.attributes['Fabric']).filter(Boolean))
+        new Set(candidateVariants.map((v) => getVariantAttr(v, 'Fabric')).filter(Boolean))
       );
 
-      if (!availableFabrics.includes(nextFabricVal)) {
-        // Auto-select first available fabric for this variant
+      if (!availableFabrics.some((f) => f.toLowerCase() === nextFabricVal.toLowerCase())) {
         nextFabricVal = availableFabrics[0] || nextFabricVal;
       }
 
       // 3. Check if currently selected color is available in this variant + fabric
       const matchingSizeAndFabricVariants = candidateVariants.filter(
-        (v) => v.attributes['Fabric'] === nextFabricVal
+        (v) => getVariantAttr(v, 'Fabric').toLowerCase() === nextFabricVal.toLowerCase()
       );
       const colorCandidateVariants = matchingSizeAndFabricVariants.length > 0 ? matchingSizeAndFabricVariants : candidateVariants;
 
       const availableColors = Array.from(
-        new Set(colorCandidateVariants.map((v) => v.attributes['Color']).filter(Boolean))
+        new Set(colorCandidateVariants.map((v) => getVariantAttr(v, 'Color')).filter(Boolean))
       );
 
-      if (!availableColors.includes(nextColorVal)) {
-        // Auto-select first available color for this variant + fabric
+      if (!availableColors.some((c) => c.toLowerCase() === nextColorVal.toLowerCase())) {
         nextColorVal = availableColors[0] || nextColorVal;
       }
-    } else if (optionName === 'Fabric') {
-      nextFabricVal = valueCode;
+    } else if (optLower === 'fabric') {
+      nextFabricVal = valueCode.trim();
 
-      // Check if currently selected color is available in current variant + new fabric
       const matchingSizeVariants = selectedSofa.variants.filter((v) => {
-        const vVal = v.attributes['Variant'] || v.attributes['Size'];
-        return vVal === nextVariantVal;
+        const vVal = getVariantAttr(v, 'Variant') || getVariantAttr(v, 'Size');
+        return vVal.toLowerCase() === nextVariantVal.toLowerCase();
       });
       const candidateVariants = matchingSizeVariants.length > 0 ? matchingSizeVariants : selectedSofa.variants;
 
       const matchingSizeAndFabricVariants = candidateVariants.filter(
-        (v) => v.attributes['Fabric'] === nextFabricVal
+        (v) => getVariantAttr(v, 'Fabric').toLowerCase() === nextFabricVal.toLowerCase()
       );
       const colorCandidateVariants = matchingSizeAndFabricVariants.length > 0 ? matchingSizeAndFabricVariants : candidateVariants;
 
       const availableColors = Array.from(
-        new Set(colorCandidateVariants.map((v) => v.attributes['Color']).filter(Boolean))
+        new Set(colorCandidateVariants.map((v) => getVariantAttr(v, 'Color')).filter(Boolean))
       );
 
-      if (!availableColors.includes(nextColorVal)) {
-        // Auto-select first available color for this variant + fabric
+      if (!availableColors.some((c) => c.toLowerCase() === nextColorVal.toLowerCase())) {
         nextColorVal = availableColors[0] || nextColorVal;
       }
-    } else if (optionName === 'Color') {
-      nextColorVal = valueCode;
+    } else if (optLower === 'color') {
+      nextColorVal = valueCode.trim();
     }
 
     const newAttributes: Record<string, string> = {
@@ -959,26 +990,33 @@ export const SofaSelector: React.FC = () => {
 
     setSelectedAttributes(newAttributes);
 
-    // Find exact matching variant
+    // Find exact matching variant with case-insensitivity
     let matchedVariant = selectedSofa.variants.find((v) => {
-      const vSize = v.attributes['Variant'] || v.attributes['Size'];
-      const vFabric = v.attributes['Fabric'];
-      const vColor = v.attributes['Color'];
-      return vSize === nextVariantVal && vFabric === nextFabricVal && vColor === nextColorVal;
+      const vSize = getVariantAttr(v, 'Variant') || getVariantAttr(v, 'Size');
+      const vFabric = getVariantAttr(v, 'Fabric');
+      const vColor = getVariantAttr(v, 'Color');
+      return (
+        vSize.toLowerCase() === nextVariantVal.toLowerCase() &&
+        vFabric.toLowerCase() === nextFabricVal.toLowerCase() &&
+        vColor.toLowerCase() === nextColorVal.toLowerCase()
+      );
     });
 
     if (!matchedVariant) {
       matchedVariant = selectedSofa.variants.find((v) => {
-        const vSize = v.attributes['Variant'] || v.attributes['Size'];
-        const vFabric = v.attributes['Fabric'];
-        return vSize === nextVariantVal && vFabric === nextFabricVal;
+        const vSize = getVariantAttr(v, 'Variant') || getVariantAttr(v, 'Size');
+        const vFabric = getVariantAttr(v, 'Fabric');
+        return (
+          vSize.toLowerCase() === nextVariantVal.toLowerCase() &&
+          vFabric.toLowerCase() === nextFabricVal.toLowerCase()
+        );
       });
     }
 
     if (!matchedVariant) {
       matchedVariant = selectedSofa.variants.find((v) => {
-        const vSize = v.attributes['Variant'] || v.attributes['Size'];
-        return vSize === nextVariantVal;
+        const vSize = getVariantAttr(v, 'Variant') || getVariantAttr(v, 'Size');
+        return vSize.toLowerCase() === nextVariantVal.toLowerCase();
       });
     }
 
@@ -987,14 +1025,25 @@ export const SofaSelector: React.FC = () => {
     }
 
     if (matchedVariant) {
+      const variantCutout = normalizeImageUrl(
+        matchedVariant.cutoutImage ||
+        (matchedVariant as any).image_url ||
+        (matchedVariant as any).cutout_image_url ||
+        (matchedVariant as any).imageUrl ||
+        selectedSofa.imageUrl
+      );
+
       setSelectedSofa({
         ...selectedSofa,
         sku: matchedVariant.sku,
         price: matchedVariant.price,
         dimensions: matchedVariant.dimensions || selectedSofa.dimensions,
-        fabric: matchedVariant.attributes['Fabric'] || nextFabricVal || selectedSofa.fabric,
-        imageUrl: matchedVariant.cutoutImage || selectedSofa.imageUrl,
-        selectedVariant: matchedVariant
+        fabric: getVariantAttr(matchedVariant, 'Fabric') || nextFabricVal || selectedSofa.fabric,
+        imageUrl: variantCutout || selectedSofa.imageUrl,
+        selectedVariant: {
+          ...matchedVariant,
+          cutoutImage: variantCutout
+        }
       });
     }
   };
@@ -1816,8 +1865,20 @@ export const SofaSelector: React.FC = () => {
                   return matchV && matchF && matchC;
                 });
 
-                const displayImage = previewVariant?.cutoutImage || item.imageUrl;
-                const displayPrice = previewVariant?.price || item.price;
+                const liveVariantImg = isSelected && selectedSofa?.id === item.id && selectedSofa?.selectedVariant
+                  ? (selectedSofa.selectedVariant.cutoutImage ||
+                     (selectedSofa.selectedVariant as any)?.image_url ||
+                     (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                     (selectedSofa.selectedVariant as any)?.imageUrl ||
+                     selectedSofa.imageUrl)
+                  : (previewVariant?.cutoutImage ||
+                     (previewVariant as any)?.image_url ||
+                     (previewVariant as any)?.cutout_image_url ||
+                     item.imageUrl);
+                const displayImage = liveVariantImg;
+                const displayPrice = isSelected && selectedSofa?.id === item.id && selectedSofa?.price
+                  ? selectedSofa.price
+                  : (previewVariant?.price || item.price);
 
                 return (
                   <div
@@ -1932,7 +1993,8 @@ export const SofaSelector: React.FC = () => {
                             {option.type === 'color_swatch' ? (
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {option.values.map((val) => {
-                                  const isOptionActive = (selectedAttributes[option.name] || selectedAttributes['Color']) === val.code;
+                                  const curColor = selectedAttributes[option.name] || selectedAttributes['Color'] || selectedAttributes['color'] || '';
+                                  const isOptionActive = curColor.toLowerCase() === val.code.toLowerCase();
                                   const hexColor = val.metadata?.hex || '#999999';
                                   const optPrice = getOptionPrice(option.name, val.code);
                                   return (
@@ -1958,7 +2020,13 @@ export const SofaSelector: React.FC = () => {
                               <div className="flex items-center gap-1 flex-wrap">
                                 {option.values.map((val) => {
                                   const sizeKey = isBed ? 'Size' : 'Variant';
-                                  const isOptionActive = (selectedAttributes[option.name] || (option.name === sizeKey ? selectedAttributes[sizeKey] : '')) === val.code;
+                                  const curVal = selectedAttributes[option.name] ||
+                                    selectedAttributes[option.name.toLowerCase()] ||
+                                    (option.name.toLowerCase() === 'variant' || option.name.toLowerCase() === 'size'
+                                      ? (selectedAttributes['Variant'] || selectedAttributes['variant'] || selectedAttributes['Size'] || selectedAttributes['size'])
+                                      : (selectedAttributes[sizeKey] || selectedAttributes[sizeKey.toLowerCase()])) ||
+                                    '';
+                                  const isOptionActive = curVal.toLowerCase() === val.code.toLowerCase();
                                   const optPrice = getOptionPrice(option.name, val.code);
                                   return (
                                     <button
