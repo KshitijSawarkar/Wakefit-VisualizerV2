@@ -153,12 +153,17 @@ export const EmployeeCredentialsView: React.FC<EmployeeCredentialsViewProps> = (
         setSuccessToast(`Employee "${formData.name}" (#${formData.emp_code}) added successfully.`);
       } else {
         await employeeService.updateEmployee(editingEmpCode, {
-          name: formData.name,
-          location: formData.location,
-          contact_detail: formData.contact_detail,
+          emp_code: formData.emp_code.trim(),
+          name: formData.name.trim(),
+          location: formData.location.trim(),
+          contact_detail: formData.contact_detail.trim(),
           is_active: formData.is_active
         });
-        setSuccessToast(`Employee #${editingEmpCode} updated successfully.`);
+        if (formData.emp_code.trim() !== editingEmpCode) {
+          setSuccessToast(`Employee #${editingEmpCode} updated to #${formData.emp_code.trim()} successfully.`);
+        } else {
+          setSuccessToast(`Employee #${formData.emp_code.trim()} updated successfully.`);
+        }
       }
 
       setIsModalOpen(false);
@@ -498,20 +503,28 @@ CREATE POLICY "Public can delete employees" ON employees FOR DELETE USING (true)
             <form onSubmit={handleSubmitModal} className="space-y-4">
               {/* Emp Code */}
               <div>
-                <label className="block text-xs font-semibold text-[#171717] mb-1">
-                  Employee Code <span className="text-red-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-[#171717]">
+                    Employee Code <span className="text-red-500">*</span>
+                  </label>
+                  {modalMode === 'edit' && formData.emp_code.trim() && formData.emp_code.trim() !== editingEmpCode && (
+                    <span className="text-[10px] font-mono font-bold text-[#502880] bg-[#f5f2fb] border border-[#ede7f6] px-1.5 py-0.5 rounded">
+                      #{editingEmpCode} → #{formData.emp_code.trim()}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   required
-                  disabled={modalMode === 'edit'}
                   value={formData.emp_code}
                   onChange={(e) => setFormData({ ...formData, emp_code: e.target.value })}
                   placeholder="e.g. 2540, 4710, 6120"
-                  className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#fafafa] border border-[#ebebeb] rounded-lg focus:outline-none focus:border-[#502880] focus:bg-white disabled:opacity-60"
+                  className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#fafafa] border border-[#ebebeb] rounded-lg focus:outline-none focus:border-[#502880] focus:bg-white"
                 />
                 <span className="text-[10px] text-[#8f8f8f] mt-0.5 block">
-                  Numeric or alphanumeric code entered by staff on login.
+                  {modalMode === 'edit'
+                    ? 'Unique employee code. You can edit this code to reassign or update staff credentials.'
+                    : 'Numeric or alphanumeric code entered by staff on login.'}
                 </span>
               </div>
 

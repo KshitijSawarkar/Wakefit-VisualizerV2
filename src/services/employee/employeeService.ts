@@ -268,39 +268,96 @@ class EmployeeServiceClass {
   }
 
   /**
-   * Update existing employee details
+   * Update existing employee details (including employee code)
    */
   public async updateEmployee(
     empCode: string,
-    updates: Partial<Omit<Employee, 'emp_code'>>
+    updates: Partial<Employee>
   ): Promise<Employee> {
+    const cleanOldCode = empCode.trim();
     const idx = this._cachedEmployees.findIndex(
-      (e) => e.emp_code.toLowerCase() === empCode.toLowerCase()
+      (e) => e.emp_code.toLowerCase() === cleanOldCode.toLowerCase()
     );
     if (idx < 0) {
-      throw new Error(`Employee code "${empCode}" not found.`);
+      throw new Error(`Employee code "${cleanOldCode}" not found.`);
+    }
+
+    const cleanNewCode = updates.emp_code ? updates.emp_code.trim() : cleanOldCode;
+    if (!cleanNewCode) {
+      throw new Error('Employee code cannot be empty.');
+    }
+
+    // Check for duplicate code if code was altered
+    if (cleanNewCode.toLowerCase() !== cleanOldCode.toLowerCase()) {
+      const existing = this._cachedEmployees.find(
+        (e) => e.emp_code.toLowerCase() === cleanNewCode.toLowerCase()
+      );
+      if (existing) {
+        throw new Error(
+          `Employee code "${cleanNewCode}" already exists for ${existing.name} (${existing.location}).`
+        );
+      }
     }
 
     const updated: Employee = {
       ...this._cachedEmployees[idx],
       ...updates,
+      emp_code: cleanNewCode,
+      name: updates.name !== undefined ? updates.name.trim() : this._cachedEmployees[idx].name,
+      location: updates.location !== undefined ? updates.location.trim() : this._cachedEmployees[idx].location,
+      contact_detail: updates.contact_detail !== undefined ? updates.contact_detail.trim() : this._cachedEmployees[idx].contact_detail,
+      is_active: updates.is_active !== undefined ? updates.is_active : this._cachedEmployees[idx].is_active,
       updated_at: new Date().toISOString()
     };
     this._cachedEmployees[idx] = updated;
     this._saveLocalCache();
 
+    // If local active auth used old code, update it to the new code
+    if (typeof window !== 'undefined') {
+      try {
+        const curEmpCode = localStorage.getItem('wakefit_auth_emp_code');
+        if (curEmpCode && curEmpCode.toLowerCase() === cleanOldCode.toLowerCase()) {
+          localStorage.setItem('wakefit_auth_emp_code', cleanNewCode);
+          if (updated.name) localStorage.setItem('wakefit_auth_emp_name', updated.name);
+          if (updated.location) localStorage.setItem('wakefit_auth_emp_location', updated.location);
+        }
+      } catch {}
+    }
+
     if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
           .from('employees')
-          .update(updates)
-          .eq('emp_code', empCode)
+          .update({
+            emp_code: cleanNewCode,
+            name: updated.name,
+            location: updated.location,
+            contact_detail: updated.contact_detail,
+            is_active: updated.is_active,
+            updated_at: updated.updated_at
+          })
+          .eq('emp_code', cleanOldCode)
           .select()
           .single();
 
         if (!error && data) {
           this._cachedEmployees[idx] = data;
           this._saveLocalCache();
+
+          // Sync customer sessions that referenced the previous employee code
+          if (cleanNewCode.toLowerCase() !== cleanOldCode.toLowerCase()) {
+            try {
+              await supabase
+                .from('customer_sessions')
+                .update({
+                  employee_code: cleanNewCode,
+                  employee_name: updated.name,
+                  employee_location: updated.location
+                })
+                .eq('employee_code', cleanOldCode);
+            } catch {}
+          }
+
           return data;
         }
       } catch {}
