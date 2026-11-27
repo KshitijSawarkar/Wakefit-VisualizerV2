@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { CatalogService, normalizeImageUrl } from '@/services/catalog/catalogService';
-import { SofaCategory, SofaItem } from '@/types/visualizer';
+import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
 import {
   Check,
   Upload,
@@ -83,7 +83,6 @@ export const SofaSelector: React.FC = () => {
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
-  const [forceRotatedLandscape, setForceRotatedLandscape] = useState(false);
   const [columnCount, setColumnCount] = useState(3);
 
   const isBed = mode === 'bed';
@@ -134,7 +133,8 @@ export const SofaSelector: React.FC = () => {
   useEffect(() => {
     const checkViewport = () => {
       if (typeof window !== 'undefined') {
-        setIsPortrait(window.innerHeight > window.innerWidth);
+        const isPort = window.innerHeight > window.innerWidth || window.matchMedia('(orientation: portrait)').matches;
+        setIsPortrait(isPort);
         const w = window.innerWidth;
         if (w < 640) setColumnCount(1);
         else if (w < 1024) setColumnCount(2);
@@ -145,9 +145,16 @@ export const SofaSelector: React.FC = () => {
     checkViewport();
     window.addEventListener('resize', checkViewport);
     window.addEventListener('orientationchange', checkViewport);
+    const media = window.matchMedia('(orientation: portrait)');
+    if (media.addEventListener) {
+      media.addEventListener('change', checkViewport);
+    }
     return () => {
       window.removeEventListener('resize', checkViewport);
       window.removeEventListener('orientationchange', checkViewport);
+      if (media.removeEventListener) {
+        media.removeEventListener('change', checkViewport);
+      }
     };
   }, []);
 
@@ -162,14 +169,6 @@ export const SofaSelector: React.FC = () => {
     }
     setIsCameraActive(false);
     setIsCameraLoading(false);
-    setForceRotatedLandscape(false);
-
-    // Release orientation lock if supported
-    try {
-      if (screen.orientation && 'unlock' in screen.orientation) {
-        (screen.orientation as any).unlock();
-      }
-    } catch {}
   }, []);
 
   // Keyboard shortcut to close camera on Esc
@@ -191,19 +190,12 @@ export const SofaSelector: React.FC = () => {
     };
   }, [stopCamera]);
 
-  // Launch live camera viewfinder in Landscape mode (in-app modal without triggering browser fullscreen warnings)
+  // Launch live camera viewfinder (responsive portrait or landscape)
   const startCamera = async (facing: 'environment' | 'user' = facingMode) => {
     stopCamera();
     setCameraError(null);
     setIsCameraLoading(true);
     setIsCameraActive(true);
-
-    // Attempt to lock device orientation to landscape
-    try {
-      if (screen.orientation && 'lock' in screen.orientation) {
-        await (screen.orientation as any).lock('landscape').catch(() => {});
-      }
-    } catch {}
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -219,15 +211,19 @@ export const SofaSelector: React.FC = () => {
         setHasMultipleCameras(false);
       }
 
+      const isPort = typeof window !== 'undefined'
+        ? (window.innerHeight > window.innerWidth || window.matchMedia('(orientation: portrait)').matches)
+        : isPortrait;
+
       let stream: MediaStream;
       try {
-        // Enforce 16:9 widescreen landscape constraints
+        // Adapt video constraints to match orientation
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: facing },
-            width: { ideal: 1920, min: 1280 },
-            height: { ideal: 1080, min: 720 },
-            aspectRatio: { ideal: 16 / 9 }
+            width: { ideal: isPort ? 1080 : 1920, min: 720 },
+            height: { ideal: isPort ? 1920 : 1080, min: 720 },
+            aspectRatio: isPort ? { ideal: 3 / 4 } : { ideal: 16 / 9 }
           },
           audio: false
         });
@@ -235,8 +231,7 @@ export const SofaSelector: React.FC = () => {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
-              facingMode: { ideal: facing },
-              aspectRatio: { ideal: 1.7777777778 }
+              facingMode: { ideal: facing }
             },
             audio: false
           });
@@ -316,25 +311,13 @@ export const SofaSelector: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Handle force rotated landscape on portrait devices
-    if (forceRotatedLandscape && isPortrait) {
-      canvas.width = targetHeight;
-      canvas.height = targetWidth;
-      ctx.translate(targetHeight / 2, targetWidth / 2);
-      ctx.rotate((90 * Math.PI) / 180);
-      if (facingMode === 'user') {
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(video, -targetWidth / 2, -targetHeight / 2, targetWidth, targetHeight);
-    } else {
-      canvas.width = targetWidth;
-      canvas.height = targetHeight;
-      if (facingMode === 'user') {
-        ctx.translate(targetWidth, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    if (facingMode === 'user') {
+      ctx.translate(targetWidth, 0);
+      ctx.scale(-1, 1);
     }
+    ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
 
     const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.90);
     stopCamera();
@@ -397,29 +380,31 @@ export const SofaSelector: React.FC = () => {
   // Sync selected attributes & variant when model changes
   useEffect(() => {
     if (selectedSofa?.options && selectedSofa.options.length > 0) {
+      if (selectedSofa.selectedVariant?.attributes) {
+        setSelectedAttributes({ ...selectedSofa.selectedVariant.attributes });
+        return;
+      }
+      if (selectedSofa.variants && selectedSofa.variants.length > 0) {
+        const first = selectedSofa.variants[0];
+        setSelectedAttributes({ ...first.attributes });
+        if (!selectedSofa.selectedVariant || selectedSofa.selectedVariant.sku !== first.sku) {
+          setSelectedSofa({
+            ...selectedSofa,
+            sku: first.sku,
+            price: first.price,
+            dimensions: first.dimensions || selectedSofa.dimensions,
+            fabric: first.attributes['Fabric'] || selectedSofa.fabric,
+            imageUrl: first.cutoutImage || selectedSofa.imageUrl,
+            selectedVariant: first
+          });
+        }
+        return;
+      }
       const initialAttrs: Record<string, string> = {};
       selectedSofa.options.forEach((opt) => {
         initialAttrs[opt.name] = opt.values[0]?.code || '';
       });
       setSelectedAttributes(initialAttrs);
-
-      if (selectedSofa.variants && selectedSofa.variants.length > 0) {
-        const matched = selectedSofa.variants.find((v) =>
-          Object.entries(initialAttrs).every(([k, val]) => v.attributes[k] === val)
-        ) || selectedSofa.variants[0];
-
-        if (matched && (!selectedSofa.selectedVariant || selectedSofa.selectedVariant.sku !== matched.sku)) {
-          setSelectedSofa({
-            ...selectedSofa,
-            sku: matched.sku,
-            price: matched.price,
-            dimensions: matched.dimensions || selectedSofa.dimensions,
-            fabric: matched.attributes['Fabric'] || selectedSofa.fabric,
-            imageUrl: matched.cutoutImage || selectedSofa.imageUrl,
-            selectedVariant: matched
-          });
-        }
-      }
     } else {
       setSelectedAttributes({});
     }
@@ -656,16 +641,19 @@ export const SofaSelector: React.FC = () => {
         return matchV && matchF && matchC;
       });
 
-      if (matched) {
+      const effectiveVariant = matched || item.variants[0];
+
+      if (effectiveVariant) {
         itemToSelect = {
           ...item,
-          sku: matched.sku,
-          price: matched.price,
-          dimensions: matched.dimensions || item.dimensions,
-          fabric: matched.attributes['Fabric'] || item.fabric,
-          imageUrl: matched.cutoutImage || item.imageUrl,
-          selectedVariant: matched
+          sku: effectiveVariant.sku,
+          price: effectiveVariant.price,
+          dimensions: effectiveVariant.dimensions || item.dimensions,
+          fabric: effectiveVariant.attributes['Fabric'] || item.fabric,
+          imageUrl: effectiveVariant.cutoutImage || item.imageUrl,
+          selectedVariant: effectiveVariant
         };
+        setSelectedAttributes({ ...effectiveVariant.attributes });
       }
     }
 
@@ -716,32 +704,147 @@ export const SofaSelector: React.FC = () => {
     }
   };
 
-  // Helper to get price for an option (e.g. Variant, Size, Fabric)
+  // Helper to get dynamically cascaded options for a sofa/bed:
+  // Variant/Size -> filters available Fabrics -> filters available Colors
+  const getFilteredOptions = useCallback((sofa: SofaItem, currentAttrs: Record<string, string>) => {
+    if (!sofa.options || sofa.options.length === 0) return [];
+    if (!sofa.variants || sofa.variants.length === 0) return sofa.options;
+
+    const sizeKey = isBed ? 'Size' : 'Variant';
+    const currentSize = currentAttrs[sizeKey] ||
+      currentAttrs['Variant'] ||
+      currentAttrs['Size'] ||
+      sofa.selectedVariant?.attributes?.[sizeKey] ||
+      sofa.selectedVariant?.attributes?.['Variant'] ||
+      sofa.selectedVariant?.attributes?.['Size'] ||
+      sofa.options.find((o) => o.name === 'Variant' || o.name === 'Size')?.values[0]?.code;
+
+    // 1. Variants matching the currently selected size/variant
+    const matchingSizeVariants = sofa.variants.filter((v) => {
+      const vSize = v.attributes['Variant'] || v.attributes['Size'];
+      return !currentSize || vSize === currentSize;
+    });
+    const effectiveSizeVariants = matchingSizeVariants.length > 0 ? matchingSizeVariants : sofa.variants;
+
+    // Available fabric names/codes for this size
+    const availableFabricCodes = new Set(
+      effectiveSizeVariants.map((v) => v.attributes['Fabric']).filter(Boolean)
+    );
+
+    const currentFabric = currentAttrs['Fabric'] ||
+      sofa.selectedVariant?.attributes?.['Fabric'] ||
+      Array.from(availableFabricCodes)[0];
+
+    // 2. Variants matching BOTH currently selected size and fabric
+    const matchingSizeAndFabricVariants = effectiveSizeVariants.filter(
+      (v) => !currentFabric || v.attributes['Fabric'] === currentFabric
+    );
+    const effectiveColorVariants = matchingSizeAndFabricVariants.length > 0
+      ? matchingSizeAndFabricVariants
+      : effectiveSizeVariants;
+
+    // Available color names/codes for this size + fabric
+    const availableColorCodes = new Set(
+      effectiveColorVariants.map((v) => v.attributes['Color']).filter(Boolean)
+    );
+
+    return sofa.options.map((opt) => {
+      if (opt.name === 'Variant' || opt.name === 'Size') {
+        return opt;
+      }
+      if (opt.name === 'Fabric') {
+        const filteredValues = opt.values.filter(
+          (v) => availableFabricCodes.has(v.code) || availableFabricCodes.has(v.label)
+        );
+        availableFabricCodes.forEach((fCode) => {
+          if (!filteredValues.some((v) => v.code === fCode || v.label === fCode)) {
+            filteredValues.push({ label: fCode, code: fCode });
+          }
+        });
+        return {
+          ...opt,
+          values: filteredValues.length > 0 ? filteredValues : opt.values
+        };
+      }
+      if (opt.name === 'Color') {
+        const filteredValues = opt.values.filter(
+          (v) => availableColorCodes.has(v.code) || availableColorCodes.has(v.label)
+        );
+        availableColorCodes.forEach((cCode) => {
+          if (!filteredValues.some((v) => v.code === cCode || v.label === cCode)) {
+            filteredValues.push({
+              label: cCode,
+              code: cCode,
+              metadata: { hex: '#999999' }
+            });
+          }
+        });
+        return {
+          ...opt,
+          values: filteredValues.length > 0 ? filteredValues : opt.values
+        };
+      }
+      return opt;
+    });
+  }, [isBed]);
+
+  // Helper to get price for an option (e.g. Variant, Size, Fabric) considering active cascade
   const getOptionPrice = (optName: string, valCode: string): string | null => {
     if (!selectedSofa?.variants || selectedSofa.variants.length === 0) return null;
 
-    // Build hypothetical attributes if this option is chosen
-    const hypotheticalAttrs = {
-      ...selectedAttributes,
-      [optName]: valCode
-    };
+    const sizeOrVariantKey = isBed ? 'Size' : 'Variant';
+    const curSize = selectedAttributes[sizeOrVariantKey] || selectedAttributes['Variant'] || selectedAttributes['Size'] || '';
+    const curFabric = selectedAttributes['Fabric'] || '';
+    const curColor = selectedAttributes['Color'] || '';
 
-    // 1. Try exact match across all attributes
-    let matched = selectedSofa.variants.find((v) =>
-      Object.entries(hypotheticalAttrs).every(([k, val]) => v.attributes[k] === val)
-    );
+    let matched: ProductVariant | undefined;
 
-    // 2. If no exact match, try matching this option and Seating/Variant
-    if (!matched) {
-      const primaryKey = optName === 'Variant' || optName === 'Size' ? 'Fabric' : (selectedSofa.options?.[0]?.name || 'Variant');
+    if (optName === 'Variant' || optName === 'Size') {
       matched = selectedSofa.variants.find(
-        (v) => v.attributes[optName] === valCode && v.attributes[primaryKey] === selectedAttributes[primaryKey]
+        (v) => (v.attributes['Variant'] === valCode || v.attributes['Size'] === valCode) &&
+          v.attributes['Fabric'] === curFabric &&
+          v.attributes['Color'] === curColor
       );
-    }
-
-    // 3. Fallback to any variant with this option code
-    if (!matched) {
-      matched = selectedSofa.variants.find((v) => v.attributes[optName] === valCode);
+      if (!matched) {
+        matched = selectedSofa.variants.find(
+          (v) => (v.attributes['Variant'] === valCode || v.attributes['Size'] === valCode) &&
+            v.attributes['Fabric'] === curFabric
+        );
+      }
+      if (!matched) {
+        matched = selectedSofa.variants.find(
+          (v) => (v.attributes['Variant'] === valCode || v.attributes['Size'] === valCode)
+        );
+      }
+    } else if (optName === 'Fabric') {
+      matched = selectedSofa.variants.find(
+        (v) => (v.attributes['Variant'] === curSize || v.attributes['Size'] === curSize) &&
+          v.attributes['Fabric'] === valCode &&
+          v.attributes['Color'] === curColor
+      );
+      if (!matched) {
+        matched = selectedSofa.variants.find(
+          (v) => (v.attributes['Variant'] === curSize || v.attributes['Size'] === curSize) &&
+            v.attributes['Fabric'] === valCode
+        );
+      }
+      if (!matched) {
+        matched = selectedSofa.variants.find((v) => v.attributes['Fabric'] === valCode);
+      }
+    } else if (optName === 'Color') {
+      matched = selectedSofa.variants.find(
+        (v) => (v.attributes['Variant'] === curSize || v.attributes['Size'] === curSize) &&
+          v.attributes['Fabric'] === curFabric &&
+          v.attributes['Color'] === valCode
+      );
+      if (!matched) {
+        matched = selectedSofa.variants.find(
+          (v) => v.attributes['Fabric'] === curFabric && v.attributes['Color'] === valCode
+        );
+      }
+      if (!matched) {
+        matched = selectedSofa.variants.find((v) => v.attributes['Color'] === valCode);
+      }
     }
 
     return matched ? matched.price : null;
@@ -758,44 +861,145 @@ export const SofaSelector: React.FC = () => {
     return { pct, savings: `₹${savings.toLocaleString('en-IN')}` };
   };
 
-  // When user toggles any variant option (Seating, Fabric, Color)
+  // When user toggles any variant option (Seating/Size, Fabric, Color) with cascading dependencies
   const handleOptionChange = (optionName: string, valueCode: string) => {
     if (!selectedSofa) return;
 
-    const newAttributes = {
+    const sizeOrVariantKey = isBed ? 'Size' : 'Variant';
+
+    if (!selectedSofa.variants || selectedSofa.variants.length === 0) {
+      const newAttributes = {
+        ...selectedAttributes,
+        [optionName]: valueCode
+      };
+      setSelectedAttributes(newAttributes);
+      return;
+    }
+
+    let nextVariantVal = selectedAttributes[sizeOrVariantKey] ||
+      selectedAttributes['Variant'] ||
+      selectedAttributes['Size'] ||
+      selectedSofa.selectedVariant?.attributes?.[sizeOrVariantKey] ||
+      selectedSofa.selectedVariant?.attributes?.['Variant'] ||
+      selectedSofa.selectedVariant?.attributes?.['Size'] ||
+      selectedSofa.options?.find((o) => o.name === 'Variant' || o.name === 'Size')?.values[0]?.code || '';
+
+    let nextFabricVal = selectedAttributes['Fabric'] ||
+      selectedSofa.selectedVariant?.attributes?.['Fabric'] || '';
+
+    let nextColorVal = selectedAttributes['Color'] ||
+      selectedSofa.selectedVariant?.attributes?.['Color'] || '';
+
+    if (optionName === 'Variant' || optionName === 'Size') {
+      nextVariantVal = valueCode;
+
+      // 1. Get all variants matching the newly selected size/variant
+      const matchingSizeVariants = selectedSofa.variants.filter((v) => {
+        const vVal = v.attributes['Variant'] || v.attributes['Size'];
+        return vVal === nextVariantVal;
+      });
+      const candidateVariants = matchingSizeVariants.length > 0 ? matchingSizeVariants : selectedSofa.variants;
+
+      // 2. Check if currently selected fabric is available in this new variant
+      const availableFabrics = Array.from(
+        new Set(candidateVariants.map((v) => v.attributes['Fabric']).filter(Boolean))
+      );
+
+      if (!availableFabrics.includes(nextFabricVal)) {
+        // Auto-select first available fabric for this variant
+        nextFabricVal = availableFabrics[0] || nextFabricVal;
+      }
+
+      // 3. Check if currently selected color is available in this variant + fabric
+      const matchingSizeAndFabricVariants = candidateVariants.filter(
+        (v) => v.attributes['Fabric'] === nextFabricVal
+      );
+      const colorCandidateVariants = matchingSizeAndFabricVariants.length > 0 ? matchingSizeAndFabricVariants : candidateVariants;
+
+      const availableColors = Array.from(
+        new Set(colorCandidateVariants.map((v) => v.attributes['Color']).filter(Boolean))
+      );
+
+      if (!availableColors.includes(nextColorVal)) {
+        // Auto-select first available color for this variant + fabric
+        nextColorVal = availableColors[0] || nextColorVal;
+      }
+    } else if (optionName === 'Fabric') {
+      nextFabricVal = valueCode;
+
+      // Check if currently selected color is available in current variant + new fabric
+      const matchingSizeVariants = selectedSofa.variants.filter((v) => {
+        const vVal = v.attributes['Variant'] || v.attributes['Size'];
+        return vVal === nextVariantVal;
+      });
+      const candidateVariants = matchingSizeVariants.length > 0 ? matchingSizeVariants : selectedSofa.variants;
+
+      const matchingSizeAndFabricVariants = candidateVariants.filter(
+        (v) => v.attributes['Fabric'] === nextFabricVal
+      );
+      const colorCandidateVariants = matchingSizeAndFabricVariants.length > 0 ? matchingSizeAndFabricVariants : candidateVariants;
+
+      const availableColors = Array.from(
+        new Set(colorCandidateVariants.map((v) => v.attributes['Color']).filter(Boolean))
+      );
+
+      if (!availableColors.includes(nextColorVal)) {
+        // Auto-select first available color for this variant + fabric
+        nextColorVal = availableColors[0] || nextColorVal;
+      }
+    } else if (optionName === 'Color') {
+      nextColorVal = valueCode;
+    }
+
+    const newAttributes: Record<string, string> = {
       ...selectedAttributes,
+      [sizeOrVariantKey]: nextVariantVal,
+      Variant: nextVariantVal,
+      Size: nextVariantVal,
+      Fabric: nextFabricVal,
+      Color: nextColorVal,
       [optionName]: valueCode
     };
+
     setSelectedAttributes(newAttributes);
 
-    // Find matching SKU variant if available
-    if (selectedSofa.variants && selectedSofa.variants.length > 0) {
-      // 1. Exact match across all attributes
-      let matchedVariant = selectedSofa.variants.find((v) => {
-        return Object.entries(newAttributes).every(([k, val]) => v.attributes[k] === val);
+    // Find exact matching variant
+    let matchedVariant = selectedSofa.variants.find((v) => {
+      const vSize = v.attributes['Variant'] || v.attributes['Size'];
+      const vFabric = v.attributes['Fabric'];
+      const vColor = v.attributes['Color'];
+      return vSize === nextVariantVal && vFabric === nextFabricVal && vColor === nextColorVal;
+    });
+
+    if (!matchedVariant) {
+      matchedVariant = selectedSofa.variants.find((v) => {
+        const vSize = v.attributes['Variant'] || v.attributes['Size'];
+        const vFabric = v.attributes['Fabric'];
+        return vSize === nextVariantVal && vFabric === nextFabricVal;
       });
+    }
 
-      // 2. If no exact match, fallback to variant matching the changed option
-      if (!matchedVariant) {
-        matchedVariant = selectedSofa.variants.find((v) => v.attributes[optionName] === valueCode);
-      }
+    if (!matchedVariant) {
+      matchedVariant = selectedSofa.variants.find((v) => {
+        const vSize = v.attributes['Variant'] || v.attributes['Size'];
+        return vSize === nextVariantVal;
+      });
+    }
 
-      if (matchedVariant) {
-        setSelectedSofa({
-          ...selectedSofa,
-          sku: matchedVariant.sku,
-          price: matchedVariant.price,
-          dimensions: matchedVariant.dimensions || selectedSofa.dimensions,
-          fabric: matchedVariant.attributes['Fabric'] || (newAttributes['Fabric'] as string) || selectedSofa.fabric,
-          imageUrl: matchedVariant.cutoutImage || selectedSofa.imageUrl,
-          selectedVariant: matchedVariant
-        });
-      } else {
-        setSelectedSofa({
-          ...selectedSofa,
-          fabric: (newAttributes['Fabric'] as string) || selectedSofa.fabric
-        });
-      }
+    if (!matchedVariant) {
+      matchedVariant = selectedSofa.variants[0];
+    }
+
+    if (matchedVariant) {
+      setSelectedSofa({
+        ...selectedSofa,
+        sku: matchedVariant.sku,
+        price: matchedVariant.price,
+        dimensions: matchedVariant.dimensions || selectedSofa.dimensions,
+        fabric: matchedVariant.attributes['Fabric'] || nextFabricVal || selectedSofa.fabric,
+        imageUrl: matchedVariant.cutoutImage || selectedSofa.imageUrl,
+        selectedVariant: matchedVariant
+      });
     }
   };
 
@@ -876,13 +1080,23 @@ export const SofaSelector: React.FC = () => {
           </div>
 
           {/* Render Dynamic Options (Seating, Fabric, Colors) + Room Alignment */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {selectedSofa.options.map((option) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {getFilteredOptions(selectedSofa, selectedAttributes).map((option) => {
               return (
                 <div key={option.name} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
                       {option.name}
+                      {option.name === 'Fabric' && option.values.length > 0 && (
+                        <span className="text-[10px] font-normal text-[#8f8f8f] normal-case ml-1.5">
+                          ({option.values.length} available)
+                        </span>
+                      )}
+                      {option.name === 'Color' && option.values.length > 0 && (
+                        <span className="text-[10px] font-normal text-[#8f8f8f] normal-case ml-1.5">
+                          ({option.values.length} available)
+                        </span>
+                      )}
                     </span>
                     <span className={`text-[11px] font-medium font-mono ${theme.primaryText}`}>
                       {selectedAttributes[option.name] || ''}
@@ -1434,7 +1648,7 @@ export const SofaSelector: React.FC = () => {
         {/* Expandable Filter Controls Drawer */}
         {(isFilterExpanded || activeFilterCount > 0) && (
           <div className="pt-3 border-t border-[#ebebeb] space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
               {/* 1. Sofa / Bed Model Filter */}
               <div>
                 <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
@@ -2091,10 +2305,22 @@ export const SofaSelector: React.FC = () => {
                           </span>
                         </div>
 
-                        {selectedSofa.options.map((option) => (
+                        {getFilteredOptions(selectedSofa, selectedAttributes).map((option) => (
                           <div key={option.name} className="space-y-1">
                             <div className="flex items-center justify-between text-[10px]">
-                              <span className="font-semibold text-[#4d4d4d]">{option.name}:</span>
+                              <span className="font-semibold text-[#4d4d4d]">
+                                {option.name}:
+                                {option.name === 'Fabric' && (
+                                  <span className="font-normal text-[#8f8f8f] text-[9px] ml-1">
+                                    ({option.values.length} avail)
+                                  </span>
+                                )}
+                                {option.name === 'Color' && (
+                                  <span className="font-normal text-[#8f8f8f] text-[9px] ml-1">
+                                    ({option.values.length} avail)
+                                  </span>
+                                )}
+                              </span>
                               <span className={`font-mono font-medium ${theme.primaryText}`}>
                                 {selectedAttributes[option.name] || ''}
                               </span>
@@ -2103,8 +2329,9 @@ export const SofaSelector: React.FC = () => {
                             {option.type === 'color_swatch' ? (
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {option.values.map((val) => {
-                                  const isOptionActive = selectedAttributes[option.name] === val.code;
+                                  const isOptionActive = (selectedAttributes[option.name] || selectedAttributes['Color']) === val.code;
                                   const hexColor = val.metadata?.hex || '#999999';
+                                  const optPrice = getOptionPrice(option.name, val.code);
                                   return (
                                     <button
                                       key={val.code}
@@ -2113,7 +2340,7 @@ export const SofaSelector: React.FC = () => {
                                         e.stopPropagation();
                                         handleOptionChange(option.name, val.code);
                                       }}
-                                      title={`${val.label} (${hexColor})`}
+                                      title={`${val.label} (${hexColor})${optPrice ? ` • ${optPrice}` : ''}`}
                                       style={{ backgroundColor: hexColor }}
                                       className={`w-6 h-6 rounded-full border-2 transition-all cursor-pointer shadow-2xs touch-manipulation active:scale-95 ${
                                         isOptionActive
@@ -2127,7 +2354,9 @@ export const SofaSelector: React.FC = () => {
                             ) : (
                               <div className="flex items-center gap-1 flex-wrap">
                                 {option.values.map((val) => {
-                                  const isOptionActive = selectedAttributes[option.name] === val.code;
+                                  const sizeKey = isBed ? 'Size' : 'Variant';
+                                  const isOptionActive = (selectedAttributes[option.name] || (option.name === sizeKey ? selectedAttributes[sizeKey] : '')) === val.code;
+                                  const optPrice = getOptionPrice(option.name, val.code);
                                   return (
                                     <button
                                       key={val.code}
@@ -2136,13 +2365,17 @@ export const SofaSelector: React.FC = () => {
                                         e.stopPropagation();
                                         handleOptionChange(option.name, val.code);
                                       }}
-                                      className={`px-2 py-1 rounded-md text-[10px] font-medium border transition-all cursor-pointer touch-manipulation active:scale-95 ${
+                                      title={optPrice ? `${val.label} • ${optPrice}` : val.label}
+                                      className={`px-2 py-1 rounded-md text-[10px] font-medium border transition-all cursor-pointer touch-manipulation active:scale-95 flex items-center gap-1 ${
                                         isOptionActive
                                           ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
                                           : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
                                       }`}
                                     >
-                                      {val.label}
+                                      <span>{val.label}</span>
+                                      {optPrice && isOptionActive && (
+                                        <span className="text-[9px] opacity-90 font-mono">({optPrice})</span>
+                                      )}
                                     </button>
                                   );
                                 })}
@@ -2184,25 +2417,21 @@ export const SofaSelector: React.FC = () => {
         </div>
       )}
 
-      {/* LIVE FULLSCREEN LANDSCAPE CAMERA VIEWFINDER */}
+      {/* LIVE FULLSCREEN CAMERA VIEWFINDER (PORTRAIT & LANDSCAPE ADAPTIVE) */}
       {isCameraActive && (
         <div className="fixed inset-0 z-[9999] w-screen h-[100dvh] bg-black text-white flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
           {/* Main Fullscreen Video Viewport */}
           <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
-            {/* Widescreen Video Frame Container */}
-            <div
-              className={`relative flex items-center justify-center transition-all duration-300 ${
-                forceRotatedLandscape && isPortrait
-                  ? 'w-[100dvh] h-[100vw] rotate-90 origin-center'
-                  : 'w-full h-full'
-              }`}
-            >
+            {/* Natural Video Frame Container */}
+            <div className="relative w-full h-full flex items-center justify-center">
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className={`w-full h-full object-cover sm:object-contain transition-transform duration-200 ${
+                className={`w-full h-full ${
+                  isPortrait ? 'object-cover' : 'object-contain'
+                } transition-transform duration-200 ${
                   facingMode === 'user' ? 'scale-x-[-1]' : ''
                 }`}
                 style={{
@@ -2216,8 +2445,8 @@ export const SofaSelector: React.FC = () => {
                 <div className="absolute inset-0 bg-white z-40 animate-out fade-out duration-200 pointer-events-none" />
               )}
 
-              {/* Landscape Rule-of-Thirds Grid & Golden Ratio Framing Guides */}
-              <div className="absolute inset-4 sm:inset-10 pointer-events-none flex flex-col justify-between border-2 border-dashed border-white/20 rounded-2xl z-20">
+              {/* Natural Framing Guides & Rule of Thirds */}
+              <div className="absolute inset-4 sm:inset-8 pointer-events-none flex flex-col justify-between border-2 border-dashed border-white/20 rounded-2xl z-20">
                 {/* Horizontal rule of thirds */}
                 <div className="absolute inset-x-0 top-1/3 border-b border-white/10" />
                 <div className="absolute inset-x-0 bottom-1/3 border-b border-white/10" />
@@ -2234,7 +2463,7 @@ export const SofaSelector: React.FC = () => {
                 {/* Top framing metadata */}
                 <div className="flex items-center justify-between p-3 text-[11px] font-mono text-white/70">
                   <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
-                    [ 16:9 WIDESCREEN LANDSCAPE ]
+                    {isPortrait ? '[ PORTRAIT SENSOR ]' : '[ 16:9 WIDESCREEN ]'}
                   </span>
                   <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
                     {facingMode === 'environment' ? 'REAR SENSOR' : 'FRONT SENSOR'}
@@ -2242,47 +2471,27 @@ export const SofaSelector: React.FC = () => {
                 </div>
 
                 {/* Center Horizon Level Line */}
-                <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 flex items-center justify-between opacity-60">
-                  <div className="h-0.5 w-16 bg-amber-400/80 shadow-sm" />
-                  <div className="text-[10px] font-mono tracking-widest text-amber-300 uppercase px-3 py-0.5 bg-black/60 rounded-full border border-amber-400/30">
+                <div className="absolute inset-x-4 sm:inset-x-8 top-1/2 -translate-y-1/2 flex items-center justify-between opacity-70">
+                  <div className="h-0.5 w-12 sm:w-16 bg-amber-400/80 shadow-sm" />
+                  <div className="text-[10px] font-mono tracking-widest text-amber-300 uppercase px-3 py-0.5 bg-black/70 rounded-full border border-amber-400/30">
                     ALIGN {isBed ? 'BED' : 'SOFA'} LEVEL
                   </div>
-                  <div className="h-0.5 w-16 bg-amber-400/80 shadow-sm" />
+                  <div className="h-0.5 w-12 sm:w-16 bg-amber-400/80 shadow-sm" />
                 </div>
 
                 <div className="p-3 text-center">
                   <span className="text-[12px] text-white/90 font-medium bg-black/70 backdrop-blur-md py-1.5 px-4 rounded-full border border-white/20 shadow-lg">
-                    Fit entire {isBed ? 'bed' : 'sofa'} width horizontally inside frame
+                    Fit entire {isBed ? 'bed' : 'sofa'} horizontally inside frame
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Mobile Portrait Orientation Prompt */}
-            {isPortrait && !forceRotatedLandscape && (
-              <div className="absolute top-20 inset-x-4 z-30 flex justify-center pointer-events-auto">
-                <div className="bg-neutral-900/90 backdrop-blur-md border border-amber-500/40 text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 max-w-sm animate-pulse">
-                  <Smartphone className="w-5 h-5 text-amber-400 shrink-0 rotate-90" />
-                  <div className="text-left">
-                    <p className="text-xs font-semibold text-amber-300">Rotate phone to Landscape</p>
-                    <p className="text-[11px] text-white/75">Turn sideways for wide sofa/bed framing, or tap &ldquo;Force Landscape&rdquo;</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setForceRotatedLandscape(true)}
-                    className="ml-auto text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-black px-2.5 py-1 rounded-lg shrink-0 cursor-pointer"
-                  >
-                    Force
-                  </button>
-                </div>
-              </div>
-            )}
-
             {/* Camera loading indicator */}
             {isCameraLoading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-40 text-white space-y-3">
                 <div className="w-10 h-10 border-3 border-white/20 border-t-amber-400 rounded-full animate-spin" />
-                <p className="text-sm font-medium font-mono text-white/90">Starting Landscape Camera...</p>
+                <p className="text-sm font-medium font-mono text-white/90">Starting Camera...</p>
               </div>
             )}
 
@@ -2300,7 +2509,7 @@ export const SofaSelector: React.FC = () => {
                     }}
                     className="btn-pill-primary text-xs"
                   >
-                    Use Phone Camera App
+                    Use Native Camera App
                   </button>
                   <button
                     type="button"
@@ -2314,15 +2523,15 @@ export const SofaSelector: React.FC = () => {
             )}
 
             {/* TOP BAR CONTROLS (Floating Glass Header) */}
-            <div className="absolute top-4 inset-x-4 sm:inset-x-8 flex items-center justify-between z-30 pointer-events-auto">
-              <div className="flex items-center gap-2 bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15 text-white text-xs shadow-lg">
+            <div className="absolute top-4 inset-x-3 sm:inset-x-8 flex items-center justify-between z-30 pointer-events-auto gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 bg-black/70 backdrop-blur-md px-2.5 sm:px-3.5 py-1.5 rounded-full border border-white/15 text-white text-xs shadow-lg shrink-0">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="font-semibold tracking-wide">
                   Live {isBed ? 'Bed' : 'Sofa'} Camera
                 </span>
                 <span className="text-white/40 hidden sm:inline">|</span>
                 <span className="font-mono text-[11px] text-amber-300 hidden sm:inline">
-                  16:9 Landscape
+                  {isPortrait ? 'Portrait' : 'Landscape'}
                 </span>
               </div>
 
@@ -2332,39 +2541,22 @@ export const SofaSelector: React.FC = () => {
                 onClick={capturePhoto}
                 disabled={isCameraLoading}
                 aria-label="Capture Furniture Photo"
-                className="flex items-center gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full bg-white hover:bg-neutral-100 text-[#171717] shadow-2xl font-bold text-xs sm:text-sm transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer border-2 border-white/90 shrink-0"
+                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-neutral-100 text-[#171717] shadow-2xl font-bold text-xs sm:text-sm transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer border-2 border-white/90 shrink-0"
               >
-                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#171717] flex items-center justify-center text-white shrink-0 shadow-inner">
-                  <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#171717] flex items-center justify-center text-white shrink-0 shadow-inner">
+                  <Camera className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </div>
                 <span className="font-bold tracking-tight">Capture Photo</span>
               </button>
 
-              <div className="flex items-center gap-2">
-                {/* Mobile rotate toggle */}
-                {isPortrait && (
-                  <button
-                    onClick={() => setForceRotatedLandscape((prev) => !prev)}
-                    type="button"
-                    title={forceRotatedLandscape ? 'Reset Orientation' : 'Force Landscape View'}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium backdrop-blur-md border transition-all cursor-pointer ${
-                      forceRotatedLandscape
-                        ? 'bg-amber-500 text-black border-amber-400 font-bold'
-                        : 'bg-black/60 hover:bg-black/90 text-white border-white/20'
-                    }`}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{forceRotatedLandscape ? 'Landscape (Locked)' : 'Rotate'}</span>
-                  </button>
-                )}
-
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {/* Flip camera */}
                 {hasMultipleCameras && (
                   <button
                     onClick={toggleCameraFacing}
                     type="button"
                     title="Switch Camera (Front/Rear)"
-                    className="p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer shadow-lg"
+                    className="p-2 sm:p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer shadow-lg"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
@@ -2375,7 +2567,7 @@ export const SofaSelector: React.FC = () => {
                   onClick={stopCamera}
                   type="button"
                   title="Close Camera (Esc)"
-                  className="p-2.5 rounded-full bg-black/60 hover:bg-rose-600 text-white backdrop-blur-md border border-white/20 transition-all active:scale-90 cursor-pointer shadow-lg"
+                  className="p-2 sm:p-2.5 rounded-full bg-black/60 hover:bg-rose-600 text-white backdrop-blur-md border border-white/20 transition-all active:scale-90 cursor-pointer shadow-lg"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2397,9 +2589,24 @@ export const SofaSelector: React.FC = () => {
                 type="button"
                 onClick={capturePhoto}
                 disabled={isCameraLoading}
-                aria-label="Capture Landscape Photo"
-                className="w-20 h-20 rounded-full bg-white border-4 border-amber-400/80 shadow-2xl flex items-center justify-center group hover:scale-105 active:scale-90 transition-all duration-150 cursor-pointer"
+                aria-label="Capture Photo"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border-4 border-amber-400/80 shadow-2xl flex items-center justify-center group hover:scale-105 active:scale-90 transition-all duration-150 cursor-pointer"
               >
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#171717] group-hover:bg-[#ea580c] flex items-center justify-center transition-colors">
+                  <Camera className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  stopCamera();
+                  mobileCameraInputRef.current?.click();
+                }}
+                title="Use phone native camera app"
+                className="text-white/80 hover:text-white text-xs font-medium px-3 sm:px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 cursor-pointer transition-colors shadow-lg"
+              >
+                Native App
                 <div className="w-14 h-14 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
                   <Camera className="w-7 h-7 text-white" />
                 </div>

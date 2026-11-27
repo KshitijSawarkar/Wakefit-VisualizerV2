@@ -167,13 +167,17 @@ export const RoomUploader: React.FC = () => {
         setHasMultipleCameras(false);
       }
 
+      const isPort = typeof window !== 'undefined'
+        ? (window.innerHeight > window.innerWidth || window.matchMedia('(orientation: portrait)').matches)
+        : false;
+
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: facing },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
+            width: { ideal: isPort ? 1080 : 1920 },
+            height: { ideal: isPort ? 1920 : 1080 }
           },
           audio: false
         });
@@ -438,7 +442,7 @@ export const RoomUploader: React.FC = () => {
       {/* MODE 1: LIVE CAMERA VIEWFINDER */}
       {isCameraActive ? (
         <div className="relative rounded-2xl overflow-hidden border border-[#171717] bg-black shadow-lg">
-          <div className="relative aspect-[3/4] sm:aspect-16/10 md:aspect-16/10 w-full max-h-[70vh] sm:max-h-none overflow-hidden flex items-center justify-center bg-black">
+          <div className="relative aspect-[3/4] sm:aspect-[4/5] md:aspect-[3/4] lg:aspect-16/10 w-full max-h-[75dvh] overflow-hidden flex items-center justify-center bg-black">
             <video
               ref={videoRef}
               autoPlay
@@ -705,24 +709,24 @@ export const RoomUploader: React.FC = () => {
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 ${
+                className={`border-2 border-dashed rounded-xl p-4 sm:p-6 md:p-8 text-center transition-all flex flex-col items-center justify-center min-h-[200px] sm:min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 ${
                   isDragging
                     ? 'border-[#0070f3] bg-[#0070f3]/5'
                     : 'border-[#ebebeb] hover:border-[#171717] bg-[#ffffff]'
                 }`}
               >
-              <div className="w-12 h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-3 transition-transform group-hover:scale-105">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#fafafa] border border-[#ebebeb] flex items-center justify-center mb-2 sm:mb-3 transition-transform group-hover:scale-105">
                 {isProcessing ? (
-                  <RefreshCw className="w-5 h-5 text-[#0070f3] animate-spin" aria-hidden="true" />
+                  <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 text-[#0070f3] animate-spin" aria-hidden="true" />
                 ) : (
-                  <Camera className="w-5 h-5 text-[#171717]" aria-hidden="true" />
+                  <Camera className="w-4 h-4 sm:w-5 sm:h-5 text-[#171717]" aria-hidden="true" />
                 )}
               </div>
 
-              <p className="text-sm font-semibold text-[#171717] mb-1">
+              <p className="text-xs sm:text-sm font-semibold text-[#171717] mb-0.5 sm:mb-1">
                 {isProcessing ? 'Optimizing room image...' : `Add your ${roomTypeLabel} photo`}
               </p>
-              <p className="text-xs text-[#8f8f8f] max-w-sm mb-5">
+              <p className="text-[11px] sm:text-xs text-[#8f8f8f] max-w-sm mb-3 sm:mb-5">
                 Take a photo of your room, upload an image, or use our customizable studio space.
               </p>
 
@@ -733,7 +737,7 @@ export const RoomUploader: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSelectDummyRoom}
-                  className={`w-full sm:w-auto text-xs min-h-[42px] px-4 shadow-xs hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation ${
+                  className={`w-full sm:w-auto text-xs min-h-[38px] sm:min-h-[42px] px-3.5 sm:px-4 shadow-xs hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation ${
                     isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"
                   }`}
                   aria-label="Use custom wall color studio room"
@@ -745,7 +749,7 @@ export const RoomUploader: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => startCamera('environment')}
-                  className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[42px] px-4 shadow-xs cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
+                  className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[38px] sm:min-h-[42px] px-3.5 sm:px-4 shadow-xs cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
                   aria-label="Take live room photo using device camera"
                 >
                   <Camera className="w-3.5 h-3.5 text-[#171717]" aria-hidden="true" />
@@ -755,7 +759,7 @@ export const RoomUploader: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[42px] px-4 cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
+                  className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[38px] sm:min-h-[42px] px-3.5 sm:px-4 cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
                   aria-label="Browse room photos from computer"
                 >
                   <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" aria-hidden="true" />
@@ -763,7 +767,7 @@ export const RoomUploader: React.FC = () => {
                 </button>
               </div>
 
-              <span className="text-[11px] text-[#a1a1a1] mt-3">
+              <span className="text-[10px] sm:text-[11px] text-[#a1a1a1] mt-2 sm:mt-3">
                 Supports JPEG, PNG, or WebP. Drag &amp; drop or click to upload.
               </span>
             </div>
@@ -784,7 +788,7 @@ export const RoomUploader: React.FC = () => {
                 <div
                   role="radiogroup"
                   aria-label="Curated room presets"
-                  className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"
+                  className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-3"
                 >
                   {/* Card 1: Dummy Studio Room with Live Color Swatch */}
                   <div

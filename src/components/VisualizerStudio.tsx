@@ -194,7 +194,7 @@ export const VisualizerStudio: React.FC = () => {
   };
 
   return (
-    <section id="studio" className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 lg:px-8 py-6 sm:py-10 pb-12 lg:pb-10">
+    <section id="studio" className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 lg:px-8 py-3 sm:py-6 md:py-8 pb-12 lg:pb-10">
       {/* Screen Reader Live Region for Dynamic Announcements */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {statusAnnouncement}
@@ -270,13 +270,13 @@ export const VisualizerStudio: React.FC = () => {
               </div>
             </div>
           )}
-          {/* Integrated Mode Switcher & Step Navigation Bar (Tablet Responsive) */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#e9ecef] pb-4">
+          {/* Step Navigation Bar & Result Trigger */}
+          <div className="flex items-center justify-between gap-2 sm:gap-4 border-b border-[#e9ecef] pb-3">
             {/* Step Navigation Tabs */}
             <div
               role="tablist"
               aria-label="Studio Configuration Steps"
-              className="flex items-center gap-3 sm:gap-6 overflow-x-auto scrollbar-none pb-1 md:pb-0"
+              className="flex items-center gap-3 sm:gap-6 overflow-x-auto scrollbar-none"
             >
               {/* Step 1 Tab */}
               <button
@@ -286,7 +286,7 @@ export const VisualizerStudio: React.FC = () => {
                 aria-selected={activeStep === 1}
                 aria-controls="panel-step-1"
                 onClick={() => navigateToStep(1)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-sm ${
+                className={`flex items-center gap-1.5 sm:gap-2 pb-1.5 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-sm ${
                   activeStep === 1
                     ? theme.activeTab
                     : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
@@ -317,7 +317,7 @@ export const VisualizerStudio: React.FC = () => {
                 aria-selected={activeStep === 2}
                 aria-controls="panel-step-2"
                 onClick={() => navigateToStep(2)}
-                className={`flex items-center gap-2 pb-2 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-sm ${
+                className={`flex items-center gap-1.5 sm:gap-2 pb-1.5 text-xs font-semibold border-b-2 transition-all cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] rounded-sm ${
                   activeStep === 2
                     ? theme.activeTab
                     : 'border-transparent text-[#8f8f8f] hover:text-[#171717]'
@@ -350,11 +350,12 @@ export const VisualizerStudio: React.FC = () => {
             </div>
 
             {/* Mode Toggle Pills & Result Trigger */}
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {/* Mode Toggle visible ONLY on large desktop (lg+) to avoid duplicate stacking on mobile & portrait tablets */}
               <div
                 role="tablist"
                 aria-label="Visualizer Studio Type"
-                className={`inline-flex p-1 rounded-full border transition-colors ${
+                className={`hidden lg:inline-flex p-1 rounded-full border transition-colors ${
                   isBed ? 'bg-[#f5f2fb] border-[#ede7f6]' : 'bg-[#fff7ed] border-[#fed7aa]'
                 }`}
               >
@@ -392,7 +393,7 @@ export const VisualizerStudio: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => useVisualizerStore.getState().setViewResultDirectly(true)}
-                  className={`text-xs border bg-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition-all cursor-pointer touch-manipulation shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 ${
+                  className={`text-xs border bg-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition-all cursor-pointer touch-manipulation shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 ${
                     isBed
                       ? 'text-[#502880] border-[#ede7f6] hover:bg-[#f5f2fb]'
                       : 'text-[#ea580c] border-[#fed7aa] hover:bg-[#fff7ed]'
@@ -459,7 +460,7 @@ export const VisualizerStudio: React.FC = () => {
                   id="panel-step-1"
                   role="tabpanel"
                   aria-labelledby="tab-step-1"
-                  className={`hairline-card p-5 sm:p-6 bg-white space-y-5 rounded-2xl border shadow-sm transition-all animate-in fade-in duration-200 ${theme.cardBorder}`}
+                  className={`hairline-card p-3.5 sm:p-5 md:p-6 bg-white space-y-4 sm:space-y-5 rounded-2xl border shadow-sm transition-all animate-in fade-in duration-200 ${theme.cardBorder}`}
                 >
                   <div className="flex items-center justify-between border-b border-[#e9ecef] pb-3">
                     <div>
@@ -555,33 +556,33 @@ export const VisualizerStudio: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setIsMobilePreviewExpanded(!isMobilePreviewExpanded)}
-                        className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#fafafa] border border-[#ebebeb] min-w-0 flex-1 justify-center cursor-pointer touch-manipulation hover:bg-neutral-50"
+                        className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-[#fafafa] border border-[#ebebeb] min-w-0 flex-1 justify-center cursor-pointer touch-manipulation hover:bg-neutral-50 shadow-2xs"
                         title="Tap to expand or collapse room and furniture preview"
                       >
                         {roomImage && (
-                          <div className="w-6 h-6 rounded overflow-hidden border border-black/10 shrink-0">
+                          <div className="w-6 h-6 sm:w-7 sm:h-7 rounded overflow-hidden border border-black/10 shrink-0">
                             <img src={roomImage.dataUrl} alt="Room" className="w-full h-full object-cover" />
                           </div>
                         )}
                         <span className="text-[10px] text-neutral-400">•</span>
                         {selectedSofa ? (
-                          <div className="flex items-center gap-1 min-w-0">
-                            <div className="w-6 h-6 rounded bg-white border border-black/10 p-0.5 shrink-0 overflow-hidden">
+                          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded bg-white border border-black/10 p-0.5 shrink-0 overflow-hidden">
                               <img
                                 src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
                                 alt={selectedSofa.name}
                                 className="w-full h-full object-contain"
                               />
                             </div>
-                            <span className="text-[11px] font-bold text-[#171717] truncate max-w-[80px]">
+                            <span className="text-[11px] sm:text-xs font-bold text-[#171717] truncate max-w-[100px] xs:max-w-[150px] sm:max-w-[260px] md:max-w-[380px]">
                               {selectedSofa.name}
                             </span>
-                            <span className={`text-[10px] font-bold font-mono ${theme.primaryText}`}>
+                            <span className={`text-[10px] sm:text-xs font-bold font-mono ${theme.primaryText}`}>
                               {selectedSofa.price}
                             </span>
                           </div>
                         ) : (
-                          <span className="text-[10px] text-neutral-500 italic truncate">
+                          <span className="text-[10px] sm:text-xs text-neutral-500 italic truncate">
                             Pick a {itemLabel.toLowerCase()}
                           </span>
                         )}
@@ -1121,12 +1122,12 @@ export const VisualizerStudio: React.FC = () => {
       )}
       {/* Mobile Floating Bottom Action Bar (Convenient thumb-reach for one-handed operation) */}
       {activeStep === 2 && !viewResultDirectly && !isProcessing && (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#ebebeb] px-3.5 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] pb-safe transition-all animate-in slide-in-from-bottom-2">
-          <div className="flex items-center justify-between gap-3 max-w-md mx-auto">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#ebebeb] px-3.5 sm:px-6 py-2.5 sm:py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] pb-safe transition-all animate-in slide-in-from-bottom-2">
+          <div className="flex items-center justify-between gap-3 sm:gap-4 max-w-xl md:max-w-2xl mx-auto">
             {/* Left: Selected item thumbnail & details */}
             {selectedSofa ? (
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <div className="w-10 h-10 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs">
                   <img
                     src={selectedSofa.selectedVariant?.cutoutImage || selectedSofa.imageUrl}
                     alt={selectedSofa.name}
@@ -1134,16 +1135,21 @@ export const VisualizerStudio: React.FC = () => {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#171717] truncate leading-tight">
+                  <p className="text-xs sm:text-sm font-bold text-[#171717] truncate leading-tight">
                     {selectedSofa.name}
                   </p>
-                  <span className={`text-xs font-bold font-mono ${theme.primaryText}`}>
-                    {selectedSofa.price}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`text-xs sm:text-sm font-bold font-mono ${theme.primaryText}`}>
+                      {selectedSofa.price}
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-[#8f8f8f] truncate">
+                      {selectedSofa.selectedVariant?.attributes?.['Variant'] || selectedSofa.selectedVariant?.attributes?.['Size'] || ''}
+                    </span>
+                  </div>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-xs text-[#8f8f8f] min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-xs sm:text-sm text-[#8f8f8f] min-w-0 flex-1">
                 <Armchair className="w-4 h-4 text-neutral-400 shrink-0" />
                 <span className="truncate">Pick a {itemLabel.toLowerCase()} below</span>
               </div>
@@ -1154,11 +1160,11 @@ export const VisualizerStudio: React.FC = () => {
               type="button"
               onClick={handleGenerateClick}
               disabled={isProcessing || !roomImage || !selectedSofa}
-              className={`py-2.5 px-4 rounded-xl text-xs font-bold text-white shadow-md flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation transition-all min-h-[42px] shrink-0 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${theme.btnPrimary}`}
+              className={`py-2.5 sm:py-3 px-4 sm:px-6 rounded-xl text-xs sm:text-sm font-bold text-white shadow-md flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer touch-manipulation transition-all min-h-[42px] sm:min-h-[46px] shrink-0 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${theme.btnPrimary}`}
             >
-              <Sparkles className={`w-3.5 h-3.5 ${theme.sparkleColor}`} />
+              <Sparkles className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${theme.sparkleColor}`} />
               <span>Generate {itemLabel}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-white/80" />
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/80" />
             </button>
           </div>
         </div>

@@ -55,7 +55,7 @@ export const ResultViewer: React.FC = () => {
   const [showDimensions, setShowDimensions] = useState(false);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
-  const [sliderPos, setSliderPos] = useState(0); // Show full staged room by default so entire sofa is immediately visible
+  const [sliderPos, setSliderPos] = useState(100); // Show full staged room by default so entire sofa is immediately visible
   const [isDownloadingDimensions, setIsDownloadingDimensions] = useState(false);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [whatsAppSuccessMessage, setWhatsAppSuccessMessage] = useState<string | null>(null);
@@ -79,7 +79,7 @@ export const ResultViewer: React.FC = () => {
     setShowDimensions(next);
     analyticsTracker.setDimensionsVisible(next);
     if (next) {
-      setSliderPos(0); // Reveal full staged sofa when dimensions are on
+      setSliderPos(100); // Reveal full staged sofa when dimensions are on
     }
   };
 
@@ -343,14 +343,13 @@ export const ResultViewer: React.FC = () => {
           customerName: customerName || '',
           buyUrl
         })
-      }).catch(() => {});
+      }).catch(() => { });
 
       // 3. Open WhatsApp Web / App directly to their number with image & staging details
       const waUrl = `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(
-        `${messageText}\n\n📸 High-Res Staging Image: ${
-          result.resultImageUrl.startsWith('data:')
-            ? 'Generated in your active session'
-            : result.resultImageUrl
+        `${messageText}\n\n📸 High-Res Staging Image: ${result.resultImageUrl.startsWith('data:')
+          ? 'Generated in your active session'
+          : result.resultImageUrl
         }\n🛒 Order on Wakefit: ${buyUrl}`
       )}`;
 
@@ -514,7 +513,7 @@ export const ResultViewer: React.FC = () => {
           />
         </BeforeAfterSlider>
         <p className="text-center text-[11px] text-[#8f8f8f] mt-2">
-          ← Drag the vertical divider or use ← / → arrow keys to inspect the seamless spatial integration →
+          Move the horizontal slider below to compare your original room with the AI staged room
         </p>
       </div>
 
@@ -852,51 +851,52 @@ export const ResultViewer: React.FC = () => {
         hasVisualization={true}
       />
 
-      {/* Mobile Floating Action Bar for Instant One-Handed Conversion */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#ebebeb] px-3 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] pb-safe transition-all flex items-center justify-between gap-2 animate-in slide-in-from-bottom-2">
-        <button
-          type="button"
-          onClick={handleBackToSofaSelector}
-          className="p-2.5 rounded-xl border border-[#ebebeb] bg-white text-[#171717] shrink-0 touch-manipulation active:scale-95 min-h-[42px] min-w-[42px] flex items-center justify-center shadow-2xs"
-          title={`Back to ${itemLabel} Selector`}
-          aria-label={`Back to ${itemLabel} Selector`}
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-
-        {customerPhone && (
+      {/* Mobile & Tablet Portrait Floating Action Bar for Instant One-Handed Conversion */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#ebebeb] px-3.5 sm:px-6 py-2.5 sm:py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] pb-safe transition-all animate-in slide-in-from-bottom-2">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 max-w-xl md:max-w-2xl mx-auto w-full">
           <button
             type="button"
-            onClick={handleSendToWhatsApp}
-            disabled={isSendingWhatsApp}
-            className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 shadow-sm touch-manipulation active:scale-95 min-h-[42px]"
+            onClick={handleBackToSofaSelector}
+            className="p-2.5 sm:p-3 rounded-xl border border-[#ebebeb] bg-white text-[#171717] shrink-0 touch-manipulation active:scale-95 min-h-[42px] min-w-[42px] flex items-center justify-center shadow-2xs"
+            title={`Back to ${itemLabel} Selector`}
+            aria-label={`Back to ${itemLabel} Selector`}
           >
-            <Phone className="w-3.5 h-3.5" />
-            <span className="truncate">{isSendingWhatsApp ? 'Sending...' : 'WhatsApp'}</span>
+            <ArrowLeft className="w-4 h-4" />
           </button>
-        )}
 
-        <button
-          type="button"
-          onClick={handleDownload}
-          className="p-2.5 rounded-xl border border-[#ebebeb] bg-white text-[#171717] shrink-0 touch-manipulation active:scale-95 min-h-[42px] min-w-[42px] flex items-center justify-center shadow-2xs"
-          title="Download High-Res Render"
-          aria-label="Download High-Res Render"
-        >
-          <Download className="w-4 h-4" />
-        </button>
+          {customerPhone && (
+            <button
+              type="button"
+              onClick={handleSendToWhatsApp}
+              disabled={isSendingWhatsApp}
+              className="flex-1 py-2.5 sm:py-3 px-3 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 shadow-sm touch-manipulation active:scale-95 min-h-[42px]"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span className="truncate">{isSendingWhatsApp ? 'Sending...' : 'WhatsApp'}</span>
+            </button>
+          )}
 
-        <a
-          href={buyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 shadow-md touch-manipulation active:scale-95 min-h-[42px] ${
-            isBed ? 'bg-[#502880] hover:bg-[#381c5a]' : 'bg-[#ea580c] hover:bg-[#c2410c]'
-          }`}
-        >
-          <ShoppingBag className="w-3.5 h-3.5" />
-          <span className="truncate">Buy {selectedSofa.price}</span>
-        </a>
+          <button
+            type="button"
+            onClick={handleDownload}
+            className="p-2.5 sm:p-3 rounded-xl border border-[#ebebeb] bg-white text-[#171717] shrink-0 touch-manipulation active:scale-95 min-h-[42px] min-w-[42px] flex items-center justify-center shadow-2xs"
+            title="Download High-Res Render"
+            aria-label="Download High-Res Render"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+
+          <a
+            href={buyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-1.5 shadow-md touch-manipulation active:scale-95 min-h-[42px] ${isBed ? 'bg-[#502880] hover:bg-[#381c5a]' : 'bg-[#ea580c] hover:bg-[#c2410c]'
+              }`}
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span className="truncate">Buy {selectedSofa.price}</span>
+          </a>
+        </div>
       </div>
     </div>
   );

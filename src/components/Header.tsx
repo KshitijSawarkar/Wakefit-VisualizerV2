@@ -104,7 +104,7 @@ export const Header: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1 sm:gap-1.5">
-                <span className="font-bold text-xs sm:text-base text-[#171717] tracking-tight">
+                <span className="font-bold text-xs sm:text-base text-[#171717] tracking-tight whitespace-nowrap">
                   Wakefit Studio
                 </span>
                 <span
@@ -252,7 +252,7 @@ export const Header: React.FC = () => {
           {/* Catalog Admin Link (Accessible on both Mobile & Desktop) */}
           <Link
             href="/admin"
-            className="p-1.5 sm:px-2.5 sm:py-1.5 text-xs text-[#4d4d4d] hover:text-[#171717] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all shadow-2xs touch-manipulation min-h-[30px] sm:min-h-[36px] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
+            className="p-1 sm:px-2.5 sm:py-1.5 text-xs text-[#4d4d4d] hover:text-[#171717] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all shadow-2xs touch-manipulation min-h-[30px] sm:min-h-[36px] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
             title="Manage Sofa and Bed Catalog in Supabase"
             aria-label="Open Catalog Admin Dashboard"
           >
@@ -265,7 +265,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="p-1.5 sm:px-2.5 sm:py-1.5 touch-manipulation border border-[#ebebeb] bg-white hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all cursor-pointer min-h-[30px] sm:min-h-[36px] flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
+            className="p-1 sm:px-2.5 sm:py-1.5 touch-manipulation border border-[#ebebeb] bg-white hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all cursor-pointer min-h-[30px] sm:min-h-[36px] flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
             aria-label="Help & Support"
             title="Need help or have an issue? Contact support"
           >
@@ -277,7 +277,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="p-1.5 sm:px-2.5 sm:py-1.5 touch-manipulation border border-[#ebebeb] bg-white hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all cursor-pointer min-h-[30px] sm:min-h-[36px] flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
+            className="p-1 sm:px-2.5 sm:py-1.5 touch-manipulation border border-[#ebebeb] bg-white hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all cursor-pointer min-h-[30px] sm:min-h-[36px] flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
             aria-label="Settings and API Configuration"
             title="Visualizer Settings & API Keys"
           >
