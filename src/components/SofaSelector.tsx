@@ -9,7 +9,6 @@ import {
   Upload,
   Sparkles,
   X,
-  Layers,
   Camera,
   RotateCcw,
   AlertCircle,
@@ -62,7 +61,6 @@ export const SofaSelector: React.FC = () => {
   const [filterVariant, setFilterVariant] = useState<string>('all');
   const [filterVariantCategory, setFilterVariantCategory] = useState<string>('all');
   const [openVariantCategory, setOpenVariantCategory] = useState<string | null>(null);
-  const [activeConfigVariantCategory, setActiveConfigVariantCategory] = useState<string | null>(null);
   const [filterFabric, setFilterFabric] = useState<string>('all');
   const [filterColor, setFilterColor] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -371,7 +369,6 @@ export const SofaSelector: React.FC = () => {
     setFilterVariant('all');
     setFilterVariantCategory('all');
     setOpenVariantCategory(null);
-    setActiveConfigVariantCategory(null);
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
@@ -504,7 +501,6 @@ export const SofaSelector: React.FC = () => {
     setFilterVariant('all');
     setFilterVariantCategory('all');
     setOpenVariantCategory(null);
-    setActiveConfigVariantCategory(null);
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
@@ -1028,409 +1024,6 @@ export const SofaSelector: React.FC = () => {
           Step 2 of 2: Select & Customize {isBed ? 'Bed' : 'Sofa'}
         </span>
       </div>
-
-      {/* ACTIVE MODEL CONFIGURATOR (DYNAMIC VARIANT SELECTOR) */}
-      {selectedSofa && !customSofaImage && selectedSofa.options && selectedSofa.options.length > 0 && (
-        <div className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 animate-in fade-in duration-300 ${theme.configBg}`}>
-          {/* Bar Header with Dynamic Pricing */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
-            <div>
-              <div className="flex items-center gap-2">
-                <Layers className={`w-4 h-4 ${theme.primaryText}`} />
-                <span className="text-sm font-semibold text-[#171717]">
-                  Configure {selectedSofa.name}
-                </span>
-                {selectedSofa.sku && (
-                  <span className={`font-mono text-[10px] px-2 py-0.5 rounded border ${theme.chipBg}`}>
-                    SKU: <strong>{selectedSofa.sku}</strong>
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-[#8f8f8f] mt-0.5">
-                Select your preferred seating layout, fabric upholstery, and color
-              </p>
-            </div>
-
-            {/* Prominent Live Price & MRP */}
-            <div className={`flex items-center justify-between sm:justify-end gap-3 bg-white border px-3.5 py-1.5 rounded-xl shadow-2xs w-full sm:w-auto ${theme.softBorder}`}>
-              <div className="flex flex-col items-start sm:items-end">
-                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
-                  Configured Price
-                </span>
-                <div className="flex items-baseline gap-2">
-                  <span className={`text-lg sm:text-xl font-bold font-mono ${theme.primaryText}`}>
-                    {selectedSofa.price}
-                  </span>
-                  {selectedSofa.selectedVariant?.mrp && (
-                    <span className="text-xs text-[#8f8f8f] line-through font-mono">
-                      {selectedSofa.selectedVariant.mrp}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {(() => {
-                const disc = getDiscountInfo(selectedSofa.price, selectedSofa.selectedVariant?.mrp);
-                return disc ? (
-                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2 py-1 rounded-md shrink-0">
-                    {disc.pct}% OFF
-                  </span>
-                ) : null;
-              })()}
-            </div>
-          </div>
-
-          {/* Render Dynamic Options (Seating, Fabric, Colors) + Room Alignment */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {getFilteredOptions(selectedSofa, selectedAttributes).map((option) => {
-              return (
-                <div key={option.name} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
-                      {option.name}
-                      {option.name === 'Fabric' && option.values.length > 0 && (
-                        <span className="text-[10px] font-normal text-[#8f8f8f] normal-case ml-1.5">
-                          ({option.values.length} available)
-                        </span>
-                      )}
-                      {option.name === 'Color' && option.values.length > 0 && (
-                        <span className="text-[10px] font-normal text-[#8f8f8f] normal-case ml-1.5">
-                          ({option.values.length} available)
-                        </span>
-                      )}
-                    </span>
-                    <span className={`text-[11px] font-medium font-mono ${theme.primaryText}`}>
-                      {selectedAttributes[option.name] || ''}
-                    </span>
-                  </div>
-
-                  {option.type === 'color_swatch' ? (
-                    /* Color Swatch Circles with price preview in tooltip */
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      {option.values.map((val) => {
-                        const isOptionActive = selectedAttributes[option.name] === val.code;
-                        const hexColor = val.metadata?.hex || '#999999';
-                        const colorPrice = getOptionPrice(option.name, val.code);
-
-                        return (
-                          <button
-                            key={val.code}
-                            type="button"
-                            onClick={() => handleOptionChange(option.name, val.code)}
-                            title={`${val.label} (${hexColor})${colorPrice ? ` • ${colorPrice}` : ''}`}
-                            style={{ backgroundColor: hexColor }}
-                            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 transition-all flex items-center justify-center cursor-pointer shadow-xs touch-manipulation active:scale-95 ${isOptionActive
-                                ? `border-[#171717] ring-2 ${theme.primaryRing} scale-110`
-                                : 'border-white hover:scale-105'
-                              }`}
-                          >
-                            {isOptionActive && (
-                              <Check className="w-3.5 h-3.5 text-white drop-shadow-md stroke-[3]" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : !isBed && option.name === 'Variant' ? (
-                    /* Categorized Sofa Variant Selector with Interactive Category Tabs */
-                    (() => {
-                      const groups = groupVariantsByCategory(option.values.map((v) => v.code), false);
-                      const currentVal = selectedAttributes[option.name] || option.values[0]?.code;
-                      const activeCat = activeConfigVariantCategory || (currentVal ? categorizeVariant(currentVal, false) : groups[0]?.category);
-                      const activeGroup = groups.find((g) => g.category === activeCat) || groups[0];
-
-                      return (
-                        <div className="space-y-3 col-span-full">
-                          {/* If multiple categories exist for this sofa, show category tabs */}
-                          {groups.length > 1 && (
-                            <div className="flex items-center gap-1.5 flex-wrap pb-1.5 border-b border-[#ebebeb]">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8f8f8f] mr-1">
-                                Category:
-                              </span>
-                              {groups.map((grp) => {
-                                const isTabActive = activeGroup.category === grp.category;
-                                return (
-                                  <button
-                                    key={grp.category}
-                                    type="button"
-                                    onClick={() => setActiveConfigVariantCategory(grp.category)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
-                                      isTabActive
-                                        ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-2xs font-semibold`
-                                        : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
-                                    }`}
-                                  >
-                                    <span>{grp.label}</span>
-                                    <span
-                                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
-                                        isTabActive ? 'bg-white/25 text-white' : 'bg-[#e5e5e5] text-[#666666]'
-                                      }`}
-                                    >
-                                      {grp.variants.length}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {/* Options of the active category */}
-                          <div className="space-y-1.5">
-                            {groups.length > 1 && (
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373] block">
-                                {activeGroup.category} Options ({activeGroup.variants.length}):
-                              </span>
-                            )}
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {activeGroup.variants.map((vCode) => {
-                                const val = option.values.find((ov) => ov.code === vCode) || { label: vCode, code: vCode };
-                                const isOptionActive = selectedAttributes[option.name] === val.code;
-                                const optionPrice = getOptionPrice(option.name, val.code);
-
-                                return (
-                                  <button
-                                    key={val.code}
-                                    type="button"
-                                    onClick={() => {
-                                      handleOptionChange(option.name, val.code);
-                                      setActiveConfigVariantCategory(activeGroup.category);
-                                    }}
-                                    className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                                      isOptionActive
-                                        ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                                        : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                                    }`}
-                                  >
-                                    <span>{val.label}</span>
-                                    {optionPrice && (
-                                      <span
-                                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                                          isOptionActive
-                                            ? 'bg-white/25 text-white'
-                                            : 'bg-white text-[#171717] border border-[#ebebeb]'
-                                        }`}
-                                      >
-                                        {optionPrice}
-                                      </span>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()
-                  ) : (
-                    /* Standard Option Pills with live prices */
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {option.values.map((val) => {
-                        const isOptionActive = selectedAttributes[option.name] === val.code;
-                        const optionPrice = getOptionPrice(option.name, val.code);
-
-                        return (
-                          <button
-                            key={val.code}
-                            type="button"
-                            onClick={() => handleOptionChange(option.name, val.code)}
-                            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                              isOptionActive
-                                ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                                : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                            }`}
-                          >
-                            <span>{val.label}</span>
-                            {optionPrice && (
-                              <span
-                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                                  isOptionActive
-                                    ? 'bg-white/25 text-white'
-                                    : 'bg-white text-[#171717] border border-[#ebebeb]'
-                                }`}
-                              >
-                                {optionPrice}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Room Alignment Option */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
-                  Alignment
-                </span>
-                <span className={`text-[11px] font-medium font-mono capitalize ${theme.primaryText}`}>
-                  {alignment}
-                </span>
-              </div>
-
-              <div
-                role="radiogroup"
-                aria-label="Furniture room alignment"
-                className="flex items-center gap-1.5 flex-wrap"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={alignment === 'left'}
-                  onClick={() => setAlignment('left')}
-                  className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-98 ${
-                    alignment === 'left'
-                      ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                      : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                  }`}
-                  title="Align the sofa or bed with respect to the left side"
-                  aria-label="Align furniture to left side"
-                >
-                  <AlignLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Left</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={alignment === 'center'}
-                  onClick={() => setAlignment('center')}
-                  className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-98 ${
-                    alignment === 'center'
-                      ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                      : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                  }`}
-                  title="Align the sofa or bed with respect to center position"
-                  aria-label="Align furniture to center position"
-                >
-                  <AlignCenter className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Center</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={alignment === 'right'}
-                  onClick={() => setAlignment('right')}
-                  className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-98 ${
-                    alignment === 'right'
-                      ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                      : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                  }`}
-                  title="Align the sofa or bed with respect to right wall"
-                  aria-label="Align furniture to right wall"
-                >
-                  <AlignRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Right</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* If selected sofa has no complex variants, still render header & alignment option */}
-      {selectedSofa && !customSofaImage && (!selectedSofa.options || selectedSofa.options.length === 0) && (
-        <div className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 animate-in fade-in duration-300 ${theme.configBg}`}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebebeb] pb-3.5">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Layers className={`w-4 h-4 ${theme.primaryText}`} />
-                <span className="text-sm font-semibold text-[#171717]">
-                  Selected: {selectedSofa.name}
-                </span>
-                {selectedSofa.sku && (
-                  <span className={`font-mono text-[10px] px-2 py-0.5 rounded border ${theme.chipBg}`}>
-                    SKU: <strong>{selectedSofa.sku}</strong>
-                  </span>
-                )}
-                {(selectedSofa.selectedVariant?.product_url || selectedSofa.selectedVariant?.product_link || selectedSofa.product_url || selectedSofa.product_link) && (
-                  <a
-                    href={selectedSofa.selectedVariant?.product_url || selectedSofa.selectedVariant?.product_link || selectedSofa.product_url || selectedSofa.product_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
-                    title="View official product page on Wakefit"
-                  >
-                    <span>View Product</span>
-                    <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
-                )}
-              </div>
-              <p className="text-[11px] text-[#8f8f8f] mt-0.5">
-                {selectedSofa.fabric || selectedSofa.style} • {[selectedSofa.length, selectedSofa.width, selectedSofa.height].filter(Boolean).length > 0 ? `Dim: ${selectedSofa.length} L × ${selectedSofa.width} W × ${selectedSofa.height} H` : selectedSofa.dimensions}
-              </p>
-            </div>
-
-            <div className={`flex items-center gap-3 bg-white border px-3.5 py-1.5 rounded-xl shadow-2xs ${theme.softBorder}`}>
-              <div className="flex flex-col items-end">
-                <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
-                  Price
-                </span>
-                <span className={`text-lg sm:text-xl font-bold font-mono ${theme.primaryText}`}>
-                  {selectedSofa.price}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider block">
-                Room Alignment
-              </span>
-              <p className="text-[11px] text-[#8f8f8f]">
-                Position the {isBed ? 'bed' : 'sofa'} relative to room walls
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setAlignment('left')}
-                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                  alignment === 'left'
-                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                    : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                }`}
-                title="Align the sofa or bed with respect to the left side"
-              >
-                <AlignLeft className="w-3.5 h-3.5" />
-                <span>Left</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAlignment('center')}
-                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                  alignment === 'center'
-                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                    : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                }`}
-                title="Align the sofa or bed with respect to center position"
-              >
-                <AlignCenter className="w-3.5 h-3.5" />
-                <span>Center</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAlignment('right')}
-                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                  alignment === 'right'
-                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                    : `bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                }`}
-                title="Align the sofa or bed with respect to right wall"
-              >
-                <AlignRight className="w-3.5 h-3.5" />
-                <span>Right</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* If custom photo is active, show custom status bar with Alignment */}
       {customSofaImage && (
@@ -2300,9 +1893,19 @@ export const SofaSelector: React.FC = () => {
                           <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373]">
                             {isBed ? 'Bed Variants & Colors' : 'Sofa Variants & Colors'}:
                           </span>
-                          <span className={`text-[10px] font-mono font-bold ${theme.primaryText}`}>
-                            {selectedSofa.price}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-[10px] font-mono font-bold ${theme.primaryText}`}>
+                              {selectedSofa.price}
+                            </span>
+                            {(() => {
+                              const disc = getDiscountInfo(selectedSofa.price, selectedSofa.selectedVariant?.mrp);
+                              return disc ? (
+                                <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-1 py-0.2 rounded shrink-0">
+                                  {disc.pct}% OFF
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
                         </div>
 
                         {getFilteredOptions(selectedSofa, selectedAttributes).map((option) => (
@@ -2384,6 +1987,46 @@ export const SofaSelector: React.FC = () => {
                           </div>
                         ))}
 
+                        {/* Room Alignment */}
+                        <div className="space-y-1 pt-1.5 border-t border-[#f0f0f0]">
+                          <span className="text-[10px] font-semibold text-[#4d4d4d] block">Alignment:</span>
+                          <div className="flex items-center gap-1">
+                            {(['left', 'center', 'right'] as const).map((pos) => (
+                              <button
+                                key={pos}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setAlignment(pos);
+                                }}
+                                className={`flex-1 py-1 rounded-md text-[10px] font-medium border capitalize cursor-pointer transition-all ${
+                                  alignment === pos
+                                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
+                                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
+                                }`}
+                              >
+                                {pos}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Fallback inline menu when item has 0 complex variants */}
+                    {isSelected && selectedSofa && (!selectedSofa.options || selectedSofa.options.length === 0) && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="pt-3 mt-2 border-t border-[#ebebeb] space-y-2 text-left animate-in fade-in duration-200"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373]">
+                            {selectedSofa.name}:
+                          </span>
+                          <span className={`text-[10px] font-mono font-bold ${theme.primaryText}`}>
+                            {selectedSofa.price}
+                          </span>
+                        </div>
                         {/* Room Alignment */}
                         <div className="space-y-1 pt-1.5 border-t border-[#f0f0f0]">
                           <span className="text-[10px] font-semibold text-[#4d4d4d] block">Alignment:</span>
