@@ -366,59 +366,59 @@ export const ResultViewer: React.FC = () => {
   };
 
   return (
-    <div className="w-full hairline-card p-5 sm:p-7 bg-white space-y-6 shadow-sm">
+    <div className="w-full hairline-card p-4 sm:p-7 bg-white space-y-5 sm:space-y-6 shadow-sm pb-24 lg:pb-7">
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ebebeb] pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#ebebeb] pb-4">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={handleBackToSofaSelector}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#171717] hover:bg-neutral-800 text-white shadow-xs transition-all cursor-pointer touch-manipulation group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-[#171717] hover:bg-neutral-800 text-white shadow-xs transition-all cursor-pointer touch-manipulation group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 min-h-[36px]"
             title={`Back to ${itemLabel} Selector`}
             aria-label={`Return to ${itemLabel} selection`}
           >
-            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-            <span>← Back to {itemLabel} Selector</span>
+            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+            <span className="hidden xs:inline">← Back</span>
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-lg text-[#171717] leading-tight">
-                Photorealistic Staging Result
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <h3 className="font-bold text-base sm:text-lg text-[#171717] leading-tight truncate">
+                Staging Result
               </h3>
-              <span className="font-mono-eyebrow text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-[4px]">
-                Preserved 1:1
+              <span className="font-mono-eyebrow text-[8px] sm:text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 sm:px-2 py-0.5 rounded-[4px]">
+                1:1 Scale
               </span>
-              <span className={`font-mono-eyebrow text-[9px] px-2 py-0.5 rounded-[4px] border ${isBed ? "bg-indigo-50 text-indigo-800 border-indigo-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
-                {isBed ? "Bedroom" : "Living Room"}
+              <span className={`font-mono-eyebrow text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-0.5 rounded-[4px] border ${isBed ? "bg-indigo-50 text-indigo-800 border-indigo-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
+                {isBed ? "Bedroom" : "Living"}
               </span>
             </div>
-            <p className="text-xs text-[#8f8f8f]">
+            <p className="text-[11px] sm:text-xs text-[#8f8f8f] truncate">
               {selectedSofa.name} staged in {roomImage.name}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 self-end sm:self-auto">
           {customerPhone && (
             <button
               type="button"
               onClick={handleSendToWhatsApp}
               disabled={isSendingWhatsApp}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs touch-manipulation active:scale-95"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs touch-manipulation active:scale-95 min-h-[34px]"
               title={`Send this generated image to WhatsApp (+91 ${customerPhone})`}
             >
               <Phone className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{isSendingWhatsApp ? 'Sending...' : 'Send to WhatsApp'}</span>
+              <span>{isSendingWhatsApp ? 'Sending...' : 'WhatsApp'}</span>
             </button>
           )}
 
           <button
             onClick={handleShare}
-            className="btn-square-sm text-xs"
+            className="btn-square-sm text-xs min-h-[34px] px-2.5"
             title="Share staging link"
           >
             <Share2 className="w-3.5 h-3.5 text-[#4d4d4d]" />
-            <span className="hidden sm:inline">{copiedShare ? 'Copied Link' : 'Share'}</span>
+            <span className="hidden sm:inline">{copiedShare ? 'Copied' : 'Share'}</span>
           </button>
         </div>
       </div>
@@ -851,6 +851,53 @@ export const ResultViewer: React.FC = () => {
         mode={mode}
         hasVisualization={true}
       />
+
+      {/* Mobile Floating Action Bar for Instant One-Handed Conversion */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#ebebeb] px-3 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] pb-safe transition-all flex items-center justify-between gap-2 animate-in slide-in-from-bottom-2">
+        <button
+          type="button"
+          onClick={handleBackToSofaSelector}
+          className="p-2.5 rounded-xl border border-[#ebebeb] bg-white text-[#171717] shrink-0 touch-manipulation active:scale-95 min-h-[42px] min-w-[42px] flex items-center justify-center shadow-2xs"
+          title={`Back to ${itemLabel} Selector`}
+          aria-label={`Back to ${itemLabel} Selector`}
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+
+        {customerPhone && (
+          <button
+            type="button"
+            onClick={handleSendToWhatsApp}
+            disabled={isSendingWhatsApp}
+            className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 shadow-sm touch-manipulation active:scale-95 min-h-[42px]"
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <span className="truncate">{isSendingWhatsApp ? 'Sending...' : 'WhatsApp'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={handleDownload}
+          className="p-2.5 rounded-xl border border-[#ebebeb] bg-white text-[#171717] shrink-0 touch-manipulation active:scale-95 min-h-[42px] min-w-[42px] flex items-center justify-center shadow-2xs"
+          title="Download High-Res Render"
+          aria-label="Download High-Res Render"
+        >
+          <Download className="w-4 h-4" />
+        </button>
+
+        <a
+          href={buyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 shadow-md touch-manipulation active:scale-95 min-h-[42px] ${
+            isBed ? 'bg-[#502880] hover:bg-[#381c5a]' : 'bg-[#ea580c] hover:bg-[#c2410c]'
+          }`}
+        >
+          <ShoppingBag className="w-3.5 h-3.5" />
+          <span className="truncate">Buy {selectedSofa.price}</span>
+        </a>
+      </div>
     </div>
   );
 };

@@ -437,8 +437,8 @@ export const RoomUploader: React.FC = () => {
 
       {/* MODE 1: LIVE CAMERA VIEWFINDER */}
       {isCameraActive ? (
-        <div className="relative rounded-xl overflow-hidden border border-[#171717] bg-black shadow-lg">
-          <div className="relative aspect-4/3 sm:aspect-16/10 md:aspect-16/10 w-full overflow-hidden flex items-center justify-center bg-black">
+        <div className="relative rounded-2xl overflow-hidden border border-[#171717] bg-black shadow-lg">
+          <div className="relative aspect-[3/4] sm:aspect-16/10 md:aspect-16/10 w-full max-h-[70vh] sm:max-h-none overflow-hidden flex items-center justify-center bg-black">
             <video
               ref={videoRef}
               autoPlay
@@ -727,13 +727,13 @@ export const RoomUploader: React.FC = () => {
               </p>
 
               <div
-                className="flex flex-wrap items-center justify-center gap-2.5"
+                className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-2.5 w-full max-w-sm sm:max-w-none px-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   type="button"
                   onClick={handleSelectDummyRoom}
-                  className={`text-xs shadow-xs hover:shadow-md cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] ${
+                  className={`w-full sm:w-auto text-xs min-h-[42px] px-4 shadow-xs hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation ${
                     isBed ? "btn-pill-primary bg-[#1e1b4b] hover:bg-[#151238]" : "btn-pill-primary"
                   }`}
                   aria-label="Use custom wall color studio room"
@@ -745,7 +745,7 @@ export const RoomUploader: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => startCamera('environment')}
-                  className="btn-pill-secondary text-xs shadow-xs cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98]"
+                  className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[42px] px-4 shadow-xs cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
                   aria-label="Take live room photo using device camera"
                 >
                   <Camera className="w-3.5 h-3.5 text-[#171717]" aria-hidden="true" />
@@ -755,7 +755,7 @@ export const RoomUploader: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="btn-pill-secondary text-xs cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98]"
+                  className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[42px] px-4 cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
                   aria-label="Browse room photos from computer"
                 >
                   <Upload className="w-3.5 h-3.5 text-[#4d4d4d]" aria-hidden="true" />

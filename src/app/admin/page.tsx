@@ -1016,12 +1016,12 @@ export default function AdminPage() {
           </div>
         </div>
 
-        {/* Tab Buttons */}
-        <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2">
-          <div className="flex items-center gap-2">
+        {/* Tab Navigation & Action Bar (Responsive Mobile Horizontal Scroll) */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#ebebeb] pb-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none pb-1 lg:pb-0 touch-scroll-x">
             <button
               onClick={() => setActiveTab('variants')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'variants'
+              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'variants'
                 ? 'bg-[#171717] text-white shadow-xs'
                 : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
                 }`}
@@ -1032,7 +1032,7 @@ export default function AdminPage() {
 
             <button
               onClick={() => setActiveTab('models')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'models'
+              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'models'
                 ? 'bg-[#171717] text-white shadow-xs'
                 : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
                 }`}
@@ -1043,18 +1043,18 @@ export default function AdminPage() {
 
             <button
               onClick={() => setActiveTab('analytics')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'analytics'
+              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'analytics'
                 ? 'bg-[#171717] text-white shadow-xs'
                 : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
                 }`}
             >
               <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
-              <span>Customer Analytics & Segments</span>
+              <span>Customer Analytics</span>
             </button>
 
             <button
               onClick={() => setActiveTab('credentials')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'credentials'
+              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'credentials'
                 ? 'bg-[#171717] text-white shadow-xs'
                 : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
                 }`}
@@ -1064,7 +1064,7 @@ export default function AdminPage() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none pb-1 lg:pb-0 touch-scroll-x">
             <button
               type="button"
               onClick={() => setIsCsvModalOpen(true)}

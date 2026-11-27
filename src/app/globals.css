@@ -614,3 +614,47 @@ select {
   padding: 2px 6px;
   border: 1px solid #fde68a;
 }
+
+/* Mobile-Specific UX & Touch Optimizations */
+@media (max-width: 640px) {
+  /* Prevent iOS Safari from auto-zooming into inputs when tapped */
+  input[type="text"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="password"],
+  input[type="email"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Touch manipulation & tap highlight removal for mobile responsive feel */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safe Area Inset Support for Modern Mobile Devices (iOS & Android) */
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+}
+
+.pt-safe {
+  padding-top: max(8px, env(safe-area-inset-top, 8px));
+}
+
+.bottom-safe {
+  bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Smooth Touch Scrolling */
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.touch-scroll-x {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}

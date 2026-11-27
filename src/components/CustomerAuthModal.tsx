@@ -276,7 +276,7 @@ export const CustomerAuthModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto"
       onClick={() => {
         if (isAuthenticated) {
           setAuthModalOpen(false);
@@ -284,7 +284,7 @@ export const CustomerAuthModal: React.FC = () => {
       }}
     >
       <div
-        className="w-full max-w-md bg-white border border-[#ebebeb] rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 relative"
+        className="w-full max-w-md bg-white border border-[#ebebeb] rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 relative my-auto max-h-[92dvh] overflow-y-auto touch-scroll"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Accent Stripe */}
@@ -308,7 +308,7 @@ export const CustomerAuthModal: React.FC = () => {
           </button>
         )}
 
-        <div className="p-6 sm:p-7">
+        <div className="p-5 sm:p-7">
           {/* STEP 1: CUSTOMER PHONE & NAME INPUT */}
           {step === 'phone' && (
             <form onSubmit={handleProceedToEmployee} className="space-y-4">

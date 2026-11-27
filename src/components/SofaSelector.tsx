@@ -848,8 +848,8 @@ export const SofaSelector: React.FC = () => {
             </div>
 
             {/* Prominent Live Price & MRP */}
-            <div className={`flex items-center gap-3 bg-white border px-3.5 py-1.5 rounded-xl shadow-2xs ${theme.softBorder}`}>
-              <div className="flex flex-col items-end">
+            <div className={`flex items-center justify-between sm:justify-end gap-3 bg-white border px-3.5 py-1.5 rounded-xl shadow-2xs w-full sm:w-auto ${theme.softBorder}`}>
+              <div className="flex flex-col items-start sm:items-end">
                 <span className="text-[10px] uppercase font-semibold text-[#8f8f8f] tracking-wider">
                   Configured Price
                 </span>
@@ -867,7 +867,7 @@ export const SofaSelector: React.FC = () => {
               {(() => {
                 const disc = getDiscountInfo(selectedSofa.price, selectedSofa.selectedVariant?.mrp);
                 return disc ? (
-                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2 py-1 rounded-md">
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2 py-1 rounded-md shrink-0">
                     {disc.pct}% OFF
                   </span>
                 ) : null;
@@ -1324,8 +1324,8 @@ export const SofaSelector: React.FC = () => {
         {(!selectedSofa || showCatalogFilters || activeFilterCount > 0) && (
           <div className="space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
             {/* Category Filter Pills & Supabase Status Badge */}
-      <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 scrollbar-none">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1.5 scrollbar-none touch-scroll-x -mx-1 px-1">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {categories.map((cat) => {
             const count = cat.value === 'all'
               ? catalogItems.length
@@ -1338,7 +1338,7 @@ export const SofaSelector: React.FC = () => {
               <button
                 key={cat.value}
                 onClick={() => setActiveCategory(cat.value)}
-                className={`whitespace-nowrap text-xs px-4 py-2 sm:py-1.5 min-h-[36px] rounded-full font-medium transition-all cursor-pointer border ${
+                className={`whitespace-nowrap text-xs px-3.5 sm:px-4 py-2 sm:py-1.5 min-h-[38px] sm:min-h-[36px] rounded-full font-medium transition-all cursor-pointer border touch-manipulation active:scale-95 ${
                   activeCategory === cat.value ? theme.activePill : theme.inactivePill
                 }`}
               >
@@ -1353,7 +1353,7 @@ export const SofaSelector: React.FC = () => {
           <button
             type="button"
             onClick={() => startCamera('environment')}
-            className={`text-xs flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 bg-white cursor-pointer transition-colors shadow-2xs font-medium border ${theme.softBorder} ${theme.primaryText}`}
+            className={`text-xs flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 min-h-[36px] bg-white cursor-pointer transition-colors shadow-2xs font-medium border touch-manipulation ${theme.softBorder} ${theme.primaryText}`}
             title={`Snap live photo of any ${isBed ? 'bed' : 'sofa'}`}
           >
             <Camera className={`w-3.5 h-3.5 ${theme.primaryText}`} />
