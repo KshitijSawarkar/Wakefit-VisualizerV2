@@ -410,7 +410,7 @@ Return only the final edited image.`;
           promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'} (OpenAI Project ${projId} auto-staged via Simulated Studio)\n\n${alignmentPrompt}`,
           executionTimeMs: Date.now() - startTime,
           isMock: true,
-          fallbackNotice: `Your OpenAI project "${projId || 'default'}" does not currently have DALL-E 3 access or active credits. Room was seamlessly staged via Simulated Studio.`,
+          fallbackNotice: `OpenAI Project "${projId || 'default'}" credit balance is exhausted ($0 remaining). Add credits at platform.openai.com/settings/organization/billing or enter a funded API key in Settings (⚙️). Room was staged via Simulated Studio.`,
           dimensionEstimate: body.dimensionEstimate
         }, 200);
       }
