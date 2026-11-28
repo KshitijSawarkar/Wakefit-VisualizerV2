@@ -9,7 +9,6 @@ import {
   Sparkles,
   Camera,
   X,
-  RotateCcw,
   AlertCircle,
   Palette,
   Ruler,
@@ -30,43 +29,55 @@ interface SampleRoom {
 }
 
 const SAMPLE_ROOMS: SampleRoom[] = [
-  // Living rooms for Sofa Visualizer
+  // Normal looking front-facing Living rooms for Sofa Visualizer
   {
     id: 'sample-living-1',
-    name: 'Sunlit Minimalist Living Room',
+    name: 'Modern Minimalist Living Room',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80'
+    url: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80'
   },
   {
     id: 'sample-living-2',
-    name: 'Scandinavian Warm Lounge',
+    name: 'Contemporary Warm Living Room',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80'
+    url: 'https://images.unsplash.com/photo-1560448204-603b3fc33ddc?auto=format&fit=crop&w=1200&q=80'
   },
   {
     id: 'sample-living-3',
-    name: 'Contemporary Neutral Salon',
+    name: 'Nordic Apartment Lounge',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=80'
+    url: 'https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=1200&q=80'
   },
-  // Bedrooms for Bed Visualizer
+  {
+    id: 'sample-living-4',
+    name: 'Bright Sunlit Living Room',
+    category: 'living',
+    url: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=80'
+  },
+  // Normal looking front-facing Bedrooms for Bed Visualizer
   {
     id: 'sample-bedroom-1',
-    name: 'Japandi Serene Bedroom',
+    name: 'Classic Master Bedroom Suite',
     category: 'bedroom',
-    url: 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=80'
+    url: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80'
   },
   {
     id: 'sample-bedroom-2',
-    name: 'Modern Minimalist Suite',
+    name: 'Japandi Serene Bedroom',
+    category: 'bedroom',
+    url: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=1200&q=80'
+  },
+  {
+    id: 'sample-bedroom-3',
+    name: 'Bright Contemporary Bedroom',
     category: 'bedroom',
     url: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=80'
   },
   {
-    id: 'sample-bedroom-3',
-    name: 'Architectural Warm Bedroom',
+    id: 'sample-bedroom-4',
+    name: 'Cozy Neutral Bedroom',
     category: 'bedroom',
-    url: 'https://images.unsplash.com/photo-1540518614846-7ede433c4ef7?auto=format&fit=crop&w=1200&q=80'
+    url: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80'
   }
 ];
 
@@ -92,8 +103,6 @@ export const RoomUploader: React.FC = () => {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isCameraLoading, setIsCameraLoading] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
-  const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
 
   // Dummy Room states
@@ -148,7 +157,7 @@ export const RoomUploader: React.FC = () => {
   }, [stopCamera]);
 
   // Launch live camera viewfinder
-  const startCamera = async (facing: 'environment' | 'user' = facingMode) => {
+  const startCamera = async () => {
     stopCamera();
     setCameraError(null);
     setIsCameraLoading(true);
@@ -159,14 +168,6 @@ export const RoomUploader: React.FC = () => {
         throw new Error('Camera access is not supported by your current browser.');
       }
 
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const videoDevices = devices.filter((d) => d.kind === 'videoinput');
-        setHasMultipleCameras(videoDevices.length > 1);
-      } catch {
-        setHasMultipleCameras(false);
-      }
-
       const isPort = typeof window !== 'undefined'
         ? (window.innerHeight > window.innerWidth || window.matchMedia('(orientation: portrait)').matches)
         : false;
@@ -175,7 +176,7 @@ export const RoomUploader: React.FC = () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: facing },
+            facingMode: { ideal: 'environment' },
             width: { ideal: isPort ? 1080 : 1920 },
             height: { ideal: isPort ? 1920 : 1080 }
           },
@@ -201,13 +202,6 @@ export const RoomUploader: React.FC = () => {
           : 'Could not connect to camera hardware. You can upload a photo or use your phone camera.'
       );
     }
-  };
-
-  // Flip camera
-  const toggleCameraFacing = () => {
-    const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
-    setFacingMode(nextFacing);
-    startCamera(nextFacing);
   };
 
   // Capture instant photo from live video stream
@@ -241,10 +235,6 @@ export const RoomUploader: React.FC = () => {
     const ctx = canvas.getContext('2d');
 
     if (ctx) {
-      if (facingMode === 'user') {
-        ctx.translate(targetWidth, 0);
-        ctx.scale(-1, 1);
-      }
       ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
       const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
 
@@ -467,18 +457,8 @@ export const RoomUploader: React.FC = () => {
               <div className="flex items-center gap-1.5 shrink-0">
                 <div className="bg-white/10 text-white text-[11px] px-2 py-1 rounded-lg flex items-center gap-1.5 border border-white/10">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-mono text-[10px] uppercase tracking-wider hidden sm:inline">Live Camera</span>
+                  <span className="font-mono text-[10px] uppercase tracking-wider">Live Camera</span>
                 </div>
-                {hasMultipleCameras && (
-                  <button
-                    onClick={toggleCameraFacing}
-                    type="button"
-                    title="Flip Camera (Front/Rear)"
-                    className="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-transform active:scale-90 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                )}
               </div>
 
               {/* CENTER: CAMERA SHUTTER PLACED ABOVE FOR IMMEDIATE ACCESSIBILITY */}
@@ -495,16 +475,8 @@ export const RoomUploader: React.FC = () => {
                 <span className="font-bold tracking-tight">Capture Room</span>
               </button>
 
-              {/* Right: Native & Close */}
+              {/* Right: Close Camera */}
               <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => mobileCameraInputRef.current?.click()}
-                  title="Use phone native camera app"
-                  className="px-2 py-1 text-white/90 hover:text-white text-[11px] font-medium rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 transition-colors hidden md:inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Native App</span>
-                </button>
                 <button
                   onClick={stopCamera}
                   type="button"
@@ -520,7 +492,7 @@ export const RoomUploader: React.FC = () => {
             <div className="absolute inset-8 border border-white/20 rounded-lg pointer-events-none flex flex-col justify-between p-3">
               <div className="flex justify-between text-[10px] text-white/50 font-mono">
                 <span>[ ROOM LEVEL GUIDE ]</span>
-                <span>{facingMode === 'environment' ? 'REAR' : 'FRONT'}</span>
+                <span>ROOM CAMERA</span>
               </div>
               <div className="text-center text-[11px] text-white/70 font-medium bg-black/40 backdrop-blur-xs py-1 px-3 rounded-full mx-auto">
                 Align floor and main wall in frame
@@ -532,7 +504,7 @@ export const RoomUploader: React.FC = () => {
               <button
                 type="button"
                 onClick={stopCamera}
-                className="text-white/80 hover:text-white text-xs font-medium px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 cursor-pointer"
+                className="text-white/80 hover:text-white text-xs font-medium px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-md border border-white/10 cursor-pointer"
               >
                 Cancel
               </button>
@@ -547,15 +519,6 @@ export const RoomUploader: React.FC = () => {
                 <div className="w-12 h-12 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
                   <Camera className="w-6 h-6 text-white" />
                 </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => mobileCameraInputRef.current?.click()}
-                title="Use phone native camera app"
-                className="text-white/80 hover:text-white text-xs font-medium px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 hidden sm:block cursor-pointer"
-              >
-                Native App
               </button>
             </div>
           </div>
@@ -593,7 +556,7 @@ export const RoomUploader: React.FC = () => {
                     <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 flex items-center gap-1.5 sm:gap-2">
                       <button
                         type="button"
-                        onClick={() => startCamera('environment')}
+                        onClick={() => startCamera()}
                         className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium py-1.5 px-2.5 min-h-[36px]"
                       >
                         <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
@@ -748,7 +711,7 @@ export const RoomUploader: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => startCamera('environment')}
+                  onClick={() => startCamera()}
                   className="w-full sm:w-auto btn-pill-secondary text-xs min-h-[38px] sm:min-h-[42px] px-3.5 sm:px-4 shadow-xs cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-[0.98] touch-manipulation"
                   aria-label="Take live room photo using device camera"
                 >
@@ -788,7 +751,7 @@ export const RoomUploader: React.FC = () => {
                 <div
                   role="radiogroup"
                   aria-label="Curated room presets"
-                  className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-3"
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-2.5 sm:gap-3"
                 >
                   {/* Card 1: Dummy Studio Room with Live Color Swatch */}
                   <div
