@@ -19,8 +19,8 @@ function maskKey(key) {
 
 export async function onRequestPost(context) {
   try {
-    const body = await context.request.json();
-    const env = context.env || {};
+    const { request, env = {} } = context;
+    const body = await request.json();
     // Check both user-provided key and context.env (Cloudflare Pages environment)
     const rawUserKey = (body.userApiKey || '').trim();
     const rawEnvKey = (env.OPENAI_API_KEY || '').trim();
