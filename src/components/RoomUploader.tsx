@@ -29,55 +29,61 @@ interface SampleRoom {
 }
 
 const SAMPLE_ROOMS: SampleRoom[] = [
-  // Normal looking front-facing Living rooms for Sofa Visualizer
+  // Curated Living rooms for Sofa Visualizer from References (SofaNumImage)
   {
-    id: 'sample-living-1',
-    name: 'Modern Minimalist Living Room',
+    id: 'sample-sofa-1',
+    name: 'Sofa 1',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Sofa1image.jpg'
   },
   {
-    id: 'sample-living-2',
-    name: 'Contemporary Warm Living Room',
+    id: 'sample-sofa-2',
+    name: 'Sofa 2',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1560448204-603b3fc33ddc?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Sofa2Image.jpg'
   },
   {
-    id: 'sample-living-3',
-    name: 'Nordic Apartment Lounge',
+    id: 'sample-sofa-3',
+    name: 'Sofa 3',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Sofa3Images.jpg'
   },
   {
-    id: 'sample-living-4',
-    name: 'Bright Sunlit Living Room',
+    id: 'sample-sofa-4',
+    name: 'Sofa 4',
     category: 'living',
-    url: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=80'
-  },
-  // Normal looking front-facing Bedrooms for Bed Visualizer
-  {
-    id: 'sample-bedroom-1',
-    name: 'Classic Master Bedroom Suite',
-    category: 'bedroom',
-    url: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Sofa4Image.jpg'
   },
   {
-    id: 'sample-bedroom-2',
-    name: 'Japandi Serene Bedroom',
+    id: 'sample-sofa-5',
+    name: 'Sofa 5',
+    category: 'living',
+    url: '/rooms/sofa5Image.jpg'
+  },
+  // Curated Bedrooms for Bed Visualizer from References (BedNumImage)
+  {
+    id: 'sample-bed-1',
+    name: 'Bed 1',
     category: 'bedroom',
-    url: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Bed1Image.jpg'
   },
   {
-    id: 'sample-bedroom-3',
-    name: 'Bright Contemporary Bedroom',
+    id: 'sample-bed-2',
+    name: 'Bed 2',
     category: 'bedroom',
-    url: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Bed2Image.jpg'
   },
   {
-    id: 'sample-bedroom-4',
-    name: 'Cozy Neutral Bedroom',
+    id: 'sample-bed-3',
+    name: 'Bed 3',
     category: 'bedroom',
-    url: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80'
+    url: '/rooms/Bed3image.jpg'
+  },
+  {
+    id: 'sample-bed-4',
+    name: 'Bed 4',
+    category: 'bedroom',
+    url: '/rooms/Bed4Image.jpg'
   }
 ];
 
@@ -309,6 +315,7 @@ export const RoomUploader: React.FC = () => {
   // Handle Curated Sample Selection
   const handleSelectSample = (sample: SampleRoom) => {
     stopCamera();
+    // 1. Immediately set the room for instant UI responsiveness
     setRoomImage({
       id: sample.id,
       name: sample.name,
@@ -318,6 +325,36 @@ export const RoomUploader: React.FC = () => {
       isSample: true,
       isDummyRoom: false
     });
+
+    // 2. Load into canvas to convert to self-contained Base64 JPEG dataUrl and get actual natural dimensions
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const naturalW = img.naturalWidth || 1200;
+        const naturalH = img.naturalHeight || 800;
+        const canvas = document.createElement('canvas');
+        canvas.width = naturalW;
+        canvas.height = naturalH;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+          setRoomImage({
+            id: sample.id,
+            name: sample.name,
+            dataUrl: dataUrl,
+            width: naturalW,
+            height: naturalH,
+            isSample: true,
+            isDummyRoom: false
+          });
+        }
+      };
+      img.src = sample.url;
+    } catch {
+      // Direct sample.url already set above
+    }
   };
 
   // Apply Dummy Room with specific Wall Color
@@ -751,7 +788,7 @@ export const RoomUploader: React.FC = () => {
                 <div
                   role="radiogroup"
                   aria-label="Curated room presets"
-                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-2.5 sm:gap-3"
+                  className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 ${isBed ? 'lg:grid-cols-5' : 'lg:grid-cols-6'} gap-2.5 sm:gap-3`}
                 >
                   {/* Card 1: Dummy Studio Room with Live Color Swatch */}
                   <div

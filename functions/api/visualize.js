@@ -298,8 +298,8 @@ Return only the final edited image.`;
     const cleanApiKey = apiKey.replace(/^Bearer\s+/i, '').trim();
 
     const [roomBlob, sofaBlob] = await Promise.all([
-      toBlob(body.roomImage, 'room'),
-      toBlob(body.customSofaImage || body.sofaItem.imageUrl, isBed ? 'bed' : 'sofa')
+      toBlob(body.roomImage, 'room', request.url),
+      toBlob(body.customSofaImage || body.sofaItem.imageUrl, isBed ? 'bed' : 'sofa', request.url)
     ]);
 
     const model = env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst';
@@ -569,7 +569,7 @@ function detectImageMime(bytes, headerMime) {
   return null;
 }
 
-async function toBlob(src, label = 'furniture') {
+async function toBlob(src, label = 'furniture', originUrl = '') {
   if (!src) throw new Error(`Missing ${label} image source.`);
   const trimmed = src.trim();
 
@@ -649,6 +649,14 @@ async function toBlob(src, label = 'furniture') {
   let fetchUrl = sanitizeFurnitureImageUrl(trimmed);
   if (fetchUrl.includes('dropbox.com')) {
     fetchUrl = fetchUrl.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+  }
+  if (fetchUrl.startsWith('/') && originUrl) {
+    try {
+      const origin = new URL(originUrl).origin;
+      fetchUrl = new URL(fetchUrl, origin).toString();
+    } catch {
+      // ignore
+    }
   }
 
   const res = await fetch(fetchUrl, {

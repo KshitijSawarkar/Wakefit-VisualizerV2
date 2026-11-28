@@ -19,24 +19,80 @@ export async function onRequestGet(context) {
 
   const SAMPLE_ROOMS = [
     {
-      id: 'sample-room-1',
-      name: 'Sunlit Hardwood Living Room',
-      dataUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85',
+      id: 'sample-sofa-1',
+      name: 'Sofa 1',
+      category: 'living',
+      dataUrl: '/rooms/Sofa1image.jpg',
+      url: '/rooms/Sofa1image.jpg',
       isSample: true
     },
     {
-      id: 'sample-room-2',
-      name: 'Modern Industrial Loft',
-      dataUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=85',
+      id: 'sample-sofa-2',
+      name: 'Sofa 2',
+      category: 'living',
+      dataUrl: '/rooms/Sofa2Image.jpg',
+      url: '/rooms/Sofa2Image.jpg',
       isSample: true
     },
     {
-      id: 'sample-room-3',
-      name: 'Minimalist Bright Apartment',
-      dataUrl: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1200&q=85',
+      id: 'sample-sofa-3',
+      name: 'Sofa 3',
+      category: 'living',
+      dataUrl: '/rooms/Sofa3Images.jpg',
+      url: '/rooms/Sofa3Images.jpg',
+      isSample: true
+    },
+    {
+      id: 'sample-sofa-4',
+      name: 'Sofa 4',
+      category: 'living',
+      dataUrl: '/rooms/Sofa4Image.jpg',
+      url: '/rooms/Sofa4Image.jpg',
+      isSample: true
+    },
+    {
+      id: 'sample-sofa-5',
+      name: 'Sofa 5',
+      category: 'living',
+      dataUrl: '/rooms/sofa5Image.jpg',
+      url: '/rooms/sofa5Image.jpg',
+      isSample: true
+    },
+    {
+      id: 'sample-bed-1',
+      name: 'Bed 1',
+      category: 'bedroom',
+      dataUrl: '/rooms/Bed1Image.jpg',
+      url: '/rooms/Bed1Image.jpg',
+      isSample: true
+    },
+    {
+      id: 'sample-bed-2',
+      name: 'Bed 2',
+      category: 'bedroom',
+      dataUrl: '/rooms/Bed2Image.jpg',
+      url: '/rooms/Bed2Image.jpg',
+      isSample: true
+    },
+    {
+      id: 'sample-bed-3',
+      name: 'Bed 3',
+      category: 'bedroom',
+      dataUrl: '/rooms/Bed3image.jpg',
+      url: '/rooms/Bed3image.jpg',
+      isSample: true
+    },
+    {
+      id: 'sample-bed-4',
+      name: 'Bed 4',
+      category: 'bedroom',
+      dataUrl: '/rooms/Bed4Image.jpg',
+      url: '/rooms/Bed4Image.jpg',
       isSample: true
     }
   ];
+
+  const relevantRooms = SAMPLE_ROOMS.filter(r => (mode === 'bed' || mode === 'beds') ? r.category === 'bedroom' : r.category === 'living');
 
   let responseData;
   if (mode === 'sofa' || mode === 'sofas') {
@@ -44,14 +100,14 @@ export async function onRequestGet(context) {
       mode: 'sofa',
       totalModels: SOFA_CATALOG.length,
       items: SOFA_CATALOG,
-      sampleRooms: SAMPLE_ROOMS
+      sampleRooms: relevantRooms
     };
   } else if (mode === 'bed' || mode === 'beds') {
     responseData = {
       mode: 'bed',
       totalModels: BED_CATALOG.length,
       items: BED_CATALOG,
-      sampleRooms: SAMPLE_ROOMS
+      sampleRooms: relevantRooms
     };
   } else {
     responseData = {
