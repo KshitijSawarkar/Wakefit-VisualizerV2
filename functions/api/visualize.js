@@ -302,6 +302,11 @@ Return only the final edited image.`;
       toBlob(body.customSofaImage || body.sofaItem.imageUrl, isBed ? 'bed' : 'sofa', request.url)
     ]);
 
+    const roomExt = roomBlob.type === 'image/png' ? 'png' : 'jpg';
+    const sofaExt = sofaBlob.type === 'image/png' ? 'png' : 'jpg';
+    const safeRoomBlob = roomBlob.type === 'image/png' ? roomBlob : new Blob([await roomBlob.arrayBuffer()], { type: 'image/jpeg' });
+    const safeSofaBlob = sofaBlob.type === 'image/png' ? sofaBlob : new Blob([await sofaBlob.arrayBuffer()], { type: 'image/jpeg' });
+
     const candidateModels = [
       env.OPENAI_IMAGE_MODEL,
       'gpt-image-2.5-sunburst-2026-09-08',
@@ -382,23 +387,22 @@ Return only the final edited image.`;
       const errCode = resJson.error?.code || '';
       const keyPreview = maskKey(apiKey);
 
-      if (
+      const isQuota = (
         errCode === 'credit_balance_exhausted' ||
         errCode === 'insufficient_quota' ||
         errCode === 'billing_hard_limit_reached' ||
-        openaiRes.status === 402 ||
-        errMsg.toLowerCase().includes('does not exist') ||
-        errMsg.toLowerCase().includes('not found') ||
-        errCode === 'model_not_found'
-      ) {
-        console.warn(`[Visualize] OpenAI Project ${projId} lacks DALL-E 3 access or budget ($0). Automatically staging room via Simulated Studio.`);
+        openaiRes.status === 402
+      );
+
+      if (isQuota) {
+        console.warn(`[Visualize] OpenAI Project ${projId} credit balance exhausted.`);
         return json({
           success: true,
           resultImageUrl: candidateMockImage,
           promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'} (OpenAI Project ${projId} auto-staged via Simulated Studio)\n\n${alignmentPrompt}`,
           executionTimeMs: Date.now() - startTime,
           isMock: true,
-          fallbackNotice: `OpenAI Project "${projId || 'default'}" credit balance is exhausted ($0 remaining). Add credits at platform.openai.com/settings/organization/billing or enter a funded API key in Settings (⚙️). Room was staged via Simulated Studio.`,
+          fallbackNotice: `OpenAI Project "${projId || 'default'}" credit balance is exhausted. Please verify credits at platform.openai.com/settings/organization/billing or enter a funded API key in Settings (⚙️).`,
           dimensionEstimate: body.dimensionEstimate
         }, 200);
       }
