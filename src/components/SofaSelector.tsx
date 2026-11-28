@@ -77,8 +77,6 @@ export const SofaSelector: React.FC = () => {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isCameraLoading, setIsCameraLoading] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
-  const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [columnCount, setColumnCount] = useState(3);
@@ -189,7 +187,7 @@ export const SofaSelector: React.FC = () => {
   }, [stopCamera]);
 
   // Launch live camera viewfinder (responsive portrait or landscape)
-  const startCamera = async (facing: 'environment' | 'user' = facingMode) => {
+  const startCamera = async () => {
     stopCamera();
     setCameraError(null);
     setIsCameraLoading(true);
@@ -198,15 +196,6 @@ export const SofaSelector: React.FC = () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error('Camera access is not supported by your current browser.');
-      }
-
-      // Check available cameras
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const videoDevices = devices.filter((d) => d.kind === 'videoinput');
-        setHasMultipleCameras(videoDevices.length > 1);
-      } catch {
-        setHasMultipleCameras(false);
       }
 
       const isPort = typeof window !== 'undefined'
@@ -218,7 +207,7 @@ export const SofaSelector: React.FC = () => {
         // Adapt video constraints to match orientation
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: facing },
+            facingMode: { ideal: 'environment' },
             width: { ideal: isPort ? 1080 : 1920, min: 720 },
             height: { ideal: isPort ? 1920 : 1080, min: 720 },
             aspectRatio: isPort ? { ideal: 3 / 4 } : { ideal: 16 / 9 }
@@ -229,7 +218,7 @@ export const SofaSelector: React.FC = () => {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
-              facingMode: { ideal: facing }
+              facingMode: { ideal: 'environment' }
             },
             audio: false
           });
@@ -254,13 +243,6 @@ export const SofaSelector: React.FC = () => {
           : 'Could not connect to camera hardware. You can upload a photo or use your phone camera.'
       );
     }
-  };
-
-  // Flip between rear (environment) and front (user/webcam) camera
-  const toggleCameraFacing = () => {
-    const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
-    setFacingMode(nextFacing);
-    startCamera(nextFacing);
   };
 
   // Set custom item in visualizer store
@@ -311,10 +293,6 @@ export const SofaSelector: React.FC = () => {
 
     canvas.width = targetWidth;
     canvas.height = targetHeight;
-    if (facingMode === 'user') {
-      ctx.translate(targetWidth, 0);
-      ctx.scale(-1, 1);
-    }
     ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
 
     const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.90);
@@ -1208,7 +1186,7 @@ export const SofaSelector: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => startCamera('environment')}
+            onClick={() => startCamera()}
             className={`text-xs flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 min-h-[36px] bg-white cursor-pointer transition-colors shadow-2xs font-medium border touch-manipulation ${theme.softBorder} ${theme.primaryText}`}
             title={`Snap live photo of any ${isBed ? 'bed' : 'sofa'}`}
           >
@@ -1786,7 +1764,7 @@ export const SofaSelector: React.FC = () => {
                             <div className="flex items-center justify-center gap-2 pt-1 border-t border-[#ebebeb]">
                               <button
                                 type="button"
-                                onClick={() => startCamera('environment')}
+                                onClick={() => startCamera()}
                                 className={`btn-square-sm text-[11px] py-1 px-2.5 flex items-center gap-1 cursor-pointer font-medium ${theme.primaryText}`}
                               >
                                 <Camera className="w-3 h-3 text-[#0070f3]" />
@@ -1821,7 +1799,7 @@ export const SofaSelector: React.FC = () => {
                           <div className="flex flex-col sm:flex-row items-center gap-2 w-full max-w-[210px]">
                             <button
                               type="button"
-                              onClick={() => startCamera('environment')}
+                              onClick={() => startCamera()}
                               className={`w-full py-2 px-3 rounded-lg min-h-[40px] ${theme.primaryBg} hover:opacity-90 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all touch-manipulation`}
                             >
                               <Camera className="w-3.5 h-3.5" />
@@ -2142,9 +2120,7 @@ export const SofaSelector: React.FC = () => {
                 muted
                 className={`w-full h-full ${
                   isPortrait ? 'object-cover' : 'object-contain'
-                } transition-transform duration-200 ${
-                  facingMode === 'user' ? 'scale-x-[-1]' : ''
-                }`}
+                } transition-transform duration-200`}
                 style={{
                   maxHeight: '100dvh',
                   maxWidth: '100vw'
@@ -2177,7 +2153,7 @@ export const SofaSelector: React.FC = () => {
                     {isPortrait ? '[ PORTRAIT SENSOR ]' : '[ 16:9 WIDESCREEN ]'}
                   </span>
                   <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
-                    {facingMode === 'environment' ? 'REAR SENSOR' : 'FRONT SENSOR'}
+                    [ REAR CAMERA ]
                   </span>
                 </div>
 
@@ -2261,18 +2237,6 @@ export const SofaSelector: React.FC = () => {
               </button>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {/* Flip camera */}
-                {hasMultipleCameras && (
-                  <button
-                    onClick={toggleCameraFacing}
-                    type="button"
-                    title="Switch Camera (Front/Rear)"
-                    className="p-2 sm:p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md border border-white/20 transition-transform active:scale-90 cursor-pointer shadow-lg"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-                )}
-
                 {/* Close camera */}
                 <button
                   onClick={stopCamera}
@@ -2286,7 +2250,7 @@ export const SofaSelector: React.FC = () => {
             </div>
 
             {/* BOTTOM SHUTTER & CONTROLS BAR (Floating Pro Bar) */}
-            <div className="absolute bottom-6 inset-x-4 sm:inset-x-8 flex items-center justify-between sm:justify-center gap-4 sm:gap-12 z-30 pointer-events-auto">
+            <div className="absolute bottom-6 inset-x-4 sm:inset-x-8 flex items-center justify-center gap-6 sm:gap-12 z-30 pointer-events-auto">
               <button
                 type="button"
                 onClick={stopCamera}
@@ -2306,33 +2270,6 @@ export const SofaSelector: React.FC = () => {
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#171717] group-hover:bg-[#ea580c] flex items-center justify-center transition-colors">
                   <Camera className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  stopCamera();
-                  mobileCameraInputRef.current?.click();
-                }}
-                title="Use phone native camera app"
-                className="text-white/80 hover:text-white text-xs font-medium px-3 sm:px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 cursor-pointer transition-colors shadow-lg"
-              >
-                Native App
-                <div className="w-14 h-14 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
-                  <Camera className="w-7 h-7 text-white" />
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  stopCamera();
-                  mobileCameraInputRef.current?.click();
-                }}
-                title="Use phone native camera app"
-                className="text-white/80 hover:text-white text-xs font-medium px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 cursor-pointer transition-colors shadow-lg"
-              >
-                Native App
               </button>
             </div>
           </div>
