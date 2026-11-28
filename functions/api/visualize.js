@@ -302,90 +302,78 @@ Return only the final edited image.`;
       toBlob(body.customSofaImage || body.sofaItem.imageUrl, isBed ? 'bed' : 'sofa', request.url)
     ]);
 
-    const model = env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst';
-    const form = new FormData();
-    form.append('model', model);
-    form.append('prompt', promptUsed);
+    const candidateModels = [
+      env.OPENAI_IMAGE_MODEL,
+      'gpt-image-2.5-sunburst-2026-09-08',
+      'gpt-image-2',
+      'gpt-image-2.6-flare',
+      'gpt-image-2-2026-04-21',
+      'dall-e-3'
+    ].filter(Boolean);
 
-    const roomExt = roomBlob.type === 'image/png' ? 'png' : 'jpg';
-    const sofaExt = sofaBlob.type === 'image/png' ? 'png' : 'jpg';
-    const safeRoomBlob = roomBlob.type === 'image/png' ? roomBlob : new Blob([await roomBlob.arrayBuffer()], { type: 'image/jpeg' });
-    const safeSofaBlob = sofaBlob.type === 'image/png' ? sofaBlob : new Blob([await sofaBlob.arrayBuffer()], { type: 'image/jpeg' });
+    let openaiRes = null;
+    let resJson = null;
+    let orgId = 'unknown';
+    let projId = 'default';
 
-    // OpenAI /v1/images/edits array syntax for multiple input images: 'image[]'
-    form.append('image[]', safeRoomBlob, `room.${roomExt}`);
-    form.append('image[]', safeSofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
+    for (const m of candidateModels) {
+      console.log(`[Visualize] Attempting model: ${m}...`);
+      if (m === 'dall-e-3') {
+        try {
+          const dalleRes = await fetch('https://api.openai.com/v1/images/generations', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${cleanApiKey}`
+            },
+            body: JSON.stringify({
+              model: 'dall-e-3',
+              prompt: promptUsed.slice(0, 3950),
+              size: '1024x1024',
+              quality: 'standard'
+            })
+          });
+          const dalleJson = await dalleRes.json().catch(() => ({}));
+          orgId = dalleRes.headers.get('openai-organization') || orgId;
+          projId = dalleRes.headers.get('openai-project') || projId;
+          openaiRes = dalleRes;
+          resJson = dalleJson;
+          if (dalleRes.ok) break;
+        } catch (dalleErr) {
+          console.warn('[Visualize] DALL-E 3 error:', dalleErr);
+        }
+      } else {
+        const form = new FormData();
+        form.append('model', m);
+        form.append('prompt', promptUsed);
+        form.append('image[]', safeRoomBlob, `room.${roomExt}`);
+        form.append('image[]', safeSofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
+        form.append('size', matchSize(body.roomWidth, body.roomHeight));
+        form.append('quality', env.OPENAI_IMAGE_QUALITY || 'high');
 
-    form.append('size', matchSize(body.roomWidth, body.roomHeight));
-    form.append('quality', env.OPENAI_IMAGE_QUALITY || 'high');
-    // input_fidelity only exists on gpt-image-1.x; 2.x models are high-fidelity by default
-    if (model.startsWith('gpt-image-1')) form.append('input_fidelity', 'high');
+        try {
+          const res = await fetch('https://api.openai.com/v1/images/edits', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${cleanApiKey}` },
+            body: form
+          });
+          const json = await res.json().catch(() => ({}));
+          orgId = res.headers.get('openai-organization') || orgId;
+          projId = res.headers.get('openai-project') || projId;
+          openaiRes = res;
+          resJson = json;
+          console.log(`[OpenAI Model ${m} Status]:`, res.status, JSON.stringify(json));
+          if (res.ok) break;
 
-    let openaiRes = await fetch('https://api.openai.com/v1/images/edits', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${cleanApiKey}` },
-      body: form
-    });
-    let resJson = await openaiRes.json();
-    let orgId = openaiRes.headers.get('openai-organization') || 'unknown';
-    let projId = openaiRes.headers.get('openai-project') || 'default';
-
-    console.log('[OpenAI Response Status]:', openaiRes.status);
-    console.log(`[OpenAI Org/Proj]: Org: ${orgId}, Proj: ${projId}`);
-    console.log('[OpenAI Response Body]:', JSON.stringify(resJson));
-
-    // If sunburst model is not recognized or not available on this tier, gracefully fallback to gpt-image-1
-    if (!openaiRes.ok && (resJson.error?.message?.includes('model') || resJson.error?.message?.includes('not found') || openaiRes.status === 404)) {
-      console.log('[OpenAI Fallback] Retrying with gpt-image-1...');
-      const fallbackForm = new FormData();
-      fallbackForm.append('model', 'gpt-image-1');
-      fallbackForm.append('prompt', promptUsed);
-      fallbackForm.append('image[]', safeRoomBlob, `room.${roomExt}`);
-      fallbackForm.append('image[]', safeSofaBlob, `${isBed ? 'bed' : 'sofa'}.${sofaExt}`);
-      fallbackForm.append('size', matchSize(body.roomWidth, body.roomHeight));
-      fallbackForm.append('quality', 'high');
-      fallbackForm.append('input_fidelity', 'high');
-
-      const fallbackRes = await fetch('https://api.openai.com/v1/images/edits', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${cleanApiKey}` },
-        body: fallbackForm
-      });
-      openaiRes = fallbackRes;
-      resJson = await fallbackRes.json();
-      orgId = fallbackRes.headers.get('openai-organization') || orgId;
-      projId = fallbackRes.headers.get('openai-project') || projId;
-      console.log('[OpenAI Fallback Status]:', openaiRes.status);
-      console.log('[OpenAI Fallback Response Body]:', JSON.stringify(resJson));
-
-      // If neither custom model is available on user's API key tier, fallback to standard DALL-E 3
-      const isModelError = !openaiRes.ok && (
-        resJson.error?.message?.toLowerCase().includes('model') ||
-        resJson.error?.message?.toLowerCase().includes('not found') ||
-        resJson.error?.code === 'model_not_found' ||
-        openaiRes.status === 404
-      );
-
-      if (isModelError) {
-        console.log('[OpenAI Fallback] Retrying with standard DALL-E 3...');
-        const dalleRes = await fetch('https://api.openai.com/v1/images/generations', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${cleanApiKey}`
-          },
-          body: JSON.stringify({
-            model: 'dall-e-3',
-            prompt: promptUsed.slice(0, 3950),
-            size: '1024x1024',
-            quality: 'standard'
-          })
-        });
-        openaiRes = dalleRes;
-        resJson = await dalleRes.json();
-        orgId = dalleRes.headers.get('openai-organization') || orgId;
-        projId = dalleRes.headers.get('openai-project') || projId;
-        console.log('[DALL-E 3 Fallback Status]:', openaiRes.status);
+          const errMsg = json.error?.message || '';
+          const isModelMissing = res.status === 404 || errMsg.toLowerCase().includes('model') || errMsg.toLowerCase().includes('not found');
+          if (!isModelMissing) {
+            // Not a missing model error (e.g. quota, auth), stop trying other models
+            break;
+          }
+        } catch (fetchErr) {
+          console.warn(`[OpenAI Model ${m} Error]:`, fetchErr);
+        }
       }
     }
 

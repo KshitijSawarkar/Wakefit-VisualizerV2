@@ -57,7 +57,7 @@ export async function onRequestPost(context) {
       }, 401);
     }
 
-    // Step 2: Test real credit balance availability with a minimal 1-token test call
+    // Step 2: Test real credit balance availability with a minimal chat test call
     let quotaAvailable = true;
     let quotaExhausted = false;
     let quotaMessage = '';
@@ -103,8 +103,8 @@ export async function onRequestPost(context) {
         keyPreview,
         organization: orgId,
         project: projId,
-        message: `API Key authenticated successfully! OpenAI reports Project "${projId}" currently has a $0 spend limit or credit allocation pending.`,
-        detailedHelp: `Your key (${keyPreview}) belongs to Project "${projId}" under Organization "${orgId}". Even if you have a $7 balance on your OpenAI account, OpenAI Projects default to a $0 monthly budget limit. You can adjust this at platform.openai.com/settings/organization/limits or test immediately using Simulated Studio mode.`
+        message: `API Key authenticated successfully, but OpenAI reports: "${quotaMessage}". Project "${projId}" currently has a $0 spend limit or credit allocation pending.`,
+        detailedHelp: `Your key (${keyPreview}) is locked to Project "${projId}" under Organization "${orgId}". Even if your main OpenAI billing account has balance, OpenAI Projects have their own independent "Monthly Spend Limit". Please visit https://platform.openai.com/settings/organization/limits (or Project Settings -> Limits) to allocate budget to "${projId}".`
       }, 200);
     }
 
