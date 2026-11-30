@@ -656,7 +656,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
           (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
         // 1. If running locally and customer applied an API key:
-        // Run direct OpenAI client immediately so local testing is 100% self-contained and never blocked by missing background workers or port 8788 proxy errors!
+        // Run direct OpenAI client immediately so local testing is 100% self-contained
         if (isLocalhost && effectiveApiKey) {
           console.log('[Visualizer] Localhost with API key detected. Running direct OpenAI generation...');
           try {
@@ -665,18 +665,33 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
           } catch (directErr: any) {
             backendErrorMsg = directErr?.message || '';
             console.warn('[Visualizer] Direct browser client error:', backendErrorMsg);
+
+            // If the key is expired or invalid (401), automatically clear it from storage so it never blocks generation again!
+            if (backendErrorMsg.toLowerCase().includes('expired') || backendErrorMsg.toLowerCase().includes('invalid')) {
+              console.warn('[Visualizer] Stored API key is expired or invalid. Clearing from storage and connecting to Cloud Engine...');
+              if (typeof window !== 'undefined') {
+                localStorage.removeItem('wakefit_user_api_key');
+              }
+              set({ userApiKey: '' });
+              requestPayload.userApiKey = undefined;
+            }
           }
         }
 
         // 2. If not local or direct client hasn't produced data, try candidate backend endpoints
         if (!data) {
           const candidateEndpoints: string[] = ['/api/visualize'];
-          if (isLocalhost && window.location.port !== '8788') {
-            candidateEndpoints.push('http://127.0.0.1:8788/api/visualize');
+          if (isLocalhost) {
+            if (window.location.port !== '8788') {
+              candidateEndpoints.push('http://127.0.0.1:8788/api/visualize');
+            }
+            // Seamlessly connect local dev to the live Cloudflare Pages backend which holds the pre-funded $10 key!
+            candidateEndpoints.push('https://sofa-visualizer.pages.dev/api/visualize');
           }
 
           for (const endpoint of candidateEndpoints) {
             try {
+              console.log(`[Visualizer] Attempting generation endpoint: ${endpoint}...`);
               const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

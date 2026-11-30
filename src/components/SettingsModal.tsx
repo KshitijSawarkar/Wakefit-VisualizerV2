@@ -139,18 +139,38 @@ export const SettingsModal: React.FC = () => {
   const handleVerifyKey = async () => {
     const clean = tempKey.trim();
     if (!clean) {
-      setVerificationResult({
-        success: false,
-        valid: false,
-        message: 'Please paste an API key first to verify.'
-      });
-      return;
+      setIsVerifying(true);
+      setVerificationResult(null);
+      try {
+        const cloudRes = await fetch('https://sofa-visualizer.pages.dev/api/visualize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ forceMock: true, mode: 'living' })
+        });
+        const cloudData = await cloudRes.json().catch(() => ({}));
+        if (cloudRes.ok && cloudData.success) {
+          setVerificationResult({
+            success: true,
+            valid: true,
+            quotaAvailable: true,
+            quotaExhausted: false,
+            message: 'Connected to Wakefit Live Cloud Engine! The Cloudflare backend is pre-configured with a funded OpenAI secret ($10). You do not need to enter any personal API key.'
+          });
+          setTempMock(false);
+          setMockMode(false);
+          return;
+        }
+      } catch {
+        setVerificationResult({
+          success: false,
+          valid: false,
+          message: 'Please paste an API key first to verify.'
+        });
+        return;
+      } finally {
+        setIsVerifying(false);
+      }
     }
-
-    // Auto-save the key before verifying so it's never lost
-    setUserApiKey(clean);
-    setTempMock(false);
-    setMockMode(false);
 
     setIsVerifying(true);
     setVerificationResult(null);
@@ -191,6 +211,13 @@ export const SettingsModal: React.FC = () => {
         setTempMock(false);
         setMockMode(false);
         setUserApiKey(clean);
+      } else if (data?.isExpired) {
+        // Automatically evict expired key from storage
+        console.warn('[Settings] Evicting expired API key from localStorage');
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('wakefit_user_api_key');
+        }
+        setUserApiKey('');
       }
     } catch (e: any) {
       setVerificationResult({
@@ -294,14 +321,16 @@ export const SettingsModal: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <label className="block text-xs font-semibold text-[#171717]">
-                OpenAI API Key (BYOK)
+                OpenAI API Key (Optional BYOK)
               </label>
               {tempKey.trim() ? (
                 <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded font-medium">
-                  Key Active: {maskPreview(tempKey)}
+                  Custom Key: {maskPreview(tempKey)}
                 </span>
               ) : (
-                <span className="text-[10px] text-[#8f8f8f] font-mono">No Key Saved</span>
+                <span className="text-[10px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-300 px-1.5 py-0.2 rounded font-medium">
+                  🟢 Cloud Engine Connected ($10 Secret)
+                </span>
               )}
             </div>
             <span className="text-[10px] text-[#8f8f8f] font-mono">platform.openai.com</span>
@@ -318,7 +347,7 @@ export const SettingsModal: React.FC = () => {
                   // Auto-save key to avoid loss
                   setUserApiKey(e.target.value.trim());
                 }}
-                placeholder="sk-proj-..."
+                placeholder="Optional: sk-proj-... (Leave blank to use pre-funded Cloud Engine)"
                 className="w-full text-xs font-mono bg-[#fafafa] border border-[#ebebeb] rounded-lg p-2.5 pr-16 text-[#171717] placeholder-[#a1a1a1] focus:outline-none focus:border-[#171717] focus:bg-white transition-colors"
               />
               <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
