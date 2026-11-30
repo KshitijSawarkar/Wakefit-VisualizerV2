@@ -27,7 +27,7 @@ export class OpenAIVisualizerService implements IVisualizerService {
 
     if (!effectiveKey) {
       throw new Error(
-        'OpenAI API Key is missing. Please provide an active OpenAI API key in Settings (⚙️) or set OPENAI_API_KEY in your .env.local file.'
+        'AI Generation Service unavailable. Please retry or switch to Simulated Studio Mode.'
       );
     }
 

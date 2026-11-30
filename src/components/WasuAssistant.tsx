@@ -602,12 +602,12 @@ export const WasuAssistant: React.FC = () => {
     }
 
     // 9. API Keys & Settings
-    if (q.includes('api') || q.includes('key') || q.includes('openai') || q.includes('settings') || q.includes('token') || q.includes('credit')) {
+    if (q.includes('api') || q.includes('key') || q.includes('openai') || q.includes('settings') || q.includes('token') || q.includes('credit') || q.includes('engine')) {
       return {
-        text: `⚙️ **OpenAI API & Settings Configuration**:\n\n- The visualizer can run with the server-side Cloudflare API key or your custom OpenAI key.\n- To enter or change your personal OpenAI API Key, click the **Settings** gear icon in the top header.\n- In Settings, you can also toggle between Live OpenAI API mode and Simulated Studio Mode.`,
+        text: `⚙️ **Visualizer Studio Settings**:\n\n- The visualizer is powered by the **Wakefit AI Spatial Engine**.\n- You can toggle between **Live AI Generation** and instant **Simulated Studio Mode** anytime.\n- Click the **Settings** gear icon in the top header to adjust your studio preferences.`,
         actionButtons: [
           {
-            label: 'Open Settings',
+            label: 'Open Studio Settings',
             action: () => setSettingsOpen(true),
             icon: <Settings className="w-3 h-3" />
           }

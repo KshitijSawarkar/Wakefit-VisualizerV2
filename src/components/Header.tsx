@@ -297,8 +297,8 @@ export const Header: React.FC = () => {
             type="button"
             onClick={() => setSettingsOpen(true)}
             className="p-1 sm:px-2.5 sm:py-1.5 touch-manipulation border border-[#ebebeb] bg-white hover:border-[#171717] rounded-lg sm:rounded-[6px] transition-all cursor-pointer min-h-[30px] sm:min-h-[36px] flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95"
-            aria-label="Settings and API Configuration"
-            title="Visualizer Settings & API Keys"
+            aria-label="Visualizer Studio Settings"
+            title="Visualizer Studio Settings"
           >
             <Settings className="w-3.5 h-3.5 text-[#4d4d4d] shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline text-xs">Settings</span>

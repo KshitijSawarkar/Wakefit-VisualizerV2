@@ -255,6 +255,14 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
   setCustomPrompt: (prompt) => set({ customPrompt: prompt }),
   setUserApiKey: (key) => {
+    const isLocalhost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (!isLocalhost) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('wakefit_user_api_key');
+      }
+      set({ userApiKey: '' });
+      return;
+    }
     const cleanKey = (key || '').trim();
     if (typeof window !== 'undefined') {
       if (cleanKey) {
@@ -495,7 +503,12 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         set({ selectedSofa: cached[0] });
       }
 
-      const storedKey = (localStorage.getItem('wakefit_user_api_key') || '').trim();
+      const isLocalhost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      if (!isLocalhost && typeof window !== 'undefined') {
+        localStorage.removeItem('wakefit_user_api_key');
+      }
+
+      const storedKey = isLocalhost ? (localStorage.getItem('wakefit_user_api_key') || '').trim() : '';
       const storedMock = localStorage.getItem('wakefit_mock_mode');
       const storedPhone = (localStorage.getItem('wakefit_auth_phone') || '').trim();
       const storedName = (localStorage.getItem('wakefit_auth_name') || '').trim();
@@ -503,7 +516,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       const storedEmpName = (localStorage.getItem('wakefit_auth_emp_name') || '').trim();
       const storedEmpLocation = (localStorage.getItem('wakefit_auth_emp_location') || '').trim();
 
-      const envKey = (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+      const envKey = isLocalhost ? (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim() : '';
       const isPlaceholder = (k?: string | null) => !k || k === 'your_openai_api_key_here' || k.includes('your_actual_openai_api_key_here');
       const activeStoredKey = !isPlaceholder(storedKey) ? storedKey : '';
       const activeEnvKey = !isPlaceholder(envKey) ? envKey : '';
@@ -511,8 +524,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
 
       const isAuthed = Boolean(storedPhone && storedPhone.length >= 10 && storedEmpCode);
       set({
-        userApiKey: activeStoredKey || activeEnvKey,
-        isMockMode: storedMock !== null ? storedMock === 'true' : !hasAnyKey,
+        userApiKey: isLocalhost ? (activeStoredKey || activeEnvKey) : '',
+        isMockMode: storedMock !== null ? storedMock === 'true' : false,
         customerPhone: isAuthed ? storedPhone : null,
         customerName: isAuthed ? storedName || null : null,
         employeeCode: isAuthed ? storedEmpCode || null : null,
@@ -608,16 +621,19 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         }
       }
 
-      const envKey = (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+      const isLocalhost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      const envKey = isLocalhost ? (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim() : '';
       const isPlaceholder = (k?: string | null) => !k || k === 'your_openai_api_key_here' || k.includes('your_actual_openai_api_key_here');
-      const storedKey = typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') || '' : '';
+      const storedKey = isLocalhost && typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') || '' : '';
 
-      const effectiveApiKey = (
-        (!isPlaceholder(userApiKey) ? userApiKey : '') ||
-        (!isPlaceholder(storedKey) ? storedKey : '') ||
-        (!isPlaceholder(envKey) ? envKey : '') ||
-        ''
-      ).trim();
+      const effectiveApiKey = isLocalhost
+        ? (
+            (!isPlaceholder(userApiKey) ? userApiKey : '') ||
+            (!isPlaceholder(storedKey) ? storedKey : '') ||
+            (!isPlaceholder(envKey) ? envKey : '') ||
+            ''
+          ).trim()
+        : '';
 
       const parsedFurn = parseFurnitureDimensions(selectedSofa, mode === 'bed');
       const currentEstimate = get().dimensionEstimate;

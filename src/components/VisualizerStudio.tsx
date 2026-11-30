@@ -23,7 +23,8 @@ import {
   ExternalLink,
   Smartphone,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Settings
 } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
@@ -443,10 +444,10 @@ export const VisualizerStudio: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="btn-square-sm text-xs px-3.5 py-2 text-red-950 hover:text-black border-red-300 hover:border-red-500 bg-white flex items-center gap-1.5 cursor-pointer"
+                  className="btn-square-sm text-xs px-3.5 py-2 text-neutral-800 hover:text-black border-neutral-300 hover:border-black bg-white flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Key className="w-3.5 h-3.5 text-[#0070f3]" />
-                  <span>Configure API Key</span>
+                  <Settings className="w-3.5 h-3.5 text-[#171717]" />
+                  <span>Studio Settings</span>
                 </button>
               </div>
             </div>
