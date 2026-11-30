@@ -95,7 +95,7 @@ export async function onRequestPost(context) {
       return json({
         success: true,
         resultImageUrl: candidateMockImage,
-        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}\n\nIf the image uploaded from sofa selector or bed selector has multiple sofa or bed, then generate multiple sofas or beds in the image with exact multiple order.\n\n${alignmentPrompt}`,
+        promptUsed: `${isBed ? 'Mock Bed Visualization' : 'Mock Sofa Visualization'}${body.roomColor ? `\n\nCustom Wall Color: ${body.roomColor.name || body.roomColor.hex} (${body.roomColor.hex})` : ''}${body.floorColor ? `\n\nCustom Floor Color: ${body.floorColor.name || body.floorColor.hex} (${body.floorColor.hex})` : ''}\n\nIf the image uploaded from sofa selector or bed selector has multiple sofa or bed, then generate multiple sofas or beds in the image with exact multiple order.\n\n${alignmentPrompt}`,
         executionTimeMs: 1500,
         isMock: true,
         dimensionEstimate: body.dimensionEstimate
@@ -279,6 +279,10 @@ Return only the final edited image.`;
     if (body.roomColor && body.roomColor.hex) {
       const colorName = body.roomColor.name || body.roomColor.hex;
       promptUsed += `\n\n### CUSTOM ROOM WALL COLOR:\nThe room has custom painted walls in color: ${colorName} (${body.roomColor.hex}). Ensure the walls are smoothly painted in this exact ${colorName} wall paint tone with natural ambient lighting, subtle wall corner depth, and realistic reflections.`;
+    }
+    if (body.floorColor && body.floorColor.hex) {
+      const floorName = body.floorColor.name || body.floorColor.hex;
+      promptUsed += `\n\n### CUSTOM ROOM FLOOR COLOR & FINISH:\nThe room has custom flooring in color/finish: ${floorName} (${body.floorColor.hex}). Ensure the floor plane features realistic ${floorName} flooring with proper architectural perspective, subtle plank or tile seams, and natural surface reflections.`;
     }
     if (body.customPrompt && body.customPrompt.trim()) {
       promptUsed += `\n\n${body.customPrompt.trim()}`;

@@ -82,6 +82,10 @@ export interface RoomImage {
     hex: string;
     name: string;
   };
+  floorColor?: {
+    hex: string;
+    name: string;
+  };
   dimensionEstimate?: DimensionEstimate;
 }
 
@@ -105,6 +109,10 @@ export interface VisualizerRequest {
   sofaScale?: number; // Relative scale multiplier (e.g. 1.0)
   mode?: VisualizerMode;
   roomColor?: {
+    hex: string;
+    name: string;
+  };
+  floorColor?: {
     hex: string;
     name: string;
   };

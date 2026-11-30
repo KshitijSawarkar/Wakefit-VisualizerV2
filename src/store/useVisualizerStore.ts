@@ -620,6 +620,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         forceMock: get().isMockMode,
         mode,
         roomColor: roomImage.roomColor,
+        floorColor: roomImage.floorColor,
         dimensionEstimate: currentEstimate || undefined,
         furnitureWidthInches: parsedFurn.widthInches,
         furnitureWidthFormatted: parsedFurn.formatted

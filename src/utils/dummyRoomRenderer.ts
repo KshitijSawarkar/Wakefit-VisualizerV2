@@ -22,8 +22,60 @@ export const ROOM_COLOR_PRESETS: RoomColorPreset[] = [
 
 export const DEFAULT_DUMMY_COLOR = ROOM_COLOR_PRESETS[0]; // Warm Alabaster
 
+export interface FloorColorPreset {
+  name: string;
+  hex: string;
+  category: 'wood' | 'tile' | 'neutral' | 'dark';
+  description: string;
+}
+
+export const FLOOR_COLOR_PRESETS: FloorColorPreset[] = [
+  { name: 'Warm Natural Oak', hex: '#DEC6AE', category: 'wood', description: 'Scandinavian warm honey oak planks' },
+  { name: 'Light Bleached Ash', hex: '#E8E2D8', category: 'wood', description: 'Airy Nordic pale blonde wood' },
+  { name: 'Rich Smoked Walnut', hex: '#634832', category: 'wood', description: 'Deep luxurious dark walnut timber' },
+  { name: 'Golden Teak Wood', hex: '#C99758', category: 'wood', description: 'Classic rich amber teak grain' },
+  { name: 'Charcoal Espresso Oak', hex: '#3B332B', category: 'dark', description: 'Contemporary architectural espresso' },
+  { name: 'Modern Greige Timber', hex: '#B8AFA6', category: 'neutral', description: 'Subtle muted greige hardwood' },
+  { name: 'White Carrara Marble', hex: '#ECEAE4', category: 'tile', description: 'Pristine luminous Italian marble' },
+  { name: 'Light Beige Travertine', hex: '#DDD4C4', category: 'tile', description: 'Warm organic textured travertine' },
+  { name: 'Dark Slate Tile', hex: '#44484E', category: 'dark', description: 'Minimalist deep graphite slate tile' },
+  { name: 'Rustic Terracotta', hex: '#BA6D53', category: 'tile', description: 'Earthy Mediterranean terracotta pavers' },
+  { name: 'Polished Loft Concrete', hex: '#9E9C98', category: 'neutral', description: 'Industrial smooth architectural concrete' },
+  { name: 'Ebony Black Wood', hex: '#24201D', category: 'dark', description: 'Bold dramatic midnight ebony timber' }
+];
+
+export const DEFAULT_DUMMY_FLOOR_COLOR = FLOOR_COLOR_PRESETS[0]; // Warm Natural Oak (#DEC6AE)
+
+function parseHexColor(hex: string): { r: number; g: number; b: number } {
+  let clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    clean = clean.split('').map(c => c + c).join('');
+  }
+  const num = parseInt(clean, 16);
+  if (isNaN(num) || clean.length !== 6) {
+    return { r: 222, g: 198, b: 174 }; // Default to warm oak #DEC6AE
+  }
+  return {
+    r: (num >> 16) & 255,
+    g: (num >> 8) & 255,
+    b: num & 255
+  };
+}
+
+function clampRgb(val: number): number {
+  return Math.max(0, Math.min(255, Math.round(val)));
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return '#' + [r, g, b].map(x => {
+    const hex = clampRgb(x).toString(16);
+    return hex.length === 1 ? '0' + hex : hex;
+  }).join('');
+}
+
 interface DummyRoomOptions {
   colorHex: string;
+  floorColorHex?: string;
   mode: 'sofa' | 'bed';
   width?: number;
   height?: number;
@@ -35,6 +87,7 @@ interface DummyRoomOptions {
  */
 export function generateDummyRoomDataUrl({
   colorHex,
+  floorColorHex = DEFAULT_DUMMY_FLOOR_COLOR.hex,
   mode,
   width = 1200,
   height = 800
@@ -218,7 +271,7 @@ export function generateDummyRoomDataUrl({
   ctx.fill();
   ctx.restore();
 
-  // 5. HARDWOOD FLOORING
+  // 5. HARDWOOD / ARCHITECTURAL FLOORING
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(0, sideFloorY);
@@ -229,18 +282,27 @@ export function generateDummyRoomDataUrl({
   ctx.lineTo(0, height);
   ctx.closePath();
 
-  // Scandinavian warm oak wood gradient
+  // Compute adaptive realistic perspective floor gradient from floorColorHex
+  const rgb = parseHexColor(floorColorHex);
+  const luminance = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+  const isDarkFloor = luminance < 95;
+
+  const stop0 = rgbToHex(rgb.r * 1.07 + 6, rgb.g * 1.07 + 6, rgb.b * 1.07 + 4);
+  const stop1 = rgbToHex(rgb.r, rgb.g, rgb.b);
+  const stop2 = rgbToHex(rgb.r * 0.90, rgb.g * 0.90, rgb.b * 0.88);
+  const stop3 = rgbToHex(rgb.r * 0.78, rgb.g * 0.78, rgb.b * 0.76);
+
   const floorGrad = ctx.createLinearGradient(vpX, floorY, vpX, height);
-  floorGrad.addColorStop(0, '#E5D3BD');
-  floorGrad.addColorStop(0.35, '#DEC6AE');
-  floorGrad.addColorStop(0.75, '#CEB396');
-  floorGrad.addColorStop(1, '#BC9F80');
+  floorGrad.addColorStop(0, stop0);
+  floorGrad.addColorStop(0.35, stop1);
+  floorGrad.addColorStop(0.75, stop2);
+  floorGrad.addColorStop(1, stop3);
   ctx.fillStyle = floorGrad;
   ctx.fill();
 
   // Radiosity Wall Color Bounce on floor near baseboard
   const floorBounce = ctx.createLinearGradient(0, floorY, 0, floorY + 60);
-  floorBounce.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
+  floorBounce.addColorStop(0, 'rgba(0, 0, 0, 0.14)');
   floorBounce.addColorStop(1, 'transparent');
   ctx.fillStyle = floorBounce;
   ctx.fill();
@@ -251,7 +313,7 @@ export function generateDummyRoomDataUrl({
   const startX = -width * 0.2;
   const plankSpacing = floorWidthAtBottom / numPlanks;
 
-  ctx.strokeStyle = 'rgba(70, 50, 30, 0.12)';
+  ctx.strokeStyle = isDarkFloor ? 'rgba(0, 0, 0, 0.40)' : 'rgba(70, 50, 30, 0.12)';
   ctx.lineWidth = 1;
 
   for (let i = 0; i <= numPlanks; i++) {
@@ -262,17 +324,17 @@ export function generateDummyRoomDataUrl({
     ctx.stroke();
 
     // Subtle 1px highlight line next to plank groove
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.strokeStyle = isDarkFloor ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.15)';
     ctx.beginPath();
     ctx.moveTo(vpX + (bottomX - vpX) * 0.22 + 1, floorY);
     ctx.lineTo(bottomX + 1, height);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(70, 50, 30, 0.12)';
+    ctx.strokeStyle = isDarkFloor ? 'rgba(0, 0, 0, 0.40)' : 'rgba(70, 50, 30, 0.12)';
   }
 
   // Staggered horizontal plank butt joints
   const jointRows = [floorY + 45, floorY + 105, floorY + 180, floorY + 250];
-  ctx.strokeStyle = 'rgba(60, 45, 25, 0.10)';
+  ctx.strokeStyle = isDarkFloor ? 'rgba(0, 0, 0, 0.35)' : 'rgba(60, 45, 25, 0.10)';
   jointRows.forEach((rowY, idx) => {
     const rowT = (rowY - floorY) / (height - floorY);
     const rowWidth = (backRight - backLeft) + ((width - (backRight - backLeft)) * rowT);
@@ -297,8 +359,8 @@ export function generateDummyRoomDataUrl({
   ctx.lineTo(width * 0.25, height);
   ctx.closePath();
   const sunBeam = ctx.createLinearGradient(winBotX1, winBotY1, width * 0.6, height);
-  sunBeam.addColorStop(0, 'rgba(255, 255, 245, 0.20)');
-  sunBeam.addColorStop(0.5, 'rgba(255, 255, 240, 0.10)');
+  sunBeam.addColorStop(0, isDarkFloor ? 'rgba(255, 255, 245, 0.25)' : 'rgba(255, 255, 245, 0.20)');
+  sunBeam.addColorStop(0.5, isDarkFloor ? 'rgba(255, 255, 240, 0.12)' : 'rgba(255, 255, 240, 0.10)');
   sunBeam.addColorStop(1, 'transparent');
   ctx.fillStyle = sunBeam;
   ctx.fill();

@@ -17,7 +17,9 @@ import {
 import {
   generateDummyRoomDataUrl,
   DEFAULT_DUMMY_COLOR,
-  RoomColorPreset
+  RoomColorPreset,
+  DEFAULT_DUMMY_FLOOR_COLOR,
+  FloorColorPreset
 } from '@/utils/dummyRoomRenderer';
 import { WallColorPicker } from '@/components/WallColorPicker';
 
@@ -136,34 +138,46 @@ export const RoomUploader: React.FC = () => {
     };
   }, []);
 
-  // Dummy Room states
+  // Dummy Room states (Wall Paint & Floor Finish)
   const [dummyColor, setDummyColor] = useState<RoomColorPreset>(DEFAULT_DUMMY_COLOR);
+  const [dummyFloorColor, setDummyFloorColor] = useState<FloorColorPreset>(DEFAULT_DUMMY_FLOOR_COLOR);
   const [dummyRoomThumbnail, setDummyRoomThumbnail] = useState<string>('');
 
   const isBed = mode === 'bed';
   const roomTypeLabel = isBed ? 'bedroom' : 'living room';
   const relevantSamples = SAMPLE_ROOMS.filter(s => isBed ? s.category === 'bedroom' : s.category === 'living');
 
-  // Generate thumbnail preview for dummy room
+  // Generate thumbnail preview for dummy room with both wall & floor colors
   useEffect(() => {
     const thumb = generateDummyRoomDataUrl({
       colorHex: dummyColor.hex,
+      floorColorHex: dummyFloorColor.hex,
       mode: isBed ? 'bed' : 'sofa',
       width: 480,
       height: 320
     });
     setDummyRoomThumbnail(thumb);
-  }, [dummyColor.hex, isBed]);
+  }, [dummyColor.hex, dummyFloorColor.hex, isBed]);
 
-  // Synchronize dummyColor if roomImage has custom roomColor
+  // Synchronize dummyColor & dummyFloorColor if roomImage has custom roomColor / floorColor
   useEffect(() => {
-    if (roomImage?.isDummyRoom && roomImage.roomColor) {
-      setDummyColor({
-        name: roomImage.roomColor.name,
-        hex: roomImage.roomColor.hex,
-        category: 'neutral',
-        description: 'Selected Room Color'
-      });
+    if (roomImage?.isDummyRoom) {
+      if (roomImage.roomColor) {
+        setDummyColor({
+          name: roomImage.roomColor.name,
+          hex: roomImage.roomColor.hex,
+          category: 'neutral',
+          description: 'Selected Wall Color'
+        });
+      }
+      if (roomImage.floorColor) {
+        setDummyFloorColor({
+          name: roomImage.floorColor.name,
+          hex: roomImage.floorColor.hex,
+          category: 'wood',
+          description: 'Selected Floor Color'
+        });
+      }
     }
   }, [roomImage?.id]);
 
@@ -405,17 +419,30 @@ export const RoomUploader: React.FC = () => {
     }
   };
 
-  // Apply Dummy Room with specific Wall Color
-  const applyDummyRoomColor = (colorHex: string, colorName: string) => {
+  // Apply Dummy Room with specific Wall & Floor Colors
+  const applyDummyRoomColors = (
+    wallHex: string = roomImage?.roomColor?.hex || dummyColor.hex,
+    wallName: string = roomImage?.roomColor?.name || dummyColor.name,
+    floorHex: string = roomImage?.floorColor?.hex || dummyFloorColor.hex,
+    floorName: string = roomImage?.floorColor?.name || dummyFloorColor.name
+  ) => {
     setDummyColor({
-      name: colorName,
-      hex: colorHex,
+      name: wallName,
+      hex: wallHex,
       category: 'neutral',
       description: 'Custom Wall Color'
     });
 
+    setDummyFloorColor({
+      name: floorName,
+      hex: floorHex,
+      category: 'wood',
+      description: 'Custom Floor Color'
+    });
+
     const highResUrl = generateDummyRoomDataUrl({
-      colorHex,
+      colorHex: wallHex,
+      floorColorHex: floorHex,
       mode: isBed ? 'bed' : 'sofa',
       width: 1200,
       height: 800
@@ -423,31 +450,60 @@ export const RoomUploader: React.FC = () => {
 
     setRoomImage({
       id: `dummy-studio-room-${mode}`,
-      name: `Studio Room (${colorName})`,
+      name: `Studio Room (${wallName})`,
       dataUrl: highResUrl,
       width: 1200,
       height: 800,
       isSample: false,
       isDummyRoom: true,
       roomColor: {
-        hex: colorHex,
-        name: colorName
+        hex: wallHex,
+        name: wallName
+      },
+      floorColor: {
+        hex: floorHex,
+        name: floorName
       }
     });
+  };
+
+  const handleWallColorChange = (colorHex: string, colorName: string) => {
+    applyDummyRoomColors(
+      colorHex,
+      colorName,
+      roomImage?.floorColor?.hex || dummyFloorColor.hex,
+      roomImage?.floorColor?.name || dummyFloorColor.name
+    );
+  };
+
+  const handleFloorColorChange = (floorHex: string, floorName: string) => {
+    applyDummyRoomColors(
+      roomImage?.roomColor?.hex || dummyColor.hex,
+      roomImage?.roomColor?.name || dummyColor.name,
+      floorHex,
+      floorName
+    );
   };
 
   // Select Dummy Room Handler
   const handleSelectDummyRoom = () => {
     stopCamera();
-    applyDummyRoomColor(dummyColor.hex, dummyColor.name);
+    applyDummyRoomColors(
+      dummyColor.hex,
+      dummyColor.name,
+      dummyFloorColor.hex,
+      dummyFloorColor.name
+    );
   };
 
   // Re-generate Dummy Room if visualizer mode changes (sofa <-> bed)
   useEffect(() => {
     if (roomImage?.isDummyRoom) {
-      applyDummyRoomColor(
+      applyDummyRoomColors(
         roomImage.roomColor?.hex || dummyColor.hex,
-        roomImage.roomColor?.name || dummyColor.name
+        roomImage.roomColor?.name || dummyColor.name,
+        roomImage.floorColor?.hex || dummyFloorColor.hex,
+        roomImage.floorColor?.name || dummyFloorColor.name
       );
     }
   }, [mode]);
@@ -739,12 +795,15 @@ export const RoomUploader: React.FC = () => {
                   </div>
                 </div>
 
-                {/* DUMMY ROOM WALL COLOR PICKER PANEL */}
+                {/* DUMMY ROOM WALL & FLOOR COLOR PICKER PANEL */}
                 {roomImage.isDummyRoom && (
                   <WallColorPicker
                     currentColorHex={roomImage.roomColor?.hex || dummyColor.hex}
                     currentColorName={roomImage.roomColor?.name || dummyColor.name}
-                    onColorChange={applyDummyRoomColor}
+                    onColorChange={handleWallColorChange}
+                    currentFloorColorHex={roomImage.floorColor?.hex || dummyFloorColor.hex}
+                    currentFloorColorName={roomImage.floorColor?.name || dummyFloorColor.name}
+                    onFloorColorChange={handleFloorColorChange}
                   />
                 )}
 
@@ -920,7 +979,7 @@ export const RoomUploader: React.FC = () => {
                     role="radio"
                     tabIndex={0}
                     aria-checked={isDummyActive}
-                    aria-label={`Custom Color Studio Room: ${dummyColor.name}`}
+                    aria-label={`Custom Color Studio Room: Wall ${dummyColor.name}, Floor ${dummyFloorColor.name}`}
                     onClick={handleSelectDummyRoom}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -952,7 +1011,7 @@ export const RoomUploader: React.FC = () => {
                       {/* Tag Badge */}
                       <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/75 backdrop-blur-xs text-white rounded text-[9px] font-medium flex items-center gap-1">
                         <Palette className="w-2.5 h-2.5 text-amber-300" />
-                        <span>Custom Color</span>
+                        <span>Custom Studio</span>
                       </div>
 
                       {isDummyActive && (
@@ -961,13 +1020,23 @@ export const RoomUploader: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Active Color Pill */}
-                      <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1 bg-white/95 backdrop-blur-xs px-1.5 py-0.5 rounded text-[9px] font-mono border border-black/10 shadow-xs">
-                        <span
-                          className="w-2 h-2 rounded-full border border-black/15 shrink-0"
-                          style={{ backgroundColor: dummyColor.hex }}
-                        />
-                        <span className="truncate max-w-[80px]">{dummyColor.name}</span>
+                      {/* Active Wall & Floor Color Pill */}
+                      <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1.5 bg-white/95 backdrop-blur-xs px-1.5 py-0.5 rounded text-[9px] font-mono border border-black/10 shadow-xs">
+                        <span className="flex items-center gap-1" title={`Wall: ${dummyColor.name}`}>
+                          <span
+                            className="w-2 h-2 rounded-full border border-black/15 shrink-0"
+                            style={{ backgroundColor: dummyColor.hex }}
+                          />
+                          <span className="truncate max-w-[40px]">{dummyColor.name}</span>
+                        </span>
+                        <span className="text-[#a3a3a3]">/</span>
+                        <span className="flex items-center gap-1" title={`Floor: ${dummyFloorColor.name}`}>
+                          <span
+                            className="w-2 h-2 rounded-full border border-black/15 shrink-0"
+                            style={{ backgroundColor: dummyFloorColor.hex }}
+                          />
+                          <span className="truncate max-w-[40px]">{dummyFloorColor.name}</span>
+                        </span>
                       </div>
                     </div>
 
@@ -976,7 +1045,7 @@ export const RoomUploader: React.FC = () => {
                         🎨 {isBed ? "Bedroom Studio" : "Living Studio"}
                       </p>
                       <span className="text-[10px] text-[#0070f3] font-medium shrink-0">
-                        {isDummyActive ? 'Active' : 'Pick Color'}
+                        {isDummyActive ? 'Active' : 'Pick Colors'}
                       </span>
                     </div>
                   </div>

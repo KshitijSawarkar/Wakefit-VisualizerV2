@@ -952,7 +952,7 @@ export const VisualizerStudio: React.FC = () => {
                         />
                         <span className="absolute bottom-1.5 left-1.5 bg-black/70 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded font-medium">
                           {roomImage.isDummyRoom
-                            ? `Studio (${roomImage.roomColor?.name || 'Custom Color'})`
+                            ? `Studio (${roomImage.roomColor?.name || 'Wall'}${roomImage.floorColor ? ` + ${roomImage.floorColor.name}` : ''})`
                             : roomImage.isSample
                               ? isBed ? 'Curated Bedroom' : 'Curated Living Room'
                               : 'Customer Photo'}

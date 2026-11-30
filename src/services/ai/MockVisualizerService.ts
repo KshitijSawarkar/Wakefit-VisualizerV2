@@ -69,12 +69,13 @@ export class MockVisualizerService implements IVisualizerService {
     }
 
     const colorClause = request.roomColor ? ` Custom Wall Color: ${request.roomColor.name || request.roomColor.hex} (${request.roomColor.hex}).` : '';
+    const floorClause = request.floorColor ? ` Custom Floor Color: ${request.floorColor.name || request.floorColor.hex} (${request.floorColor.hex}).` : '';
 
     const multipleClause = ' If the image uploaded from sofa selector or bed selector has multiple sofa or bed, generate multiple sofas or beds into the image with exact multiple order.';
 
     const promptUsed = isBed
-      ? `Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}.${colorClause} Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.${multipleClause}${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`
-      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}.${colorClause} Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${multipleClause}${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`;
+      ? `Place this Bed image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}.${colorClause}${floorClause} Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded bed.${multipleClause}${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`
+      : `Place this sofa image ("${request.sofaItem.name}", ${request.sofaItem.style}, color ${request.sofaItem.colors?.join(', ') || 'as shown'}) into the uploaded room image, ${placementText}.${colorClause}${floorClause} Enhance the aesthetics of the customer's uploaded room image by adding tasteful home decor and styling elements while preserving the original room and the exact appearance of the uploaded sofa.${multipleClause}${request.customPrompt ? ` ${request.customPrompt}` : ''}\n\n${alignmentPrompt}`;
 
     return {
       success: true,

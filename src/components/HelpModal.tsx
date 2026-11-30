@@ -109,7 +109,7 @@ ${furnitureUrl ? `- Product Link: ${furnitureUrl}` : ''}
 ${furnitureImageUrl && !furnitureImageUrl.startsWith('data:') ? `- Furniture Image URL: ${furnitureImageUrl}` : ''}
 
 --- AUTO-INCLUDED IMAGES ---
-1. Customer Room Photo: ${hasRoom ? `Included (${roomImage?.width || 'auto'}x${roomImage?.height || 'auto'}${roomImage?.roomColor ? `, Wall Color: ${roomImage.roomColor.name}` : ''})` : 'None uploaded'}
+1. Customer Room Photo: ${hasRoom ? `Included (${roomImage?.width || 'auto'}x${roomImage?.height || 'auto'}${roomImage?.roomColor ? `, Wall: ${roomImage.roomColor.name}` : ''}${roomImage?.floorColor ? `, Floor: ${roomImage.floorColor.name}` : ''})` : 'None uploaded'}
 2. Selected Furniture Reference: ${hasFurniture ? `Included (${furnitureName} - ${furnitureSku})` : 'None selected'}
 3. AI Generated Visualizer Image: ${hasResult ? `Included (Generated in ${result?.executionTimeMs ? (result.executionTimeMs / 1000).toFixed(1) + 's' : 'N/A'})` : 'Not yet generated'}
 
