@@ -164,7 +164,7 @@ export const SettingsModal: React.FC = () => {
       setIsVerifying(true);
       setVerificationResult(null);
       try {
-        const cloudRes = await fetch('https://sofa-visualizer.pages.dev/api/visualize', {
+        const cloudRes = await fetch('https://wakefit-visualizer.pages.dev/api/visualize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ forceMock: true, mode: 'living' })

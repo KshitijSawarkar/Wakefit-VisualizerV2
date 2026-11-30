@@ -702,6 +702,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
               candidateEndpoints.push('http://127.0.0.1:8788/api/visualize');
             }
             // Seamlessly connect local dev to the live Cloudflare Pages backend which holds the pre-funded $10 key!
+            candidateEndpoints.push('https://wakefit-visualizer.pages.dev/api/visualize');
             candidateEndpoints.push('https://sofa-visualizer.pages.dev/api/visualize');
           }
 
