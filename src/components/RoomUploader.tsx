@@ -110,6 +110,31 @@ export const RoomUploader: React.FC = () => {
   const [isCameraLoading, setIsCameraLoading] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+
+  // Detect screen orientation
+  useEffect(() => {
+    const checkViewport = () => {
+      if (typeof window !== 'undefined') {
+        const isPort = window.innerHeight > window.innerWidth || window.matchMedia('(orientation: portrait)').matches;
+        setIsPortrait(isPort);
+      }
+    };
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+    window.addEventListener('orientationchange', checkViewport);
+    const media = window.matchMedia('(orientation: portrait)');
+    if (media.addEventListener) {
+      media.addEventListener('change', checkViewport);
+    }
+    return () => {
+      window.removeEventListener('resize', checkViewport);
+      window.removeEventListener('orientationchange', checkViewport);
+      if (media.removeEventListener) {
+        media.removeEventListener('change', checkViewport);
+      }
+    };
+  }, []);
 
   // Dummy Room states
   const [dummyColor, setDummyColor] = useState<RoomColorPreset>(DEFAULT_DUMMY_COLOR);
@@ -162,7 +187,19 @@ export const RoomUploader: React.FC = () => {
     };
   }, [stopCamera]);
 
-  // Launch live camera viewfinder
+  // Keyboard shortcut to close camera on Esc
+  useEffect(() => {
+    if (!isCameraActive) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        stopCamera();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCameraActive, stopCamera]);
+
+  // Launch live camera viewfinder (responsive portrait or landscape)
   const startCamera = async () => {
     stopCamera();
     setCameraError(null);
@@ -176,20 +213,31 @@ export const RoomUploader: React.FC = () => {
 
       const isPort = typeof window !== 'undefined'
         ? (window.innerHeight > window.innerWidth || window.matchMedia('(orientation: portrait)').matches)
-        : false;
+        : isPortrait;
 
       let stream: MediaStream;
       try {
+        // Adapt video constraints to match orientation
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: isPort ? 1080 : 1920 },
-            height: { ideal: isPort ? 1920 : 1080 }
+            width: { ideal: isPort ? 1080 : 1920, min: 720 },
+            height: { ideal: isPort ? 1920 : 1080, min: 720 },
+            aspectRatio: isPort ? { ideal: 3 / 4 } : { ideal: 16 / 9 }
           },
           audio: false
         });
       } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' }
+            },
+            audio: false
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
       }
 
       streamRef.current = stream;
@@ -221,7 +269,7 @@ export const RoomUploader: React.FC = () => {
     const videoWidth = video.videoWidth || 1280;
     const videoHeight = video.videoHeight || 720;
 
-    const maxDimension = 1024;
+    const maxDimension = 1280;
     let targetWidth = videoWidth;
     let targetHeight = videoHeight;
 
@@ -242,7 +290,7 @@ export const RoomUploader: React.FC = () => {
 
     if (ctx) {
       ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
-      const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const sanitizedDataUrl = canvas.toDataURL('image/jpeg', 0.90);
 
       stopCamera();
 
@@ -466,36 +514,120 @@ export const RoomUploader: React.FC = () => {
         </div>
       )}
 
-      {/* MODE 1: LIVE CAMERA VIEWFINDER */}
-      {isCameraActive ? (
-        <div className="relative rounded-2xl overflow-hidden border border-[#171717] bg-black shadow-lg">
-          <div className="relative aspect-[3/4] sm:aspect-[4/5] md:aspect-[3/4] lg:aspect-16/10 w-full max-h-[75dvh] overflow-hidden flex items-center justify-center bg-black">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover"
-            />
+      {/* FULLSCREEN LIVE CAMERA MODAL VIEWFINDER */}
+      {isCameraActive && (
+        <div className="fixed inset-0 z-[9999] w-screen h-[100dvh] bg-black text-white flex flex-col justify-between overflow-hidden select-none animate-in fade-in duration-200">
+          {/* Main Fullscreen Video Viewport */}
+          <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
+            {/* Natural Video Frame Container */}
+            <div className="relative w-full h-full flex items-center justify-center">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`w-full h-full ${
+                  isPortrait ? 'object-cover' : 'object-contain'
+                } transition-transform duration-200`}
+                style={{
+                  maxHeight: '100dvh',
+                  maxWidth: '100vw'
+                }}
+              />
 
-            {isShutterFlashing && (
-              <div className="absolute inset-0 bg-white opacity-80 pointer-events-none transition-opacity duration-150" />
-            )}
+              {/* Shutter flash animation */}
+              {isShutterFlashing && (
+                <div className="absolute inset-0 bg-white z-40 animate-out fade-out duration-200 pointer-events-none" />
+              )}
 
+              {/* Natural Framing Guides & Rule of Thirds */}
+              <div className="absolute inset-4 sm:inset-8 pointer-events-none flex flex-col justify-between border-2 border-dashed border-white/20 rounded-2xl z-20">
+                {/* Horizontal rule of thirds */}
+                <div className="absolute inset-x-0 top-1/3 border-b border-white/10" />
+                <div className="absolute inset-x-0 bottom-1/3 border-b border-white/10" />
+                {/* Vertical rule of thirds */}
+                <div className="absolute inset-y-0 left-1/3 border-r border-white/10" />
+                <div className="absolute inset-y-0 right-1/3 border-r border-white/10" />
+
+                {/* Corner guide markers */}
+                <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-amber-400 rounded-tl-lg" />
+                <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-amber-400 rounded-tr-lg" />
+                <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-amber-400 rounded-bl-lg" />
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-amber-400 rounded-br-lg" />
+
+                {/* Top framing metadata */}
+                <div className="flex items-center justify-between p-3 text-[11px] font-mono text-white/70">
+                  <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
+                    {isPortrait ? '[ PORTRAIT SENSOR ]' : '[ 16:9 WIDESCREEN ]'}
+                  </span>
+                  <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15">
+                    [ REAR CAMERA ]
+                  </span>
+                </div>
+
+                {/* Center Horizon Level Line */}
+                <div className="absolute inset-x-4 sm:inset-x-8 top-1/2 -translate-y-1/2 flex items-center justify-between opacity-70">
+                  <div className="h-0.5 w-12 sm:w-16 bg-amber-400/80 shadow-sm" />
+                  <div className="text-[10px] font-mono tracking-widest text-amber-300 uppercase px-3 py-0.5 bg-black/70 rounded-full border border-amber-400/30">
+                    ALIGN ROOM FLOOR & WALL
+                  </div>
+                  <div className="h-0.5 w-12 sm:w-16 bg-amber-400/80 shadow-sm" />
+                </div>
+
+                <div className="p-3 text-center">
+                  <span className="text-[12px] text-white/90 font-medium bg-black/70 backdrop-blur-md py-1.5 px-4 rounded-full border border-white/20 shadow-lg">
+                    Align floor line and main wall inside frame
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Camera loading indicator */}
             {isCameraLoading && (
-              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white gap-2">
-                <RefreshCw className="w-6 h-6 animate-spin text-[#0070f3]" />
-                <span className="text-xs font-mono">Activating live camera...</span>
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-40 text-white space-y-3">
+                <div className="w-10 h-10 border-3 border-white/20 border-t-amber-400 rounded-full animate-spin" />
+                <p className="text-sm font-medium font-mono text-white/90">Starting Camera...</p>
               </div>
             )}
 
-            {/* Top Bar Controls with Prominent Above-Shutter */}
-            <div className="absolute top-3 inset-x-2 sm:inset-x-3 z-30 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-auto bg-black/65 backdrop-blur-md p-1.5 sm:p-2.5 rounded-2xl border border-white/20 shadow-xl">
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div className="bg-white/10 text-white text-[11px] px-2 py-1 rounded-lg flex items-center gap-1.5 border border-white/10">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-mono text-[10px] uppercase tracking-wider">Live Camera</span>
+            {/* Camera error message */}
+            {cameraError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-50 text-white p-6 text-center space-y-4">
+                <AlertCircle className="w-10 h-10 text-rose-400" />
+                <p className="text-base font-medium text-white max-w-md">{cameraError}</p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopCamera();
+                      mobileCameraInputRef.current?.click();
+                    }}
+                    className="btn-pill-primary text-xs"
+                  >
+                    Use Native Camera App
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="btn-pill-secondary text-xs"
+                  >
+                    Cancel
+                  </button>
                 </div>
+              </div>
+            )}
+
+            {/* TOP BAR CONTROLS (Floating Glass Header) */}
+            <div className="absolute top-4 inset-x-3 sm:inset-x-8 flex items-center justify-between z-30 pointer-events-auto gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 bg-black/70 backdrop-blur-md px-2.5 sm:px-3.5 py-1.5 rounded-full border border-white/15 text-white text-xs shadow-lg shrink-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-semibold tracking-wide">
+                  Live {isBed ? 'Bedroom' : 'Living Room'} Camera
+                </span>
+                <span className="text-white/40 hidden sm:inline">|</span>
+                <span className="font-mono text-[11px] text-amber-300 hidden sm:inline">
+                  {isPortrait ? 'Portrait' : 'Landscape'}
+                </span>
               </div>
 
               {/* CENTER: CAMERA SHUTTER PLACED ABOVE FOR IMMEDIATE ACCESSIBILITY */}
@@ -504,63 +636,56 @@ export const RoomUploader: React.FC = () => {
                 onClick={capturePhoto}
                 disabled={isCameraLoading}
                 aria-label="Capture Room Photo"
-                className="flex items-center gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full bg-white hover:bg-neutral-100 text-[#171717] shadow-2xl font-bold text-xs sm:text-sm transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer border-2 border-white/90 shrink-0"
+                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-neutral-100 text-[#171717] shadow-2xl font-bold text-xs sm:text-sm transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer border-2 border-white/90 shrink-0"
               >
-                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#171717] flex items-center justify-center text-white shrink-0 shadow-inner">
-                  <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#171717] flex items-center justify-center text-white shrink-0 shadow-inner">
+                  <Camera className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </div>
                 <span className="font-bold tracking-tight">Capture Room</span>
               </button>
 
-              {/* Right: Close Camera */}
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {/* Close camera */}
                 <button
                   onClick={stopCamera}
                   type="button"
-                  title="Close Camera"
-                  className="p-2 rounded-full bg-white/15 hover:bg-rose-600 text-white transition-transform active:scale-90 cursor-pointer"
+                  title="Close Camera (Esc)"
+                  className="p-2 sm:p-2.5 rounded-full bg-black/60 hover:bg-rose-600 text-white backdrop-blur-md border border-white/20 transition-all active:scale-90 cursor-pointer shadow-lg"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Framing Guides Overlay */}
-            <div className="absolute inset-8 border border-white/20 rounded-lg pointer-events-none flex flex-col justify-between p-3">
-              <div className="flex justify-between text-[10px] text-white/50 font-mono">
-                <span>[ ROOM LEVEL GUIDE ]</span>
-                <span>ROOM CAMERA</span>
-              </div>
-              <div className="text-center text-[11px] text-white/70 font-medium bg-black/40 backdrop-blur-xs py-1 px-3 rounded-full mx-auto">
-                Align floor and main wall in frame
-              </div>
-            </div>
-
-            {/* Bottom Shutter Controls */}
-            <div className="absolute bottom-4 inset-x-0 flex items-center justify-center gap-6 pointer-events-auto">
+            {/* BOTTOM SHUTTER & CONTROLS BAR (Floating Pro Bar) */}
+            <div className="absolute bottom-6 inset-x-4 sm:inset-x-8 flex items-center justify-center gap-6 sm:gap-12 z-30 pointer-events-auto">
               <button
                 type="button"
                 onClick={stopCamera}
-                className="text-white/80 hover:text-white text-xs font-medium px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-md border border-white/10 cursor-pointer"
+                className="text-white/80 hover:text-white text-xs font-medium px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 cursor-pointer transition-colors shadow-lg"
               >
                 Cancel
               </button>
 
+              {/* Large Circular Shutter Trigger */}
               <button
                 type="button"
                 onClick={capturePhoto}
                 disabled={isCameraLoading}
-                aria-label="Capture Photo"
-                className="w-16 h-16 rounded-full bg-white border-4 border-neutral-300 shadow-xl flex items-center justify-center group hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer"
+                aria-label="Capture Room Photo"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border-4 border-amber-400/80 shadow-2xl flex items-center justify-center group hover:scale-105 active:scale-90 transition-all duration-150 cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
-                  <Camera className="w-6 h-6 text-white" />
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#171717] group-hover:bg-[#0070f3] flex items-center justify-center transition-colors">
+                  <Camera className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
               </button>
             </div>
           </div>
         </div>
-      ) : roomImage ? (
+      )}
+
+      {/* MODE 2: ROOM PHOTO ALREADY LOADED OR MODE 3: EMPTY STATE */}
+      {roomImage ? (
         /* MODE 2: ROOM PHOTO ALREADY LOADED */
             <div className="space-y-4">
               <div className="relative rounded-xl overflow-hidden border border-[#ebebeb] bg-[#ffffff] group shadow-xs">
