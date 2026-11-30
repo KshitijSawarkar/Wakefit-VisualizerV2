@@ -80,6 +80,7 @@ interface VisualizerState {
   isMockMode: boolean;
   isSettingsOpen: boolean;
   isHelpOpen: boolean;
+  isWasuOpen: boolean;
 
   // Customer Authentication (Mobile-First + Staff Code)
   customerPhone: string | null;
@@ -109,6 +110,7 @@ interface VisualizerState {
   setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setHelpOpen: (open: boolean) => void;
+  setWasuOpen: (open: boolean) => void;
   setCustomerAuth: (
     phone: string,
     name?: string,
@@ -174,6 +176,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   isMockMode: false,
   isSettingsOpen: false,
   isHelpOpen: false,
+  isWasuOpen: false,
 
   customerPhone: null,
   customerName: null,
@@ -275,6 +278,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setHelpOpen: (open) => set({ isHelpOpen: open }),
+  setWasuOpen: (open) => set({ isWasuOpen: open }),
   setCustomerAuth: (
     phone: string,
     name?: string,

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { Settings, Armchair, Bed, Database, HelpCircle, Smartphone, LogOut } from 'lucide-react';
+import { Settings, Armchair, Bed, Database, HelpCircle, Smartphone, LogOut, Bot } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const {
@@ -11,6 +11,8 @@ export const Header: React.FC = () => {
     setMode,
     setSettingsOpen,
     setHelpOpen,
+    isWasuOpen,
+    setWasuOpen,
     customerPhone,
     customerName,
     employeeCode,
@@ -260,6 +262,23 @@ export const Header: React.FC = () => {
             <span className="font-medium hidden md:inline">Catalog Admin</span>
             <span className="font-medium hidden sm:inline md:hidden">Admin</span>
           </Link>
+
+          {/* Wasu Assistant Trigger */}
+          <button
+            type="button"
+            onClick={() => setWasuOpen(!isWasuOpen)}
+            className={`p-1 sm:px-2.5 sm:py-1.5 touch-manipulation border rounded-lg sm:rounded-[6px] transition-all cursor-pointer min-h-[30px] sm:min-h-[36px] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 ${
+              isWasuOpen
+                ? 'bg-[#171717] text-white border-[#171717]'
+                : 'bg-white hover:bg-neutral-50 border-[#ebebeb] hover:border-[#171717] text-[#171717]'
+            }`}
+            aria-label="Wasu Interactive Assistant"
+            title="Ask Wasu - Interactive Studio Assistant"
+          >
+            <Bot className={`w-3.5 h-3.5 ${isWasuOpen ? 'text-amber-400' : isBed ? 'text-indigo-600' : 'text-[#ea580c]'} shrink-0`} aria-hidden="true" />
+            <span className="font-semibold text-xs hidden xs:inline">Wasu</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse hidden sm:inline" />
+          </button>
 
           {/* Help & Support Trigger */}
           <button
