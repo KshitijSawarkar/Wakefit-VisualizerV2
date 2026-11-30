@@ -22,7 +22,8 @@ import {
   Bed,
   Settings,
   SlidersHorizontal,
-  Bot
+  Bot,
+  Smartphone
 } from 'lucide-react';
 
 interface ChatMessage {
@@ -37,14 +38,11 @@ interface ChatMessage {
   }>;
 }
 
-const QUICK_PROMPTS = [
-  '🚀 How do I use the Visualizer?',
-  '🎨 How do I change Wall & Floor colors?',
-  '📸 Tips for Room Camera & Photos',
-  '🛋️ How to choose the right Sofa/Bed?',
-  '📏 How do Wall Dimensions work?',
-  '⚡ How does AI generation work?'
-];
+interface WasuResponse {
+  text: string;
+  actionButtons?: ChatMessage['actionButtons'];
+  onTrigger?: () => void;
+}
 
 export const WasuAssistant: React.FC = () => {
   const {
@@ -58,6 +56,8 @@ export const WasuAssistant: React.FC = () => {
     selectedSofa,
     result,
     stage,
+    statusMessage,
+    isAuthenticated,
     setHelpOpen,
     setSettingsOpen,
     setAuthModalOpen,
@@ -175,9 +175,231 @@ export const WasuAssistant: React.FC = () => {
     }, 150);
   };
 
+  // Helper to detect if user has chosen both or is requesting image generation / staging
+  const isGenerationOrReadyIntent = (q: string): boolean => {
+    // Purely educational questions about how AI generation functions
+    const isPureExplanationQuery =
+      (q.includes('how does') || q.includes('how do') || q.includes('what is') || q.includes('explain') || q.includes('tell me about')) &&
+      (q.includes('work') || q.includes('technology') || q.includes('algorithm') || q.includes('mechanism'));
+
+    if (
+      isPureExplanationQuery &&
+      !q.includes('both') &&
+      !q.includes('chosen') &&
+      !q.includes('choosen') &&
+      !q.includes('selected') &&
+      !q.includes('picked') &&
+      !q.includes('ready') &&
+      !q.includes('now') &&
+      !q.includes('directly') &&
+      !q.includes('my room')
+    ) {
+      return false;
+    }
+
+    // Common phrases for choosing both room and furniture
+    const mentionsBoth =
+      q.includes('both') ||
+      q.includes('two') ||
+      (q.includes('room') && (q.includes('sofa') || q.includes('bed')));
+
+    const hasSelectionWord =
+      q.includes('chosen') ||
+      q.includes('choosen') ||
+      q.includes('selected') ||
+      q.includes('picked') ||
+      q.includes('done') ||
+      q.includes('ready') ||
+      q.includes('set') ||
+      q.includes('decided') ||
+      q.includes('uploaded');
+
+    const hasGenerateWord =
+      q.includes('generate') ||
+      q.includes('generating') ||
+      q.includes('render') ||
+      q.includes('rendering') ||
+      q.includes('stage') ||
+      q.includes('staging') ||
+      q.includes('create image') ||
+      q.includes('make image') ||
+      q.includes('visualize') ||
+      q.includes('visualise') ||
+      q.includes('synthesize') ||
+      q.includes('run visualizer') ||
+      q.includes('start visualizer');
+
+    const hasDirectMoveWord =
+      q.includes('move to') ||
+      q.includes('go to') ||
+      q.includes('directly') ||
+      q.includes('proceed') ||
+      q.includes('start');
+
+    // "we someone says they have chosen both room and sofa, generate image"
+    if (mentionsBoth && (hasSelectionWord || hasGenerateWord || hasDirectMoveWord)) {
+      return true;
+    }
+
+    // "generate image", "please generate image", "generate", "render image", "stage room"
+    if (
+      hasGenerateWord &&
+      (q.includes('image') ||
+        q.includes('photo') ||
+        q.includes('room') ||
+        q.includes('sofa') ||
+        q.includes('bed') ||
+        q.includes('now') ||
+        q.includes('directly') ||
+        q.includes('please') ||
+        q.trim() === 'generate' ||
+        q.trim() === 'render' ||
+        q.length < 32)
+    ) {
+      return true;
+    }
+
+    // "ready to generate", "ready for generation"
+    if (q.includes('ready') && (q.includes('generate') || q.includes('image') || q.includes('render') || q.includes('staging'))) {
+      return true;
+    }
+
+    return false;
+  };
+
   // Generate intelligent response based on user question
-  const generateWasuResponse = (query: string): { text: string; actionButtons?: ChatMessage['actionButtons'] } => {
+  const generateWasuResponse = (query: string): WasuResponse => {
     const q = query.toLowerCase().trim();
+    const furnitureType = isBed ? 'Bed' : 'Sofa';
+    const furnitureLabel = isBed ? 'bed' : 'sofa';
+    const hasRoom = Boolean(roomImage);
+    const hasFurniture = Boolean(selectedSofa);
+    const roomName = roomImage
+      ? roomImage.isDummyRoom
+        ? `Custom Studio Room (${roomImage.roomColor?.name || 'Alabaster'} / ${roomImage.floorColor?.name || 'Wood'})`
+        : roomImage.name || 'Room Photo'
+      : '';
+    const isProcessing =
+      stage === 'uploading' ||
+      stage === 'analyzing_room' ||
+      stage === 'positioning_sofa' ||
+      stage === 'rendering_shadows' ||
+      stage === 'finalizing';
+
+    // 0. INTELLIGENT GENERATION & "CHOSEN BOTH" HANDLER
+    // Directly moves to generate image when both room and furniture are ready!
+    if (isGenerationOrReadyIntent(q)) {
+      // Case A: Generation is already in progress
+      if (isProcessing) {
+        return {
+          text: `⚡ **Visualization is in progress!**\n\nI am already generating your 3D spatial staging.\n\n📍 **Current Stage**: ${statusMessage || 'Synthesizing realistic lighting, shadows, and alignment...'}\n\nDirecting you to the studio staging canvas right now...`,
+          actionButtons: [
+            {
+              label: 'Viewing Live Canvas...',
+              action: () => handleScrollToSection('studio'),
+              icon: <Sparkles className="w-3 h-3 text-amber-500 animate-spin" />
+            }
+          ],
+          onTrigger: () => {
+            const studioEl = document.getElementById('studio');
+            if (studioEl) {
+              studioEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            setTimeout(() => setWasuOpen(false), 500);
+          }
+        };
+      }
+
+      // Case B: Both Room and Furniture are chosen!
+      if (hasRoom && hasFurniture) {
+        // Customer mobile authentication check
+        if (!isAuthenticated) {
+          return {
+            text: `🔒 **Mobile Verification Required**\n\nBoth your room (**${roomName}**) and ${furnitureLabel} (**${selectedSofa?.name}**) are selected and ready! ✨\n\nTo personalize your room visualizer, save custom designs, and unlock 3D AI spatial generation, please verify your 10-digit mobile number.`,
+            actionButtons: [
+              {
+                label: 'Verify Mobile Number',
+                action: () => {
+                  setWasuOpen(false);
+                  setAuthModalOpen(true);
+                },
+                icon: <Smartphone className="w-3 h-3 text-amber-500" />
+              }
+            ]
+          };
+        }
+
+        // Authenticated & Both Selected -> DIRECTLY MOVE TO GENERATE IMAGE!
+        return {
+          text: `🚀 **Directly Moving to Image Generation!**\n\n✓ **Room**: ${roomName}\n✓ **${furnitureType}**: ${selectedSofa?.name}\n\nI have initiated the 3D visualizer synthesis for you! Directing you straight to the studio staging canvas with perspective alignment and contact shadows...`,
+          actionButtons: [
+            {
+              label: '⚡ Generating Visualization...',
+              action: () => handleScrollToSection('studio'),
+              icon: <Sparkles className="w-3 h-3 text-amber-500" />
+            }
+          ],
+          onTrigger: () => {
+            // Scroll to the studio canvas
+            const studioEl = document.getElementById('studio');
+            if (studioEl) {
+              studioEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            // Trigger generation
+            runVisualizer();
+            // Close Wasu drawer smoothly so user sees the loading progress screen immediately
+            setTimeout(() => {
+              setWasuOpen(false);
+            }, 700);
+          }
+        };
+      }
+
+      // Case C: Furniture chosen, but Room is missing
+      if (!hasRoom && hasFurniture) {
+        return {
+          text: `You're halfway there! 🛋️ I can see you have selected the **${selectedSofa?.name}**, but **no room has been chosen yet**.\n\nTo generate your image, please complete **Step 1: Room**:\n- 📸 **Take Live Photo**: Click to open our full-screen camera viewfinder.\n- 🖼️ **Upload Photo**: Upload an existing photo of your room.\n- 🎨 **Custom Color Studio Room**: Customize dual wall paints & hardwood/tile floor finishes!\n\nAs soon as you pick your room, tell me or tap Generate and I'll jump straight to generation!`,
+          actionButtons: [
+            {
+              label: 'Step 1: Choose Room',
+              action: () => handleScrollToSection('panel-step-1', 1),
+              icon: <Camera className="w-3 h-3 text-[#0070f3]" />
+            }
+          ]
+        };
+      }
+
+      // Case D: Room chosen, but Furniture is missing
+      if (hasRoom && !hasFurniture) {
+        return {
+          text: `You're halfway there! 📐 Your room is set (**${roomName}**), but **you haven't chosen a ${furnitureLabel} yet**.\n\nTo generate your image, please complete **Step 2: ${furnitureType}**:\n- 🛋️ Browse verified **Wakefit Catalog Models**.\n- 🧵 Filter by configuration, dimensions, and fabrics.\n- 📸 Or upload a reference photo of your own piece.\n\nOnce chosen, tell me and I will immediately move to generate your image!`,
+          actionButtons: [
+            {
+              label: `Step 2: Pick ${furnitureType}`,
+              action: () => handleScrollToSection('panel-step-2', 2),
+              icon: isBed ? <Bed className="w-3 h-3 text-purple-600" /> : <Armchair className="w-3 h-3 text-amber-600" />
+            }
+          ]
+        };
+      }
+
+      // Case E: Neither Room nor Furniture chosen yet
+      return {
+        text: `I checked your studio setup, but **neither a room nor a ${furnitureLabel} has been selected yet**!\n\nTo generate your photorealistic 3D room staging:\n1. **Step 1**: Choose, upload, or take a photo of your room.\n2. **Step 2**: Pick your favorite ${furnitureLabel} from our catalog.\n\nAs soon as both are selected, tell me *"I have chosen both, generate image"* and I will immediately move to generate!`,
+        actionButtons: [
+          {
+            label: 'Step 1: Setup Room',
+            action: () => handleScrollToSection('panel-step-1', 1),
+            icon: <Camera className="w-3 h-3 text-[#0070f3]" />
+          },
+          {
+            label: `Step 2: Pick ${furnitureType}`,
+            action: () => handleScrollToSection('panel-step-2', 2),
+            icon: isBed ? <Bed className="w-3 h-3 text-purple-600" /> : <Armchair className="w-3 h-3 text-amber-600" />
+          }
+        ]
+      };
+    }
 
     // 1. General How to Use / Getting Started
     if (q.includes('how to use') || q.includes('how do i') || q.includes('start') || q.includes('guide') || q.includes('workflow')) {
@@ -371,6 +593,10 @@ export const WasuAssistant: React.FC = () => {
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
     setInputValue('');
+
+    if (botResponseData.onTrigger) {
+      botResponseData.onTrigger();
+    }
   };
 
   const handleSendPreset = (promptText: string) => {
@@ -393,6 +619,10 @@ export const WasuAssistant: React.FC = () => {
     };
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
+
+    if (botResponseData.onTrigger) {
+      botResponseData.onTrigger();
+    }
   };
 
   const handleResetChat = () => {
@@ -423,6 +653,17 @@ export const WasuAssistant: React.FC = () => {
   const hasRoom = !!roomImage;
   const hasFurniture = !!selectedSofa;
   const isResultReady = !!result?.success;
+
+  // Dynamic Quick Suggested Prompts based on active category
+  const quickPrompts = [
+    `🚀 I have chosen both room and ${isBed ? 'bed' : 'sofa'}, generate image`,
+    '💡 How do I use the Visualizer?',
+    '🎨 How do I change Wall & Floor colors?',
+    '📸 Tips for Room Camera & Photos',
+    `🛋️ How to choose the right ${isBed ? 'Bed' : 'Sofa'}?`,
+    '📏 How do Wall Dimensions work?',
+    '⚡ How does AI generation work?'
+  ];
 
   return (
     <>
@@ -664,7 +905,7 @@ export const WasuAssistant: React.FC = () => {
           {/* Quick Suggested Prompt Pills */}
           <div className="px-3 py-2 bg-[#fafafa] border-t border-[#f0f0f0] overflow-x-auto no-scrollbar shrink-0">
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              {QUICK_PROMPTS.map((prompt, pIdx) => (
+              {quickPrompts.map((prompt, pIdx) => (
                 <button
                   key={pIdx}
                   type="button"
