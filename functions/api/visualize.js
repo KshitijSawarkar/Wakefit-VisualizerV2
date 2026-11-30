@@ -317,7 +317,8 @@ Return only the final edited image.`;
       'gpt-image-2',
       'gpt-image-2.6-flare',
       'gpt-image-2-2026-04-21',
-      'dall-e-3'
+      'dall-e-3',
+      'dall-e-2'
     ].filter(Boolean);
 
     let openaiRes = null;
@@ -327,20 +328,23 @@ Return only the final edited image.`;
 
     for (const m of candidateModels) {
       console.log(`[Visualize] Attempting model: ${m}...`);
-      if (m === 'dall-e-3') {
+      if (m === 'dall-e-3' || m === 'dall-e-2') {
         try {
+          const bodyPayload = {
+            model: m,
+            prompt: m === 'dall-e-2' ? promptUsed.slice(0, 990) : promptUsed.slice(0, 3950),
+            size: '1024x1024'
+          };
+          if (m === 'dall-e-3') {
+            bodyPayload.quality = 'standard';
+          }
           const dalleRes = await fetch('https://api.openai.com/v1/images/generations', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${cleanApiKey}`
             },
-            body: JSON.stringify({
-              model: 'dall-e-3',
-              prompt: promptUsed.slice(0, 3950),
-              size: '1024x1024',
-              quality: 'standard'
-            })
+            body: JSON.stringify(bodyPayload)
           });
           const dalleJson = await dalleRes.json().catch(() => ({}));
           orgId = dalleRes.headers.get('openai-organization') || orgId;
@@ -349,7 +353,7 @@ Return only the final edited image.`;
           resJson = dalleJson;
           if (dalleRes.ok) break;
         } catch (dalleErr) {
-          console.warn('[Visualize] DALL-E 3 error:', dalleErr);
+          console.warn(`[Visualize] ${m} error:`, dalleErr);
         }
       } else {
         const form = new FormData();
@@ -375,10 +379,24 @@ Return only the final edited image.`;
           if (res.ok) break;
 
           const errMsg = json.error?.message || '';
-          const isModelMissing = res.status === 404 || errMsg.toLowerCase().includes('model') || errMsg.toLowerCase().includes('not found');
+          const isModelMissing =
+            res.status === 404 ||
+            res.status === 400 ||
+            errMsg.toLowerCase().includes('model') ||
+            errMsg.toLowerCase().includes('not found') ||
+            errMsg.toLowerCase().includes('does not exist') ||
+            errMsg.toLowerCase().includes('access');
+
           if (!isModelMissing) {
-            // Not a missing model error (e.g. quota, auth), stop trying other models
-            break;
+            if (
+              res.status === 429 ||
+              res.status === 402 ||
+              errMsg.toLowerCase().includes('quota') ||
+              errMsg.toLowerCase().includes('billing') ||
+              errMsg.toLowerCase().includes('credit')
+            ) {
+              break;
+            }
           }
         } catch (fetchErr) {
           console.warn(`[OpenAI Model ${m} Error]:`, fetchErr);

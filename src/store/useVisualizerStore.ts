@@ -640,49 +640,72 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         let fetchedData: VisualizerResponse | null = null;
         let isEndpointUnavailable = false;
 
-        // Try candidate endpoints: current origin /api/visualize first, then direct 8788 if on localhost
-        const candidateEndpoints: string[] = ['/api/visualize'];
-        if (
+        const isLocalhost =
           typeof window !== 'undefined' &&
-          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
-          window.location.port !== '8788'
-        ) {
-          candidateEndpoints.push('http://127.0.0.1:8788/api/visualize');
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+        // 1. If running locally and customer applied an API key:
+        // Run direct OpenAI client immediately so local testing is 100% self-contained and never blocked by missing background workers or port 8788 proxy errors!
+        if (isLocalhost && effectiveApiKey) {
+          console.log('[Visualizer] Localhost with API key detected. Running direct OpenAI generation...');
+          try {
+            const directService = new OpenAIVisualizerService(effectiveApiKey);
+            data = await directService.visualize(requestPayload);
+          } catch (directErr: any) {
+            backendErrorMsg = directErr?.message || '';
+            console.warn('[Visualizer] Direct browser client error:', backendErrorMsg);
+          }
         }
 
-        for (const endpoint of candidateEndpoints) {
-          try {
-            const response = await fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(requestPayload)
-            });
+        // 2. If not local or direct client hasn't produced data, try candidate backend endpoints
+        if (!data) {
+          const candidateEndpoints: string[] = ['/api/visualize'];
+          if (isLocalhost && window.location.port !== '8788') {
+            candidateEndpoints.push('http://127.0.0.1:8788/api/visualize');
+          }
 
-            const contentType = response.headers.get('content-type') || '';
-            if (contentType.includes('application/json')) {
-              fetchedData = await response.json();
-              if (response.ok && fetchedData?.success) {
-                data = fetchedData;
-                break;
-              } else {
-                backendErrorMsg = (fetchedData as any)?.detailedHelp || fetchedData?.error || `Server error (${response.status})`;
-                if (response.status === 404) {
-                  isEndpointUnavailable = true;
+          for (const endpoint of candidateEndpoints) {
+            try {
+              const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestPayload)
+              });
+
+              const contentType = response.headers.get('content-type') || '';
+              if (contentType.includes('application/json')) {
+                fetchedData = await response.json();
+                if (response.ok && fetchedData?.success) {
+                  data = fetchedData;
+                  break;
+                } else {
+                  backendErrorMsg = (fetchedData as any)?.detailedHelp || fetchedData?.error || `Server error (${response.status})`;
+                  if (response.status === 404 || response.status >= 500) {
+                    isEndpointUnavailable = true;
+                  }
                 }
-              }
-            } else {
-              // Non-JSON response (e.g. Next.js 404 HTML)
-              if (response.status === 404) {
-                isEndpointUnavailable = true;
-                backendErrorMsg = `Endpoint ${endpoint} not found (404)`;
               } else {
+                // Non-JSON response (e.g. Next.js 404 HTML or 500 proxy ECONNREFUSED)
+                isEndpointUnavailable = true;
                 const text = await response.text();
                 backendErrorMsg = `Server error (${response.status}): ${text.slice(0, 150)}`;
               }
+            } catch (netErr: any) {
+              isEndpointUnavailable = true;
+              backendErrorMsg = netErr?.message || 'Local API proxy connection error';
             }
-          } catch (netErr: any) {
-            isEndpointUnavailable = true;
-            backendErrorMsg = netErr?.message || 'Local API proxy connection error';
+          }
+        }
+
+        // 3. Fallback: If backend was unavailable and user provided API key but direct client hasn't run:
+        if (!data && effectiveApiKey && isEndpointUnavailable) {
+          console.log('[Visualizer] Backend endpoint unavailable. Attempting direct browser OpenAI client...');
+          try {
+            const directService = new OpenAIVisualizerService(effectiveApiKey);
+            data = await directService.visualize(requestPayload);
+          } catch (directErr: any) {
+            backendErrorMsg = directErr?.message || backendErrorMsg;
+            console.warn('[Visualizer] Direct browser client fallback error:', backendErrorMsg);
           }
         }
 
@@ -701,7 +724,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
           return raw || 'Staged in Simulated Studio mode.';
         };
 
-        // 1. Quota or budget limits error check
+        // 4. Quota or budget limits error check
         const isQuotaOrBalanceError =
           backendErrorMsg.toLowerCase().includes('no remaining balance') ||
           backendErrorMsg.toLowerCase().includes('insufficient_quota') ||
@@ -721,26 +744,10 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
           data.fallbackNotice = formatFallbackNotice(backendErrorMsg);
         }
 
-        // 2. If endpoint was unavailable (404, HTML, connection refused) and user provided API key: try direct OpenAI browser client
-        if (!data && effectiveApiKey && isEndpointUnavailable) {
-          console.log('[Visualizer] Local backend endpoint unavailable (404/network). Attempting direct browser OpenAI client...');
-          try {
-            const directService = new OpenAIVisualizerService(effectiveApiKey);
-            data = await directService.visualize(requestPayload);
-          } catch (directErr: any) {
-            const directErrMsg = directErr?.message || '';
-            console.warn('[Visualizer] Direct browser client error:', directErrMsg);
-            const mockService = new MockVisualizerService();
-            data = await mockService.visualize(requestPayload);
-            data.isMock = true;
-            data.fallbackNotice = formatFallbackNotice(directErrMsg || backendErrorMsg);
-          }
-        }
-
-        // 3. Resilient safety net: if still no data (e.g. 404 without API key, or general server failure),
+        // 5. Resilient safety net: if still no data (e.g. 404 without API key, or general server failure),
         // NEVER throw a raw HTML 404 error! Fall back to Simulated Studio so the user is NEVER blocked from testing.
         if (!data) {
-          console.warn('[Visualizer] Backend route unavailable (404). Auto-staging room with Simulated Studio to keep testing unblocked.');
+          console.warn('[Visualizer] Auto-staging room with Simulated Studio to keep testing unblocked.');
           const mockService = new MockVisualizerService();
           data = await mockService.visualize(requestPayload);
           data.isMock = true;
