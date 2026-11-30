@@ -503,10 +503,16 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       const storedEmpName = (localStorage.getItem('wakefit_auth_emp_name') || '').trim();
       const storedEmpLocation = (localStorage.getItem('wakefit_auth_emp_location') || '').trim();
 
+      const envKey = (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+      const isPlaceholder = (k?: string | null) => !k || k === 'your_openai_api_key_here' || k.includes('your_actual_openai_api_key_here');
+      const activeStoredKey = !isPlaceholder(storedKey) ? storedKey : '';
+      const activeEnvKey = !isPlaceholder(envKey) ? envKey : '';
+      const hasAnyKey = Boolean(activeStoredKey || activeEnvKey);
+
       const isAuthed = Boolean(storedPhone && storedPhone.length >= 10 && storedEmpCode);
       set({
-        userApiKey: storedKey,
-        isMockMode: storedMock === 'true',
+        userApiKey: activeStoredKey || activeEnvKey,
+        isMockMode: storedMock !== null ? storedMock === 'true' : !hasAnyKey,
         customerPhone: isAuthed ? storedPhone : null,
         customerName: isAuthed ? storedName || null : null,
         employeeCode: isAuthed ? storedEmpCode || null : null,
@@ -602,9 +608,14 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         }
       }
 
+      const envKey = (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+      const isPlaceholder = (k?: string | null) => !k || k === 'your_openai_api_key_here' || k.includes('your_actual_openai_api_key_here');
+      const storedKey = typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') || '' : '';
+
       const effectiveApiKey = (
-        userApiKey ||
-        (typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') : '') ||
+        (!isPlaceholder(userApiKey) ? userApiKey : '') ||
+        (!isPlaceholder(storedKey) ? storedKey : '') ||
+        (!isPlaceholder(envKey) ? envKey : '') ||
         ''
       ).trim();
 

@@ -30,11 +30,15 @@ async function verifyOpenAIKeyDirectly(apiKey: string) {
     if (modelsRes.status === 401) {
       const errData = await modelsRes.json().catch(() => ({}));
       const errMsg = errData.error?.message || 'Unauthorized / Invalid API key';
+      const isExpired = errMsg.toLowerCase().includes('expired');
       return {
         success: false,
         valid: false,
+        isExpired,
         keyPreview,
-        message: `Authentication Failed: ${errMsg}. Please ensure you copied the complete secret key from platform.openai.com/api-keys.`
+        message: isExpired
+          ? `OpenAI reports this secret key has expired (${errMsg}). Please generate a new key at platform.openai.com/api-keys with Expiration set to "Never", or set OPENAI_API_KEY in your .env.local file.`
+          : `Authentication Failed: ${errMsg}. Please ensure you copied the complete secret key from platform.openai.com/api-keys.`
       };
     }
 
@@ -100,9 +104,13 @@ export const SettingsModal: React.FC = () => {
   // Sync state ONLY when opening the modal so active typing is never overwritten
   useEffect(() => {
     if (isSettingsOpen && !prevOpenRef.current) {
+      const isPlaceholder = (k?: string | null) => !k || k === 'your_openai_api_key_here' || k.includes('your_actual_openai_api_key_here');
+      const envKey = (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
       const storedKey = (typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') : '') || userApiKey || '';
-      setTempKey(storedKey);
-      setTempMock(isMockMode);
+      const resolvedKey = (!isPlaceholder(storedKey) ? storedKey : '') || (!isPlaceholder(envKey) ? envKey : '');
+
+      setTempKey(resolvedKey);
+      setTempMock(resolvedKey ? false : isMockMode);
       setVerificationResult(null);
       setShowKey(false);
     }
@@ -209,6 +217,9 @@ export const SettingsModal: React.FC = () => {
   const handleClearKey = () => {
     setTempKey('');
     setUserApiKey('');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('wakefit_user_api_key');
+    }
     setVerificationResult(null);
   };
 
@@ -351,10 +362,10 @@ export const SettingsModal: React.FC = () => {
           {/* Verification Feedback Banner */}
           {verificationResult && (
             <div className={`p-3.5 rounded-xl border text-xs space-y-2.5 animate-in fade-in ${verificationResult.valid && !verificationResult.quotaExhausted
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                : verificationResult.quotaExhausted
-                  ? 'bg-amber-50/90 border-amber-300 text-amber-950'
-                  : 'bg-red-50 border-red-200 text-red-950'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              : verificationResult.quotaExhausted
+                ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+                : 'bg-red-50 border-red-200 text-red-950'
               }`}>
               <div className="flex items-start gap-2">
                 {verificationResult.valid ? (
@@ -379,6 +390,28 @@ export const SettingsModal: React.FC = () => {
                   </div>
 
                   <p className="leading-relaxed text-[11px] text-[#4d4d4d]">{verificationResult.message}</p>
+
+                  {!verificationResult.valid && (
+                    <div className="pt-1.5 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleClearKey}
+                        className="text-[11px] font-medium text-red-700 bg-white hover:bg-red-50 border border-red-300 rounded-md px-2.5 py-1 transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                      >
+                        <Trash2 className="w-3 h-3 text-red-600" />
+                        <span>Clear Expired Key</span>
+                      </button>
+                      <a
+                        href="https://platform.openai.com/api-keys"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-medium text-blue-700 bg-white hover:bg-blue-50 border border-blue-300 rounded-md px-2.5 py-1 transition-colors inline-flex items-center gap-1 shadow-2xs"
+                      >
+                        <span>Create New Key (Expiration: Never)</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  )}
 
                   {verificationResult.organization && (
                     <div className="text-[10px] font-mono text-[#4d4d4d] flex flex-wrap gap-x-3 gap-y-1 py-1 border-t border-black/5">

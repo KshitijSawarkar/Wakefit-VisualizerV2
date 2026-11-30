@@ -7,21 +7,27 @@ export class OpenAIVisualizerService implements IVisualizerService {
   private apiKey: string;
 
   constructor(apiKey?: string) {
-    this.apiKey = apiKey || process.env.OPENAI_API_KEY || '';
+    this.apiKey = apiKey || process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '';
   }
 
   async visualize(request: VisualizerRequest): Promise<VisualizerResponse> {
     const startTime = Date.now();
+    const envKey = (process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+    const isPlaceholder = (k?: string | null) => !k || k === 'your_openai_api_key_here' || k.includes('your_actual_openai_api_key_here');
+
+    const storedKey = typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') || '' : '';
+
     const effectiveKey = (
-      request.userApiKey ||
-      this.apiKey ||
-      (typeof window !== 'undefined' ? localStorage.getItem('wakefit_user_api_key') : '') ||
+      (!isPlaceholder(request.userApiKey) ? request.userApiKey : '') ||
+      (!isPlaceholder(this.apiKey) ? this.apiKey : '') ||
+      (!isPlaceholder(storedKey) ? storedKey : '') ||
+      (!isPlaceholder(envKey) ? envKey : '') ||
       ''
     ).trim();
 
     if (!effectiveKey) {
       throw new Error(
-        'OpenAI API Key is missing. Please provide an API key in the settings modal or set OPENAI_API_KEY in your .env file, or switch to Mock Mode.'
+        'OpenAI API Key is missing. Please provide an active OpenAI API key in Settings (⚙️) or set OPENAI_API_KEY in your .env.local file.'
       );
     }
 
