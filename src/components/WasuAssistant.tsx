@@ -72,6 +72,7 @@ export const WasuAssistant: React.FC = () => {
   const [hasInteracted, setHasInteracted] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   // Show a welcome tooltip on first load after 2 seconds
   useEffect(() => {
@@ -101,6 +102,20 @@ export const WasuAssistant: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isWasuOpen, setWasuOpen]);
+
+  // Handle click outside dialog to close
+  useEffect(() => {
+    if (!isWasuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dialogRef.current && !dialogRef.current.contains(e.target as Node)) {
+        const launcher = document.getElementById('wasu-launcher-button');
+        if (launcher && launcher.contains(e.target as Node)) return;
+        setWasuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isWasuOpen, setWasuOpen]);
 
   // Auto-scroll chat to bottom
@@ -441,10 +456,11 @@ export const WasuAssistant: React.FC = () => {
 
         {/* Floating Trigger Button */}
         <button
+          id="wasu-launcher-button"
           type="button"
           onClick={() => setWasuOpen(!isWasuOpen)}
           aria-expanded={isWasuOpen}
-          aria-label="Open Wasu Interactive Assistant"
+          aria-label={isWasuOpen ? "Close Wasu Assistant" : "Open Wasu Interactive Assistant"}
           className={`flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer touch-manipulation group active:scale-95 border ${
             isWasuOpen
               ? 'bg-[#171717] text-white border-[#171717]'
@@ -456,19 +472,25 @@ export const WasuAssistant: React.FC = () => {
             <div className={`w-6 h-6 rounded-full flex items-center justify-center text-white transition-colors shadow-xs ${
               isBed ? 'bg-indigo-600' : 'bg-[#ea580c]'
             }`}>
-              <Bot className="w-3.5 h-3.5 text-white" />
+              {isWasuOpen ? (
+                <X className="w-3.5 h-3.5 text-white" />
+              ) : (
+                <Bot className="w-3.5 h-3.5 text-white" />
+              )}
             </div>
             {/* Pulsing Online Ping */}
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-white animate-pulse" />
+            {!isWasuOpen && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-white animate-pulse" />
+            )}
           </div>
 
           <div className="flex flex-col text-left">
             <span className="font-bold text-xs leading-none tracking-tight flex items-center gap-1">
-              <span>Wasu</span>
-              <Sparkles className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />
+              <span>{isWasuOpen ? 'Close Wasu' : 'Wasu'}</span>
+              {!isWasuOpen && <Sparkles className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />}
             </span>
             <span className="text-[10px] text-[#8f8f8f] leading-none mt-0.5 font-medium hidden xs:inline">
-              Studio Co-pilot
+              {isWasuOpen ? 'Click to close' : 'Studio Co-pilot'}
             </span>
           </div>
 
@@ -476,39 +498,49 @@ export const WasuAssistant: React.FC = () => {
         </button>
       </aside>
 
+      {/* Backdrop overlay for tap-outside-to-dismiss */}
+      {isWasuOpen && (
+        <div
+          className="fixed inset-0 z-45 bg-black/20 backdrop-blur-2xs transition-opacity duration-200"
+          onClick={() => setWasuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* 2. INTERACTIVE ASSISTANT DRAWER / DIALOG */}
       {isWasuOpen && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-labelledby="wasu-assistant-title"
-          aria-modal="false"
-          className="fixed left-3 sm:left-5 bottom-16 sm:bottom-20 z-50 w-[calc(100vw-24px)] xs:w-[380px] sm:w-[410px] max-h-[80dvh] sm:max-h-[620px] bg-white rounded-2xl border border-[#ebebeb] shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-[#171717]"
+          aria-modal="true"
+          className="fixed inset-x-2 bottom-16 top-16 xs:top-auto xs:bottom-20 xs:left-5 xs:right-auto xs:w-[390px] sm:w-[410px] h-auto xs:h-[500px] max-h-[calc(100dvh-5rem)] sm:max-h-[min(520px,calc(100dvh-6.5rem))] bg-white rounded-2xl border border-[#ebebeb] shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-3 duration-200 text-[#171717] z-50"
         >
-          {/* Header Bar */}
-          <div className="px-4 py-3 bg-[#fafafa] border-b border-[#ebebeb] flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-xs ${
+          {/* Sticky Header Bar - Always pinned and fully in-context */}
+          <div className="sticky top-0 z-20 px-3.5 sm:px-4 py-2.5 sm:py-3 bg-white/95 backdrop-blur-md border-b border-[#ebebeb] flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0 ${
                 isBed ? 'bg-indigo-600' : 'bg-[#ea580c]'
               }`}>
                 <Bot className="w-4 h-4 text-white" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h3 id="wasu-assistant-title" className="font-bold text-xs sm:text-sm text-[#171717]">
+                  <h3 id="wasu-assistant-title" className="font-bold text-xs sm:text-sm text-[#171717] truncate">
                     Wasu
                   </h3>
-                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded-full flex items-center gap-1">
+                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded-full flex items-center gap-1 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Online
                   </span>
                 </div>
-                <p className="text-[10px] text-[#8f8f8f]">
+                <p className="text-[10px] text-[#8f8f8f] truncate">
                   Wakefit Studio Assistant • {isBed ? 'Bedroom' : 'Living'} Mode
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5 shrink-0">
               {/* Reset Chat */}
               <button
                 type="button"
@@ -519,14 +551,17 @@ export const WasuAssistant: React.FC = () => {
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
-              {/* Close */}
+
+              {/* Prominent High-Visibility Close Button */}
               <button
                 type="button"
                 onClick={() => setWasuOpen(false)}
-                className="p-1.5 text-[#8f8f8f] hover:text-[#171717] hover:bg-[#ebebeb] rounded-lg transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#171717] hover:text-black bg-[#f2f2f2] hover:bg-[#e5e5e5] active:bg-[#d4d4d4] rounded-full border border-[#d4d4d4] transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
+                title="Close Wasu Assistant (Esc)"
                 aria-label="Close Wasu Assistant"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5 text-[#171717]" />
+                <span className="text-[11px] font-medium">Close</span>
               </button>
             </div>
           </div>
@@ -661,10 +696,19 @@ export const WasuAssistant: React.FC = () => {
             <button
               type="submit"
               disabled={!inputValue.trim()}
-              className="p-2 rounded-xl bg-[#171717] hover:bg-black disabled:opacity-30 disabled:hover:bg-[#171717] text-white transition-all cursor-pointer disabled:cursor-not-allowed shadow-xs"
+              className="p-2 rounded-xl bg-[#171717] hover:bg-black disabled:opacity-30 disabled:hover:bg-[#171717] text-white transition-all cursor-pointer disabled:cursor-not-allowed shadow-xs shrink-0"
               aria-label="Send message to Wasu"
             >
               <Send className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setWasuOpen(false)}
+              className="p-2 rounded-xl text-[#8f8f8f] hover:text-[#171717] hover:bg-[#f2f2f2] transition-colors cursor-pointer shrink-0"
+              title="Close Wasu (Esc)"
+              aria-label="Close Wasu"
+            >
+              <X className="w-4 h-4" />
             </button>
           </form>
         </div>
