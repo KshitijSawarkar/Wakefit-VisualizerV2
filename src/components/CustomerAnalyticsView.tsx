@@ -486,7 +486,10 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Models Explored',
       'Visualizations',
       'Downloads',
-      'Created At'
+      'Date',
+      'Time',
+      'Date & Time',
+      'Raw Timestamp'
     ];
 
     const rows = sessions.map((s) => {
@@ -494,6 +497,13 @@ export const CustomerAnalyticsView: React.FC = () => {
       const empCode = s.employee_code || '';
       const empName = s.employee_name || resolved?.name || (empCode ? `Staff #${empCode}` : '');
       const empLoc = s.employee_location || resolved?.location || '';
+      const ts = s.last_active_at || s.created_at;
+      const d = ts ? new Date(ts) : null;
+      const validDate = d && !isNaN(d.getTime());
+      const datePart = validDate ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      const timePart = validDate ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '';
+      const fullDateStr = validDate ? `${datePart} ${timePart}` : '';
+
       return [
         `"${s.session_id}"`,
         `"${s.visitor_id}"`,
@@ -513,7 +523,10 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${(s.models_viewed || []).join(', ')}"`,
         s.visualizations_count || 0,
         s.downloads_count || 0,
-        `"${s.created_at || s.last_active_at || ''}"`
+        `"${datePart}"`,
+        `"${timePart}"`,
+        `"${fullDateStr}"`,
+        `"${ts || ''}"`
       ];
     });
 
@@ -553,7 +566,12 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-stretch sm:self-auto">
+        <div className="flex items-center gap-2 self-stretch sm:self-auto flex-wrap">
+          <span className="text-[11px] text-[#8f8f8f] font-mono hidden md:inline-flex items-center gap-1 mr-1">
+            <Clock className="w-3 h-3 text-[#8f8f8f]" />
+            <span>Updated: {lastRefreshed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
+          </span>
+
           <button
             type="button"
             onClick={fetchAnalytics}
@@ -954,7 +972,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                 <th className="py-2.5 px-4 font-semibold">Primary Segment</th>
                 <th className="py-2.5 px-4 font-semibold">Models Explored</th>
                 <th className="py-2.5 px-4 font-semibold">Device</th>
-                <th className="py-2.5 px-4 font-semibold">Last Active</th>
+                <th className="py-2.5 px-4 font-semibold">Date &amp; Time</th>
                 <th className="py-2.5 px-4 font-semibold text-right">Details</th>
               </tr>
             </thead>
@@ -1178,14 +1196,40 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         </span>
                       </td>
 
-                      {/* Last Active */}
-                      <td className="py-3 px-4 text-[11px] font-mono text-[#8f8f8f]">
-                        {s.last_active_at || s.created_at
-                          ? new Date(s.last_active_at || s.created_at!).toLocaleTimeString([], {
+                      {/* Date & Time (Last Active) */}
+                      <td className="py-3 px-4">
+                        {s.last_active_at || s.created_at ? (
+                          (() => {
+                            const d = new Date(s.last_active_at || s.created_at!);
+                            if (isNaN(d.getTime())) {
+                              return <span className="text-[11px] font-mono text-[#8f8f8f]">Just now</span>;
+                            }
+                            const dateStr = d.toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric'
+                            });
+                            const timeStr = d.toLocaleTimeString('en-IN', {
                               hour: '2-digit',
-                              minute: '2-digit'
-                            })
-                          : 'Just now'}
+                              minute: '2-digit',
+                              hour12: true
+                            });
+                            return (
+                              <div className="flex flex-col whitespace-nowrap">
+                                <span className="text-xs font-semibold text-[#171717] flex items-center gap-1.5 font-sans">
+                                  <Calendar className="w-3 h-3 text-[#502880] shrink-0" />
+                                  <span>{dateStr}</span>
+                                </span>
+                                <span className="text-[10px] text-[#8f8f8f] font-mono flex items-center gap-1 mt-0.5">
+                                  <Clock className="w-2.5 h-2.5 text-[#8f8f8f] shrink-0" />
+                                  <span>{timeStr}</span>
+                                </span>
+                              </div>
+                            );
+                          })()
+                        ) : (
+                          <span className="text-[11px] font-mono text-[#8f8f8f]">Just now</span>
+                        )}
                       </td>
 
                       {/* Action / View Details */}
@@ -1403,9 +1447,18 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                     <span className="truncate max-w-[200px] text-[#171717]">{s.visitor_id}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Session Activity:</span>
-                    <span className="text-[#171717]">
-                      {s.last_active_at ? new Date(s.last_active_at).toLocaleString('en-IN') : 'Just now'}
+                    <span>Date &amp; Time:</span>
+                    <span className="text-[#171717] font-sans font-semibold flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#502880]" />
+                      <span>
+                        {s.last_active_at || s.created_at ? (
+                          (() => {
+                            const d = new Date(s.last_active_at || s.created_at!);
+                            if (isNaN(d.getTime())) return 'Just now';
+                            return `${d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} at ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+                          })()
+                        ) : 'Just now'}
+                      </span>
                     </span>
                   </div>
                 </div>
