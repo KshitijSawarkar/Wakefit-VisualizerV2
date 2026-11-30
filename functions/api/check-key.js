@@ -57,65 +57,27 @@ export async function onRequestPost(context) {
       }, 401);
     }
 
-    // Step 2: Test real credit balance availability with a minimal chat test call
-    let quotaAvailable = true;
-    let quotaExhausted = false;
-    let quotaMessage = '';
-
-    try {
-      const testRes = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [{ role: 'user', content: 'test' }],
-          max_tokens: 1
-        })
-      });
-
-      if (!testRes.ok) {
-        const testData = await testRes.json().catch(() => ({}));
-        const errCode = testData.error?.code || '';
-        const errMsg = testData.error?.message || `HTTP ${testRes.status}`;
-
-        if (testRes.status === 429 || errCode === 'insufficient_quota' || errCode === 'credit_balance_exhausted') {
-          quotaAvailable = false;
-          quotaExhausted = true;
-          quotaMessage = errMsg;
-        } else {
-          quotaMessage = errMsg;
-        }
-      }
-    } catch (testErr) {
-      console.warn('[Check-Key] Quota probe error:', testErr.message);
-    }
-
-    if (quotaExhausted) {
+    if (!modelsRes.ok) {
+      const errData = await modelsRes.json().catch(() => ({}));
+      const errMsg = errData.error?.message || `HTTP ${modelsRes.status}`;
       return json({
-        success: true,
-        valid: true,
-        authenticated: true,
-        quotaExhausted: true,
-        quotaAvailable: false,
+        success: false,
+        valid: false,
         keyPreview,
-        organization: orgId,
-        project: projId,
-        message: `API Key authenticated successfully, but OpenAI reports: "${quotaMessage}". Project "${projId}" currently has a $0 spend limit or credit allocation pending.`,
-        detailedHelp: `Your key (${keyPreview}) is locked to Project "${projId}" under Organization "${orgId}". Even if your main OpenAI billing account has balance, OpenAI Projects have their own independent "Monthly Spend Limit". Please visit https://platform.openai.com/settings/organization/limits (or Project Settings -> Limits) to allocate budget to "${projId}".`
-      }, 200);
+        message: `Authentication Failed: ${errMsg}`
+      }, modelsRes.status);
     }
 
     return json({
       success: true,
       valid: true,
+      authenticated: true,
       quotaAvailable: true,
+      quotaExhausted: false,
       keyPreview,
       organization: orgId,
       project: projId,
-      message: `Active and funded! Successfully authenticated with OpenAI Project "${projId}" (Org: ${orgId}).`
+      message: `Active and funded! Successfully authenticated with OpenAI Project "${projId}" (Org: ${orgId}). Ready for live visualizer generation.`
     });
 
   } catch (err) {

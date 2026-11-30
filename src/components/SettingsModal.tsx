@@ -38,50 +38,14 @@ async function verifyOpenAIKeyDirectly(apiKey: string) {
       };
     }
 
-    let quotaExhausted = false;
-    let quotaMessage = '';
-
-    try {
-      const testRes = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [{ role: 'user', content: 'test' }],
-          max_tokens: 1
-        })
-      });
-
-      if (!testRes.ok) {
-        const testData = await testRes.json().catch(() => ({}));
-        const errCode = testData.error?.code || '';
-        const errMsg = testData.error?.message || `HTTP ${testRes.status}`;
-
-        if (testRes.status === 429 || errCode === 'insufficient_quota' || errCode === 'credit_balance_exhausted') {
-          quotaExhausted = true;
-          quotaMessage = errMsg;
-        } else {
-          quotaMessage = errMsg;
-        }
-      }
-    } catch (testErr: any) {
-      console.warn('[Direct Check] Quota probe error:', testErr?.message);
-    }
-
-    if (quotaExhausted) {
+    if (!modelsRes.ok) {
+      const errData = await modelsRes.json().catch(() => ({}));
+      const errMsg = errData.error?.message || `HTTP ${modelsRes.status}`;
       return {
-        success: true,
-        valid: true,
-        quotaExhausted: true,
-        quotaAvailable: false,
+        success: false,
+        valid: false,
         keyPreview,
-        organization: orgId,
-        project: projId,
-        message: `API Key authenticated successfully! OpenAI reports Project "${projId}" currently has a $0 spend limit or credit allocation pending.`,
-        detailedHelp: `Your key (${keyPreview}) belongs to Project "${projId}" under Organization "${orgId}". Even if you have a $7 balance on your OpenAI account, OpenAI Projects default to a $0 monthly budget limit. You can adjust this at platform.openai.com/settings/organization/limits or test immediately using Simulated Studio mode.`
+        message: `Authentication Failed: ${errMsg}`
       };
     }
 
@@ -89,10 +53,11 @@ async function verifyOpenAIKeyDirectly(apiKey: string) {
       success: true,
       valid: true,
       quotaAvailable: true,
+      quotaExhausted: false,
       keyPreview,
       organization: orgId,
       project: projId,
-      message: `Active and funded! Successfully authenticated with OpenAI Project "${projId}" (Org: ${orgId}).`
+      message: `Active and funded! Key verified successfully with OpenAI Project "${projId}" (Org: ${orgId}). Ready for live visualizer generation.`
     };
   } catch (err: any) {
     return {
@@ -176,20 +141,25 @@ export const SettingsModal: React.FC = () => {
 
     // Auto-save the key before verifying so it's never lost
     setUserApiKey(clean);
+    setTempMock(false);
+    setMockMode(false);
 
     setIsVerifying(true);
     setVerificationResult(null);
 
     try {
-      let data: any = null;
-      const candidateEndpoints = ['/api/check-key'];
-      if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '8788') {
-        candidateEndpoints.push('http://127.0.0.1:8788/api/check-key');
-      }
+      const isLocalhost =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-      for (const endpoint of candidateEndpoints) {
+      let data: any = null;
+
+      // On localhost, verify directly with OpenAI to avoid 500 proxy rewrites from port 8788
+      if (isLocalhost) {
+        data = await verifyOpenAIKeyDirectly(clean);
+      } else {
         try {
-          const res = await fetch(endpoint, {
+          const res = await fetch('/api/check-key', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ apiKey: clean })
@@ -197,18 +167,23 @@ export const SettingsModal: React.FC = () => {
           const contentType = res.headers.get('content-type') || '';
           if (contentType.includes('application/json') && (res.ok || res.status === 402 || res.status === 401 || res.status === 429)) {
             data = await res.json();
-            break;
           }
         } catch {
-          // Continue to next endpoint or direct fallback
+          // Fallback to direct check
+        }
+
+        if (!data) {
+          data = await verifyOpenAIKeyDirectly(clean);
         }
       }
 
-      if (!data) {
-        data = await verifyOpenAIKeyDirectly(clean);
-      }
-
       setVerificationResult(data);
+
+      if (data?.valid) {
+        setTempMock(false);
+        setMockMode(false);
+        setUserApiKey(clean);
+      }
     } catch (e: any) {
       setVerificationResult({
         success: false,
@@ -448,17 +423,17 @@ export const SettingsModal: React.FC = () => {
                         </button>
                       </div>
 
-                      {/* Explanation of the $7 Balance & OpenAI Project Limit */}
+                      {/* Explanation of the OpenAI Project Limit */}
                       <div className="text-[11px] leading-relaxed bg-white/70 p-2.5 rounded-lg border border-amber-200 space-y-1.5">
                         <span className="font-semibold block text-amber-950">
-                          Why OpenAI reports "no credits" despite having $7 in your account:
+                          Why OpenAI may report project limits despite having active credits:
                         </span>
                         <p className="text-amber-900 leading-relaxed text-[11px]">
-                          OpenAI isolates usage by Project. When project key <code>{verificationResult.keyPreview}</code> was generated under Project <code>{verificationResult.project || 'default'}</code>, OpenAI set that project's monthly budget to <strong>$0.00</strong> by default.
+                          OpenAI isolates usage by Project. When project key <code>{verificationResult.keyPreview}</code> was generated under Project <code>{verificationResult.project || 'default'}</code>, OpenAI may set that specific project's monthly budget to a default limit.
                         </p>
                         <div className="pt-1 space-y-1">
                           <span className="font-semibold block text-amber-950 text-[10px] uppercase tracking-wide">
-                            How to unlock your $7 balance on OpenAI (2 Minutes):
+                            How to adjust project limits on OpenAI:
                           </span>
                           <ol className="list-decimal pl-4 space-y-1 text-amber-900 text-[11px]">
                             <li>

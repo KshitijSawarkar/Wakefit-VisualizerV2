@@ -307,7 +307,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         if (empLocation) {
           localStorage.setItem('wakefit_auth_emp_location', empLocation);
         }
-      } catch {}
+      } catch { }
     }
 
     analyticsTracker.identifyCustomer({
@@ -335,8 +335,8 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
             total_duration_seconds: analyticsTracker.getTotalSeconds()
           }),
           keepalive: true
-        }).catch(() => {});
-      } catch {}
+        }).catch(() => { });
+      } catch { }
     }
 
     set({
@@ -357,7 +357,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         localStorage.removeItem('wakefit_auth_emp_code');
         localStorage.removeItem('wakefit_auth_emp_name');
         localStorage.removeItem('wakefit_auth_emp_location');
-      } catch {}
+      } catch { }
     }
     analyticsTracker.clearCustomerAuth();
     set({
@@ -712,11 +712,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         // Helper to format friendly fallback notice without raw stack traces
         const formatFallbackNotice = (raw: string): string => {
           const l = (raw || '').toLowerCase();
-          if (l.includes('does not exist') || l.includes('not found') || l.includes('dall-e')) {
-            return 'Your OpenAI project key does not have DALL-E 3 access or active credits. Room was seamlessly staged via Simulated Studio.';
+          if (l.includes('insufficient_quota') || l.includes('credit_balance_exhausted')) {
+            return 'OpenAI reports credit balance exhausted on this project. Room was staged via Simulated Studio so your testing is never blocked.';
           }
-          if (l.includes('credit') || l.includes('quota') || l.includes('billing') || l.includes('402')) {
-            return 'OpenAI reports $0 credit balance on this project. Room was seamlessly staged via Simulated Studio so your testing is never blocked.';
+          if (l.includes('rate_limit') || l.includes('429')) {
+            return 'OpenAI rate limit reached. Room was staged via Simulated Studio. Please wait a few moments before retrying.';
           }
           if (l.includes('404') || l.includes('<!doctype') || l.includes('route was not found')) {
             return 'Local backend route was not found (404). Automatically staged via Simulated Studio so your testing is uninterrupted.';
@@ -726,39 +726,35 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
 
         // 4. Quota or budget limits error check
         const isQuotaOrBalanceError =
-          backendErrorMsg.toLowerCase().includes('no remaining balance') ||
           backendErrorMsg.toLowerCase().includes('insufficient_quota') ||
-          backendErrorMsg.toLowerCase().includes('credit_balance_exhausted') ||
-          backendErrorMsg.toLowerCase().includes('no credits remaining') ||
-          backendErrorMsg.toLowerCase().includes('does not exist') ||
-          backendErrorMsg.toLowerCase().includes('billing') ||
-          backendErrorMsg.toLowerCase().includes('quota') ||
-          backendErrorMsg.toLowerCase().includes('402') ||
-          backendErrorMsg.toLowerCase().includes('limit');
+          backendErrorMsg.toLowerCase().includes('credit_balance_exhausted');
 
         if (!data && isQuotaOrBalanceError) {
-          console.warn('[Visualizer] OpenAI quota/balance limit reached. Gracefully falling back to Simulated Studio mode.');
+          console.warn('[Visualizer] OpenAI credit quota reached. Falling back to Simulated Studio mode.');
           const mockService = new MockVisualizerService();
           data = await mockService.visualize(requestPayload);
           data.isMock = true;
           data.fallbackNotice = formatFallbackNotice(backendErrorMsg);
         }
 
-        // 5. Resilient safety net: if still no data (e.g. 404 without API key, or general server failure),
-        // NEVER throw a raw HTML 404 error! Fall back to Simulated Studio so the user is NEVER blocked from testing.
+        // 5. Resilient safety net: if still no data
         if (!data) {
-          console.warn('[Visualizer] Auto-staging room with Simulated Studio to keep testing unblocked.');
-          const mockService = new MockVisualizerService();
-          data = await mockService.visualize(requestPayload);
-          data.isMock = true;
-          data.fallbackNotice = formatFallbackNotice(backendErrorMsg);
+          if (!effectiveApiKey) {
+            console.warn('[Visualizer] Auto-staging room with Simulated Studio to keep testing unblocked.');
+            const mockService = new MockVisualizerService();
+            data = await mockService.visualize(requestPayload);
+            data.isMock = true;
+            data.fallbackNotice = formatFallbackNotice(backendErrorMsg);
+          } else {
+            throw new Error(backendErrorMsg || 'Image generation failed. Please verify your OpenAI API key and try again.');
+          }
         }
       }
 
       clearTimers();
       try {
         analyticsTracker.trackVisualizationGenerated(selectedSofa?.name);
-      } catch {}
+      } catch { }
       set({
         stage: 'success',
         statusMessage: 'Visualization complete!',

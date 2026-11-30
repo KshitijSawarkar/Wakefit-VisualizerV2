@@ -96,35 +96,30 @@ export class OpenAIVisualizerService implements IVisualizerService {
         }
       } catch (err: any) {
         lastError = err;
-        const errMsg = (err?.message || '').toLowerCase();
         console.warn(`[OpenAIVisualizerService] Model ${model} failed:`, err?.message);
-
-        // If it's a hard billing quota limit or rate limit, break immediately
-        if (
-          err?.status === 429 ||
-          err?.status === 402 ||
-          errMsg.includes('quota') ||
-          errMsg.includes('billing') ||
-          errMsg.includes('credit')
-        ) {
-          break;
-        }
+        // Continue to next candidate model (e.g. dall-e-2 if dall-e-3 failed)
       }
     }
 
     if (!imageUrl) {
       const errMsg = lastError?.message || 'No image was returned from the OpenAI API.';
       const errLower = errMsg.toLowerCase();
+      const errCode = lastError?.code || lastError?.error?.code || '';
 
       if (
-        errLower.includes('credit') ||
-        errLower.includes('quota') ||
-        errLower.includes('billing') ||
-        lastError?.status === 429 ||
-        lastError?.status === 402
+        errCode === 'insufficient_quota' ||
+        errCode === 'credit_balance_exhausted' ||
+        errLower.includes('insufficient_quota') ||
+        errLower.includes('credit_balance_exhausted')
       ) {
         throw new Error(
-          'Your OpenAI account reports $0 active credits or spend limit reached on this Project. Check your project limits at platform.openai.com/settings/organization/limits or enable Simulated Studio mode in Settings.'
+          'Your OpenAI account reports credit balance exhausted. Please add credits at platform.openai.com/settings/organization/billing.'
+        );
+      }
+
+      if (lastError?.status === 429 || errCode === 'rate_limit_exceeded') {
+        throw new Error(
+          'OpenAI rate limit reached. Please wait a few seconds before generating again.'
         );
       }
 
