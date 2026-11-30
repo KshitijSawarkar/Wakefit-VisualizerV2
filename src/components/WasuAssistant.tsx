@@ -62,7 +62,8 @@ export const WasuAssistant: React.FC = () => {
     setSettingsOpen,
     setAuthModalOpen,
     dimensionEstimate,
-    runVisualizer
+    runVisualizer,
+    setCustomPrompt
   } = useVisualizerStore();
 
   const isBed = mode === 'bed';
@@ -398,6 +399,84 @@ export const WasuAssistant: React.FC = () => {
             icon: isBed ? <Bed className="w-3 h-3 text-purple-600" /> : <Armchair className="w-3 h-3 text-amber-600" />
           }
         ]
+      };
+    }
+
+    // 0.5. Customer Satisfaction Feedback & Requirement-Based Regeneration
+    if (
+      q.includes('satisfied') ||
+      q.includes('satisfaction') ||
+      q.includes('feedback') ||
+      ((q.includes('yes') || q.includes('no')) && (q.includes('image') || q.includes('result') || q.includes('visualization') || result?.success))
+    ) {
+      const isNegative =
+        q.includes('not') ||
+        q.includes("n't") ||
+        q.includes('no') ||
+        q.includes('dislike') ||
+        q.includes('bad') ||
+        q.includes('improve') ||
+        q.includes('adjust') ||
+        q.includes('change') ||
+        q.includes('regenerate');
+
+      if (!isNegative) {
+        // Customer is satisfied -> "Yes"
+        return {
+          text: `Thank you for your feedback! 😊\n\nWe're thrilled you loved the visualization! You can now download the high-resolution render, share it directly to WhatsApp, or save your design with a custom quote.`,
+          actionButtons: [
+            {
+              label: 'View Staged Result',
+              action: () => handleScrollToSection('studio'),
+              icon: <Sparkles className="w-3 h-3 text-amber-500" />
+            }
+          ]
+        };
+      } else {
+        // Customer is NOT satisfied -> "No" -> Ask requirement & regenerate
+        return {
+          text: `I'm sorry the visualization wasn't 100% to your liking!\n\nWhat requirements would you like to adjust? (e.g. *Shift furniture position, make lighting warmer, soften contact shadows, or choose another fabric*).\n\nYou can tell me your requirements here or use the **"Are you satisfied?"** card on the result viewer to regenerate!`,
+          actionButtons: [
+            {
+              label: 'Open Requirements Form',
+              action: () => handleScrollToSection('studio'),
+              icon: <RotateCcw className="w-3 h-3 text-amber-500" />
+            }
+          ]
+        };
+      }
+    }
+
+    // Direct Customer Requirement Regeneration
+    if (
+      result?.success &&
+      (q.includes('regenerate') ||
+        q.includes('requirement') ||
+        q.includes('make it') ||
+        q.includes('shift') ||
+        q.includes('change lighting') ||
+        q.includes('warmer') ||
+        q.includes('softer shadow'))
+    ) {
+      const requirementText = query.trim();
+      return {
+        text: `🔄 **Regenerating Image with your requirement:**\n\n*"${requirementText}"*\n\nDirecting you to the studio canvas while the AI re-synthesizes the scene...`,
+        actionButtons: [
+          {
+            label: 'Viewing Live Canvas...',
+            action: () => handleScrollToSection('studio'),
+            icon: <Sparkles className="w-3 h-3 text-amber-500 animate-spin" />
+          }
+        ],
+        onTrigger: () => {
+          setCustomPrompt(`Customer Regeneration Requirement: ${requirementText}`);
+          const studioEl = document.getElementById('studio');
+          if (studioEl) {
+            studioEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          runVisualizer();
+          setTimeout(() => setWasuOpen(false), 700);
+        }
       };
     }
 

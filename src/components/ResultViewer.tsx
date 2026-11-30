@@ -22,7 +22,9 @@ import {
   Sparkles,
   Phone,
   CheckCircle,
-  MessageCircle
+  MessageCircle,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/services/catalog/catalogService';
 import { DimensionOverlay } from './DimensionOverlay';
@@ -49,7 +51,9 @@ export const ResultViewer: React.FC = () => {
     setViewResultDirectly,
     setHelpOpen,
     setMockMode,
-    updateFurnitureDimensionPosition
+    updateFurnitureDimensionPosition,
+    setCustomPrompt,
+    runVisualizer
   } = useVisualizerStore();
   const [copiedShare, setCopiedShare] = useState(false);
   const [showDimensions, setShowDimensions] = useState(false);
@@ -60,12 +64,44 @@ export const ResultViewer: React.FC = () => {
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [whatsAppSuccessMessage, setWhatsAppSuccessMessage] = useState<string | null>(null);
 
+  // Customer Satisfaction Feedback State: 'unanswered' | 'yes' | 'no'
+  const [satisfactionStatus, setSatisfactionStatus] = useState<'unanswered' | 'yes' | 'no'>('unanswered');
+  const [customerRequirement, setCustomerRequirement] = useState('');
+  const [isRegenerating, setIsRegenerating] = useState(false);
+
   const handleBackToSofaSelector = () => {
     setActiveStep(2);
     setViewResultDirectly(false);
     const el = document.getElementById('studio');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleRegenerateWithRequirement = async () => {
+    if (!customerRequirement.trim() || isRegenerating) return;
+
+    setIsRegenerating(true);
+    analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'no', {
+      requirement: customerRequirement.trim()
+    });
+
+    const requirementPrompt = `Customer Regeneration Requirement: ${customerRequirement.trim()}`;
+    setCustomPrompt(requirementPrompt);
+
+    const studioEl = document.getElementById('studio');
+    if (studioEl) {
+      studioEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    try {
+      await runVisualizer();
+      setSatisfactionStatus('unanswered');
+      setCustomerRequirement('');
+    } catch (err) {
+      console.error('[ResultViewer] Regeneration error:', err);
+    } finally {
+      setIsRegenerating(false);
     }
   };
 
@@ -516,6 +552,190 @@ export const ResultViewer: React.FC = () => {
           Move the horizontal slider below to compare your original room with the AI staged room
         </p>
       </div>
+
+      {/* SATISFACTION FEEDBACK CARD: "Are you satisfied?" Yes or No */}
+      <section
+        aria-label="Customer Satisfaction Feedback"
+        className="w-full"
+      >
+        {satisfactionStatus === 'unanswered' && (
+          <div className="w-full rounded-2xl border border-[#ebebeb] bg-gradient-to-r from-white via-[#fafafa] to-white p-4 sm:p-5 shadow-xs transition-all animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-600 shrink-0 shadow-2xs">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm sm:text-base font-bold text-[#171717] flex items-center gap-2">
+                    <span>Are you satisfied with this room visualization?</span>
+                  </h4>
+                  <p className="text-xs text-[#8f8f8f] mt-0.5">
+                    Help us ensure your room staging is 100% perfect.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSatisfactionStatus('yes');
+                    analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'yes');
+                  }}
+                  className="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 touch-manipulation"
+                  title="Yes, I am satisfied with this staging"
+                >
+                  <ThumbsUp className="w-3.5 h-3.5" />
+                  <span>Yes</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSatisfactionStatus('no');
+                    analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'no');
+                  }}
+                  className="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-neutral-100 border border-[#d4d4d4] text-[#171717] flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 touch-manipulation"
+                  title="No, I would like to make changes"
+                >
+                  <ThumbsDown className="w-3.5 h-3.5 text-[#8f8f8f]" />
+                  <span>No</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {satisfactionStatus === 'yes' && (
+          <div className="w-full rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5 shadow-xs transition-all animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
+                  <CheckCircle className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <h4 className="text-sm sm:text-base font-bold text-emerald-950 flex items-center gap-2">
+                    <span>Thank you for your feedback! 😊</span>
+                  </h4>
+                  <p className="text-xs text-emerald-800 mt-0.5">
+                    We&apos;re glad you loved the visualization! You can save your design, send it to WhatsApp, or download the high-resolution render below.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSatisfactionStatus('unanswered')}
+                className="text-[11px] font-medium text-emerald-700 hover:text-emerald-950 underline self-end sm:self-auto cursor-pointer"
+              >
+                Change feedback
+              </button>
+            </div>
+          </div>
+        )}
+
+        {satisfactionStatus === 'no' && (
+          <div className="w-full rounded-2xl border border-amber-300 bg-gradient-to-b from-amber-50/80 via-white to-amber-50/30 p-5 sm:p-6 shadow-sm transition-all space-y-4 animate-in fade-in zoom-in-98 duration-200">
+            <div className="flex items-start justify-between gap-3 border-b border-amber-200/80 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-700 shrink-0 shadow-2xs">
+                  <RefreshCw className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <h4 className="text-sm sm:text-base font-bold text-amber-950">
+                    Tell us your requirement to regenerate
+                  </h4>
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    What would you like to adjust or improve? We will regenerate your room staging based on your requirements.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSatisfactionStatus('unanswered')}
+                className="text-amber-700 hover:text-amber-950 p-1.5 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
+                title="Cancel and close form"
+                aria-label="Close feedback form"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Quick Requirement Suggestion Pills */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold text-[#4d4d4d] block">
+                Quick Suggestions (click to add):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  '🛋️ Shift furniture position & angle',
+                  '💡 Make room lighting warmer & brighter',
+                  '☀️ Soften floor contact shadows',
+                  '🎨 Enhance fabric texture & color contrast',
+                  '🌿 Add subtle home decor accents',
+                  '📐 Adjust wall clearance & scale'
+                ].map((pill, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      const cleanText = pill.replace(/^[^\s]+\s*/, '');
+                      setCustomerRequirement((prev) =>
+                        prev ? `${prev}, ${cleanText}` : cleanText
+                      );
+                    }}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white hover:bg-amber-100 border border-amber-200 text-amber-950 hover:border-amber-300 transition-all cursor-pointer shadow-2xs active:scale-95"
+                  >
+                    {pill}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Customer Requirement Text Input Area */}
+            <div className="space-y-1.5">
+              <label htmlFor="customer-requirement-input" className="text-xs font-bold text-[#171717] flex items-center justify-between">
+                <span>Your Specific Requirement:</span>
+                <span className="text-[10px] font-normal text-[#8f8f8f]">
+                  Be as detailed as you like
+                </span>
+              </label>
+              <textarea
+                id="customer-requirement-input"
+                rows={3}
+                value={customerRequirement}
+                onChange={(e) => setCustomerRequirement(e.target.value)}
+                placeholder="e.g., Please shift the sofa slightly more to the left, make the daylight warmer from the window, and enhance the floor contact shadow..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm text-[#171717] placeholder:text-[#8f8f8f] focus:outline-none focus:ring-2 focus:ring-[#ea580c] focus:border-transparent transition-all shadow-inner resize-y"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setSatisfactionStatus('unanswered')}
+                className="text-xs text-[#8f8f8f] hover:text-[#171717] cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={!customerRequirement.trim() || isRegenerating}
+                onClick={handleRegenerateWithRequirement}
+                className={`px-5 py-2.5 rounded-full text-xs font-bold text-white flex items-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${
+                  isBed ? 'bg-[#502880] hover:bg-[#381c5a]' : 'bg-[#ea580c] hover:bg-[#c2410c]'
+                }`}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
+                <span>{isRegenerating ? 'Regenerating Image...' : 'Regenerate Image with Requirements'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* SPATIAL WALL FIT & ARCHITECTURAL DIMENSIONS CARD */}
       <div className="w-full rounded-2xl border border-[#ebebeb] bg-[#fafafa] p-5 sm:p-6 transition-all shadow-xs space-y-4">
