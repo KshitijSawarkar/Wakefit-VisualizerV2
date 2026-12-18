@@ -1,4 +1,15 @@
 // @ts-nocheck
+import { persistVisualizationPairToR2 } from './visualizations.js';
+
+function base64ToUint8Array(b64) {
+  const binaryStr = atob(b64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return bytes;
+}
+
 export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
@@ -457,12 +468,60 @@ Return only the final edited image.`;
     if (!resultImageUrl) {
       return json({ success: false, error: 'OpenAI returned no image.' }, 500);
     }
+
+    // Store customer room photo + AI-generated image in Cloudflare R2 asynchronously
+    const r2Available = Boolean(env.VISUALIZATIONS_R2 || env.R2_BUCKET || env.WAKEFIT_R2);
+    if (r2Available) {
+      const saveTask = (async () => {
+        try {
+          const roomBuf = await safeRoomBlob.arrayBuffer();
+          let genBytes = null;
+          let genMime = 'image/png';
+          if (b64) {
+            genBytes = base64ToUint8Array(b64);
+          } else if (directUrl) {
+            const imgRes = await fetch(directUrl);
+            if (imgRes.ok) {
+              genBytes = new Uint8Array(await imgRes.arrayBuffer());
+              genMime = imgRes.headers.get('content-type') || 'image/png';
+            }
+          }
+          if (genBytes) {
+            await persistVisualizationPairToR2({
+              env,
+              sessionId: body.sessionId,
+              visitorId: body.visitorId,
+              customerPhone: body.customerPhone,
+              employeeCode: body.employeeCode,
+              mode: body.mode || 'sofa',
+              productName: body.sofaItem?.name,
+              productSku: body.sofaItem?.selectedVariant?.sku || body.sofaItem?.sku,
+              alignment: body.alignment || body.placementHint || 'center',
+              roomBytes: new Uint8Array(roomBuf),
+              roomMime: safeRoomBlob.type || 'image/jpeg',
+              generatedBytes: genBytes,
+              generatedMime: genMime
+            });
+          }
+        } catch (r2Err) {
+          console.warn('[Visualize] Background R2 persistence note:', r2Err);
+        }
+      })();
+
+      if (typeof context.waitUntil === 'function') {
+        context.waitUntil(saveTask);
+      } else {
+        await saveTask;
+      }
+    }
+
     return json({
       success: true,
       resultImageUrl,
       promptUsed,
       executionTimeMs: Date.now() - startTime,
       isMock: false,
+      storedInR2: r2Available,
       dimensionEstimate: body.dimensionEstimate
     });
   } catch (err) {

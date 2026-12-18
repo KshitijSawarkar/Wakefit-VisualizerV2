@@ -119,6 +119,10 @@ export interface VisualizerRequest {
   dimensionEstimate?: DimensionEstimate;
   furnitureWidthInches?: number;
   furnitureWidthFormatted?: string;
+  sessionId?: string;
+  visitorId?: string;
+  customerPhone?: string;
+  employeeCode?: string;
 }
 
 export interface VisualizerResponse {
@@ -128,6 +132,7 @@ export interface VisualizerResponse {
   executionTimeMs?: number;
   error?: string;
   isMock?: boolean;
+  storedInR2?: boolean;
   fallbackNotice?: string;
   dimensionEstimate?: DimensionEstimate;
 }

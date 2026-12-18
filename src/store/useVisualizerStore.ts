@@ -525,7 +525,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
 
   runVisualizer: async () => {
-    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, alignment, customPrompt, userApiKey, isAuthenticated } = get();
+    const { mode, roomImage, selectedSofa, customSofaImage, placementHint, alignment, customPrompt, userApiKey, isAuthenticated, customerPhone, employeeCode } = get();
     const itemLabel = mode === 'bed' ? 'bed' : 'sofa';
 
     if (!isAuthenticated) {
@@ -629,7 +629,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         floorColor: roomImage.floorColor,
         dimensionEstimate: currentEstimate || undefined,
         furnitureWidthInches: parsedFurn.widthInches,
-        furnitureWidthFormatted: parsedFurn.formatted
+        furnitureWidthFormatted: parsedFurn.formatted,
+        sessionId: analyticsTracker.getSessionId(),
+        visitorId: analyticsTracker.getVisitorId(),
+        customerPhone: customerPhone || analyticsTracker.getCustomerPhone() || undefined,
+        employeeCode: employeeCode || undefined
       };
 
       let data: VisualizerResponse | null = null;
@@ -773,6 +777,26 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       try {
         analyticsTracker.trackVisualizationGenerated(selectedSofa?.name);
       } catch { }
+
+      // Fallback R2 upload if generation ran directly in browser (e.g. localhost BYOK) instead of /api/visualize
+      if (!data.isMock && !data.storedInR2 && data.resultImageUrl && typeof fetch !== 'undefined') {
+        fetch('/api/visualizations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: requestPayload.sessionId,
+            visitorId: requestPayload.visitorId,
+            customerPhone: requestPayload.customerPhone,
+            employeeCode: requestPayload.employeeCode,
+            mode,
+            productName: selectedSofa?.name,
+            productSku: selectedSofa?.selectedVariant?.sku || selectedSofa?.sku,
+            alignment: alignment || placementHint || 'center',
+            roomImage: roomImage.dataUrl,
+            generatedImage: data.resultImageUrl
+          })
+        }).catch(() => {});
+      }
       set({
         stage: 'success',
         statusMessage: 'Visualization complete!',

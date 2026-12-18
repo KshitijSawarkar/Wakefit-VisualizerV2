@@ -85,9 +85,37 @@ export const CustomerAnalyticsView: React.FC = () => {
   const [segmentFilter, setSegmentFilter] = useState<'all' | 'sofa' | 'bed' | 'leads' | 'mobile' | 'staff'>('all');
   const [selectedStaffCode, setSelectedStaffCode] = useState<string>('all');
   const [selectedSessionForDetail, setSelectedSessionForDetail] = useState<SessionRow | null>(null);
+  const [sessionVisualizations, setSessionVisualizations] = useState<any[]>([]);
+  const [loadingVisualizations, setLoadingVisualizations] = useState(false);
+  const [r2Configured, setR2Configured] = useState<boolean | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [supabaseTableReady, setSupabaseTableReady] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!selectedSessionForDetail?.session_id) {
+      setSessionVisualizations([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingVisualizations(true);
+    fetch(`/api/visualizations?session_id=${encodeURIComponent(selectedSessionForDetail.session_id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        setR2Configured(Boolean(json.r2Configured));
+        setSessionVisualizations(Array.isArray(json.visualizations) ? json.visualizations : []);
+      })
+      .catch(() => {
+        if (!cancelled) setSessionVisualizations([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingVisualizations(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSessionForDetail?.session_id]);
 
   // Fetch analytics from Server API, Supabase, with automatic fallback to client local cache
   const fetchAnalytics = async () => {
@@ -1375,6 +1403,82 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         ))}
                       </div>
                     </div>
+                  )}
+                </div>
+
+                {/* Section 3B: Customer Room & AI Generated Images (Cloudflare R2) */}
+                <div className="p-4 rounded-xl border border-[#E6DFF2] bg-[#FAF8F5] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-[#433487] uppercase tracking-wider font-mono flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-[#D24B39]" />
+                      <span>Stored Room &amp; Generated Images (Cloudflare R2)</span>
+                    </span>
+                    {sessionVisualizations.length > 0 && (
+                      <span className="text-[10px] font-mono bg-[#433487] text-white px-2 py-0.5 rounded-full">
+                        {sessionVisualizations.length} saved
+                      </span>
+                    )}
+                  </div>
+
+                  {loadingVisualizations ? (
+                    <div className="py-4 text-center text-xs text-[#6B6287] flex items-center justify-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#433487]" />
+                      <span>Loading R2 images...</span>
+                    </div>
+                  ) : sessionVisualizations.length > 0 ? (
+                    <div className="space-y-3">
+                      {sessionVisualizations.map((viz, idx) => (
+                        <div key={viz.id || idx} className="bg-white rounded-xl border border-[#E6DFF2] p-2.5 space-y-2">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-[#241B4C]">
+                              {viz.product_name || 'Staged Furniture'}
+                              {viz.product_sku ? ` (${viz.product_sku})` : ''}
+                            </span>
+                            <span className="font-mono text-[10px] text-[#6B6287] capitalize">
+                              {viz.mode || 'sofa'} • {viz.alignment || 'center'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-mono text-[#6B6287] block">Customer Room</span>
+                              {viz.roomImageUrl ? (
+                                <a href={viz.roomImageUrl} target="_blank" rel="noreferrer" className="block relative group rounded-lg overflow-hidden border border-[#E6DFF2] aspect-video bg-[#FAF8F5]">
+                                  <img src={viz.roomImageUrl} alt="Customer room" className="w-full h-full object-cover" />
+                                  <span className="absolute bottom-1 right-1 bg-black/65 text-white text-[9px] px-1.5 py-0.5 rounded flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    Open <ExternalLink className="w-2.5 h-2.5" />
+                                  </span>
+                                </a>
+                              ) : (
+                                <div className="rounded-lg border border-dashed border-[#E6DFF2] aspect-video flex items-center justify-center text-[10px] text-[#8E84AD]">
+                                  R2 Key Only
+                                </div>
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-mono text-[#433487] font-semibold block">AI Generated</span>
+                              {viz.generatedImageUrl ? (
+                                <a href={viz.generatedImageUrl} target="_blank" rel="noreferrer" className="block relative group rounded-lg overflow-hidden border border-[#E6DFF2] aspect-video bg-[#FAF8F5]">
+                                  <img src={viz.generatedImageUrl} alt="AI Generated visualization" className="w-full h-full object-cover" />
+                                  <span className="absolute bottom-1 right-1 bg-[#433487]/85 text-white text-[9px] px-1.5 py-0.5 rounded flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    Open <ExternalLink className="w-2.5 h-2.5" />
+                                  </span>
+                                </a>
+                              ) : (
+                                <div className="rounded-lg border border-dashed border-[#E6DFF2] aspect-video flex items-center justify-center text-[10px] text-[#8E84AD]">
+                                  R2 Key Only
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#6B6287]">
+                      {r2Configured === false
+                        ? 'Cloudflare R2 bucket is not bound yet. Enable R2 in Cloudflare Dashboard and add the VISUALIZATIONS_R2 binding in wrangler.jsonc to store room & generated photos.'
+                        : 'No R2 visualization images recorded for this session yet.'}
+                    </p>
                   )}
                 </div>
 
