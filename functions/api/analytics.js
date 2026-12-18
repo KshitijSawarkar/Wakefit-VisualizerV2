@@ -246,7 +246,7 @@ export async function onRequestGet(context) {
         fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?select=*&order=duration_seconds.desc&limit=50`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
-        fetch(`${supabaseUrl}/rest/v1/customer_sessions?select=*&order=last_active_at.desc&limit=100`, {
+        fetch(`${supabaseUrl}/rest/v1/customer_sessions?select=*&visualizations_count=gte.1&order=last_active_at.desc&limit=100`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
         fetch(`${supabaseUrl}/rest/v1/customer_events?event_name=eq.auth_employee_verified&order=created_at.desc&limit=200`, {
@@ -372,6 +372,9 @@ export async function onRequestGet(context) {
         console.warn('[Analytics Function] KV read note:', kvReadErr);
       }
     }
+
+    // Strictly return only sessions where at least one visualization occurred
+    sessions = sessions.filter((s) => (s?.visualizations_count || 0) >= 1);
 
     return json({
       success: true,

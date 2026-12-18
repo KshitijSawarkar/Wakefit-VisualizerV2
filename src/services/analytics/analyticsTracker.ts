@@ -433,16 +433,16 @@ export class AnalyticsTracker {
       last_active_at: new Date().toISOString()
     };
 
-    // Always keep local snapshot updated for instant local inspection
-    this._saveLocalSessionSnapshot(sessionPayload);
-
-    // Gate backend/Supabase writes strictly to sessions where visualization happened
+    // Gate ALL persistence (localStorage + backend + Supabase) strictly to sessions where visualization happened
     if (!allowPersist || this._visualizationsCount < 1) {
       if (eventsToPersist.length > 0) {
         this._pendingEvents = [...eventsToPersist, ...this._pendingEvents].slice(-30);
       }
       return;
     }
+
+    // Keep local snapshot updated for instant local inspection (only for visualized sessions)
+    this._saveLocalSessionSnapshot(sessionPayload);
 
     let apiPersisted = false;
 
@@ -592,7 +592,8 @@ export class AnalyticsTracker {
   } {
     try {
       const raw = typeof window !== 'undefined' ? localStorage.getItem('wakefit_analytics_sessions') : null;
-      const sessions: any[] = raw ? JSON.parse(raw) : [];
+      const rawSessions: any[] = raw ? JSON.parse(raw) : [];
+      const sessions: any[] = rawSessions.filter((s) => (s?.visualizations_count || 0) >= 1);
 
       let totalSec = 0;
       let sofaSec = 0;

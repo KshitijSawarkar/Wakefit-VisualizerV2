@@ -169,6 +169,7 @@ export const CustomerAnalyticsView: React.FC = () => {
             supabase
               .from('customer_sessions')
               .select('*')
+              .gte('visualizations_count', 1)
               .order('last_active_at', { ascending: false })
               .limit(100),
             supabase
@@ -385,12 +386,15 @@ export const CustomerAnalyticsView: React.FC = () => {
         }
       }
 
+      // Strictly retain only customers who generated at least 1 visualization
+      combinedSessions = combinedSessions.filter((s) => (s?.visualizations_count || 0) >= 1);
+
       setSessions(combinedSessions);
       setSegments(mappedSegments);
     } catch (err) {
       console.warn('[AnalyticsView] Using fallback analytics summary:', err);
       const summary = AnalyticsTracker.getLocalAnalyticsSummary();
-      setSessions(summary.recentSessions || []);
+      setSessions((summary.recentSessions || []).filter((s: any) => (s?.visualizations_count || 0) >= 1));
       setSegments(summary.topModels || []);
     } finally {
       setLoading(false);
