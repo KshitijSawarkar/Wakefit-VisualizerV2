@@ -6,6 +6,7 @@ import { supabase, fetchAllRows } from '@/lib/supabase';
 import { resolveDimensions, resolveProductUrl } from '@/services/catalog/catalogService';
 import { CustomerAnalyticsView } from '@/components/CustomerAnalyticsView';
 import { EmployeeCredentialsView } from '@/components/EmployeeCredentialsView';
+import { WakefitLogo } from '@/components/WakefitLogo';
 import {
   Armchair,
   Plus,
@@ -734,151 +735,222 @@ export default function AdminPage() {
     return Array.from(set);
   }, [variants]);
 
-  // If not authenticated, show passcode screen
+  // If not authenticated, show Wakefit-branded passcode screen
   if (!isAuthenticated) {
     return (
-      <main className="min-h-screen bg-[#fafafa] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white border border-[#ebebeb] rounded-2xl p-8 shadow-sm text-center">
-          <div className="w-12 h-12 rounded-xl bg-[#171717] text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
-            <Lock className="w-5 h-5" />
-          </div>
-
-          <h1 className="text-xl font-semibold text-[#171717] tracking-tight mb-1">
-            Wakefit Catalog Studio
-          </h1>
-          <p className="text-xs text-[#8f8f8f] mb-6">
-            Enter authorized passcode to manage models, variants, and pricing
-          </p>
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter admin passcode"
-                className="w-full px-4 py-2.5 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-sm text-[#171717] placeholder-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all text-center tracking-widest font-mono"
-                autoFocus
-              />
-              {authError && <p className="text-xs text-red-500 mt-2">{authError}</p>}
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-2.5 px-4 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all cursor-pointer shadow-xs"
+      <main className="min-h-screen bg-[#FAF8F5] flex flex-col">
+        {/* Wakefit Branded Admin Header Bar */}
+        <div className="w-full bg-[#332163] text-[#FFF1E5] text-[11px] py-1.5 px-4 sm:px-6 border-b border-white/10">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Sparkles className="w-3 h-3 text-[#F39293]" />
+              <span>Wakefit Home Visualizer — Catalog &amp; Store Administration</span>
+            </span>
+            <a
+              href="https://www.wakefit.co/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-white/90 hover:text-[#F39293] transition-colors font-semibold"
             >
-              Access Catalog Dashboard
-            </button>
-          </form>
-
-          <div className="mt-6 pt-6 border-t border-[#ebebeb] flex items-center justify-between text-xs text-[#8f8f8f]">
-            <Link href="/" className="hover:text-[#171717] flex items-center gap-1 transition-colors">
-              ← Return to Visualizer
-            </Link>
-            <span className="font-mono text-[11px] text-[#a1a1a1]">Restricted Access</span>
+              <span>wakefit.co</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
           </div>
         </div>
+        <header className="w-full bg-[#433487] text-white border-b border-[#332163] shadow-sm">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-3 group">
+              <WakefitLogo variant="dawn-on-dark" className="h-8 w-auto transition-transform group-hover:scale-[1.03]" />
+              <div className="border-l border-white/20 pl-3 flex flex-col">
+                <span className="text-xs font-semibold text-white leading-tight">Admin Portal</span>
+                <span className="text-[10px] text-[#f6cfc6] leading-tight">Catalog &amp; Analytics</span>
+              </div>
+            </Link>
+            <Link
+              href="/"
+              className="text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/20 px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5"
+            >
+              <span>View Visualizer</span>
+              <ExternalLink className="w-3 h-3" />
+            </Link>
+          </div>
+        </header>
 
-        <div className="mt-4 text-center">
-          <a
-            href="https://www.linkedin.com/in/kshitijas"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
-          >
-            <Linkedin className="w-3.5 h-3.5 text-[#0077b5] fill-current" />
-            <span>
-              Designed and Developed by{' '}
-              <strong className="text-[#171717] font-semibold underline underline-offset-4 decoration-[#ebebeb] group-hover:decoration-[#171717]">
-                Kshitij Sawarkar
-              </strong>
-            </span>
-            <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
-          </a>
+        <div className="flex-1 flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border border-[#E6DFF2] rounded-2xl p-8 shadow-sm text-center">
+            <div className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#433487] mb-4 shadow-xs">
+              <WakefitLogo variant="dawn-on-dark" className="h-7 w-auto" />
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F5F1FA] text-[#433487] text-[10px] font-mono font-semibold mb-2">
+              <Lock className="w-3 h-3" />
+              <span>Authorized Staff Only</span>
+            </div>
+
+            <h1 className="text-xl font-bold text-[#241B4C] tracking-tight mb-1">
+              Wakefit Catalog Studio
+            </h1>
+            <p className="text-xs text-[#6B6287] mb-6">
+              Enter authorized passcode to manage models, variants, staff codes, and analytics
+            </p>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <input
+                  type="password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Enter admin passcode"
+                  className="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DFF2] rounded-xl text-sm text-[#241B4C] placeholder-[#8E84AD] focus:outline-none focus:border-[#433487] focus:ring-2 focus:ring-[#433487]/15 transition-all text-center tracking-widest font-mono"
+                  autoFocus
+                />
+                {authError && <p className="text-xs text-[#D24B39] font-medium mt-2">{authError}</p>}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 px-4 bg-[#433487] hover:bg-[#332163] text-white text-xs font-semibold rounded-full transition-all cursor-pointer shadow-xs"
+              >
+                Access Catalog Dashboard
+              </button>
+            </form>
+
+            <div className="mt-6 pt-5 border-t border-[#EFEAF7] flex items-center justify-between text-xs text-[#6B6287]">
+              <Link href="/" className="hover:text-[#433487] flex items-center gap-1 transition-colors font-medium">
+                ← Return to Visualizer
+              </Link>
+              <span className="font-mono text-[11px] text-[#8E84AD]">Restricted Access</span>
+            </div>
+          </div>
+
+          <div className="mt-5 text-center">
+            <a
+              href="https://www.linkedin.com/in/kshitijas"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#E6DFF2] hover:border-[#433487] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4A4266] hover:text-[#433487] transition-all cursor-pointer"
+            >
+              <Linkedin className="w-3.5 h-3.5 text-[#0077b5] fill-current" />
+              <span>
+                Designed and Developed by{' '}
+                <strong className="text-[#241B4C] font-semibold underline underline-offset-4 decoration-[#E6DFF2] group-hover:decoration-[#433487]">
+                  Kshitij Sawarkar
+                </strong>
+              </span>
+              <ExternalLink className="w-3 h-3 text-[#8E84AD] group-hover:text-[#433487]" />
+            </a>
+          </div>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#fafafa] text-[#171717]">
+    <main className="min-h-screen bg-[#FAF8F5] text-[#241B4C]">
       {/* Toast Notification */}
       {successToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#171717] text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="fixed bottom-6 right-6 z-50 bg-[#332163] text-white border border-white/15 px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <CheckCircle2 className="w-4 h-4 text-[#F39293]" />
           <span>{successToast}</span>
         </div>
       )}
 
       {/* Error Toast Notification */}
       {errorMsg && (
-        <div className="fixed bottom-20 right-6 z-50 bg-rose-900 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <AlertCircle className="w-4 h-4 text-rose-300" />
+        <div className="fixed bottom-20 right-6 z-50 bg-[#8F1D2C] text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <AlertCircle className="w-4 h-4 text-[#FFD4D4]" />
           <span>{errorMsg}</span>
           <button onClick={() => setErrorMsg('')} className="ml-2 underline text-[11px] opacity-80 hover:opacity-100">Dismiss</button>
         </div>
       )}
 
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#ebebeb]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="w-8 h-8 rounded-lg bg-[#171717] text-white flex items-center justify-center hover:scale-105 transition-transform"
-              title="Back to Visualizer"
-            >
-              <Armchair className="w-4 h-4" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm sm:text-base text-[#171717] tracking-tight">
-                  Wakefit Catalog Administration
-                </span>
-                <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Supabase Live
-                </span>
-              </div>
-              <p className="text-[11px] text-[#8f8f8f] hidden sm:block">
-                Connected to project <span className="font-mono">azdbeijixoihiswcjozq</span> (11 Models, 2 Sheets)
-              </p>
+      {/* Wakefit Branded Sticky Header */}
+      <header className="sticky top-0 z-40 w-full shadow-sm">
+        {/* Top Wakefit Dusk Announcement Strip (#332163) */}
+        <div className="w-full bg-[#332163] text-white/90 text-[10px] sm:text-[11px] py-1.5 px-4 sm:px-6 border-b border-white/10">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 overflow-x-auto scrollbar-none whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#FFF1E5]">
+                <Sparkles className="w-3 h-3 text-[#F39293] shrink-0" />
+                <span>Wakefit Storefront &amp; Catalog Control Center</span>
+              </span>
+              <span className="text-white/25 hidden sm:inline">|</span>
+              <span className="hidden sm:inline font-mono text-[10px] text-purple-100/90">
+                Project: azdbeijixoihiswcjozq ({models.length} Models • {variants.length.toLocaleString()} SKUs)
+              </span>
             </div>
+            <a
+              href="https://www.wakefit.co/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-white hover:text-[#F39293] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>wakefit.co</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
           </div>
+        </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-xs text-[#4d4d4d] hover:text-[#171717] px-3 py-1.5 rounded-md hover:bg-[#f2f2f2] transition-colors flex items-center gap-1"
-            >
-              <span>View Visualizer</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
+        {/* Main Dusk Royal Violet Navbar (#433487) */}
+        <div className="w-full bg-[#433487] text-white border-b border-[#332163]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <Link
+                href="/"
+                className="flex items-center gap-3 group shrink-0"
+                title="Back to Wakefit Home Visualizer"
+              >
+                <WakefitLogo variant="dawn-on-dark" className="h-8 sm:h-9 w-auto transition-transform group-hover:scale-[1.03]" />
+                <div className="border-l border-white/20 pl-3 flex flex-col">
+                  <span className="font-semibold text-xs sm:text-sm text-white tracking-tight leading-tight">
+                    Catalog &amp; Store Admin
+                  </span>
+                  <span className="text-[10px] text-[#f6cfc6] leading-tight hidden sm:inline">
+                    Inventory, Staff &amp; Customer Analytics
+                  </span>
+                </div>
+              </Link>
 
-            <button
-              onClick={handleLogout}
-              className="text-xs text-red-600 hover:text-red-700 px-3 py-1.5 rounded-md hover:bg-red-50 transition-colors flex items-center gap-1 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
-            </button>
+              <span className="hidden md:inline-flex items-center gap-1.5 text-[10px] font-mono bg-emerald-500/20 text-emerald-100 border border-emerald-300/30 px-2.5 py-0.5 rounded-full shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                Supabase Live
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <Link
+                href="/"
+                className="text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/20 px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5"
+              >
+                <span>View Visualizer</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#F39293]" />
+              </Link>
+
+              <button
+                onClick={handleLogout}
+                className="text-xs font-medium text-[#FFE5E5] bg-[#F39293]/15 hover:bg-[#F39293]/25 border border-[#F39293]/35 px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5 text-[#F39293]" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
       {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-5">
         {/* Supabase Schema Update Notice if columns missing */}
         {!isSchemaUpToDate && (
-          <div className="p-4 bg-amber-50 border border-amber-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+          <div className="p-4 bg-[#FFF6EC] border border-[#F3C69F] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
             <div className="flex items-start gap-2.5">
               <span className="text-base">⚠️</span>
               <div>
-                <p className="font-semibold text-amber-900">
+                <p className="font-semibold text-[#7A3410]">
                   Supabase Schema Notice: Dimension & Product URL Columns
                 </p>
-                <p className="text-amber-800/80 mt-0.5">
-                  Your Supabase tables (<code>models</code> & <code>variants</code>) don&apos;t have the <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">height</code>, <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">width</code>, <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">length</code>, and <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono">product_url</code> columns yet. Models save safely with core fields, but to store custom dimensions and official Wakefit links in Supabase, run the script in your Supabase SQL Editor.
+                <p className="text-[#8F4B23] mt-0.5">
+                  Your Supabase tables (<code>models</code> & <code>variants</code>) don&apos;t have the <code className="bg-[#FFEAD5] px-1 py-0.5 rounded font-mono">height</code>, <code className="bg-[#FFEAD5] px-1 py-0.5 rounded font-mono">width</code>, <code className="bg-[#FFEAD5] px-1 py-0.5 rounded font-mono">length</code>, and <code className="bg-[#FFEAD5] px-1 py-0.5 rounded font-mono">product_url</code> columns yet. Models save safely with core fields, but to store custom dimensions and official Wakefit links in Supabase, run the script in your Supabase SQL Editor.
                 </p>
               </div>
             </div>
@@ -886,7 +958,7 @@ export default function AdminPage() {
               href="https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3.5 py-2 bg-[#171717] hover:bg-black text-white font-medium rounded-lg inline-flex items-center gap-1.5 transition-all shrink-0 cursor-pointer text-xs"
+              className="px-4 py-2 bg-[#433487] hover:bg-[#332163] text-white font-medium rounded-full inline-flex items-center gap-1.5 transition-all shrink-0 cursor-pointer text-xs"
             >
               <span>Open Supabase SQL Editor</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -896,103 +968,107 @@ export default function AdminPage() {
 
         {/* Metric Cards Banner */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Sofa Models
+          <div className="bg-white border border-[#E6DFF2] rounded-2xl p-4 shadow-2xs hover:border-[#433487]/40 transition-colors">
+            <span className="text-[11px] font-semibold text-[#6B6287] uppercase tracking-wider block mb-1">
+              Product Models
             </span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#171717] tracking-tight">{models.length}</span>
-              <span className="text-xs text-[#8f8f8f]">Sheet 1 (`models`)</span>
+              <span className="text-2xl font-bold text-[#433487] tracking-tight">{models.length}</span>
+              <span className="text-[11px] font-mono text-[#8E84AD]">Sheet 1 (models)</span>
             </div>
           </div>
 
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Active SKUs & Variants
+          <div className="bg-white border border-[#E6DFF2] rounded-2xl p-4 shadow-2xs hover:border-[#433487]/40 transition-colors">
+            <span className="text-[11px] font-semibold text-[#6B6287] uppercase tracking-wider block mb-1">
+              Active SKUs &amp; Variants
             </span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#171717] tracking-tight">{variants.length}</span>
-              <span className="text-xs text-[#8f8f8f]">Sheet 2 (`variants`)</span>
+              <span className="text-2xl font-bold text-[#241B4C] tracking-tight">{variants.length}</span>
+              <span className="text-[11px] font-mono text-[#8E84AD]">Sheet 2 (variants)</span>
             </div>
           </div>
 
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
-              Seating Configurations
+          <div className="bg-white border border-[#E6DFF2] rounded-2xl p-4 shadow-2xs hover:border-[#433487]/40 transition-colors">
+            <span className="text-[11px] font-semibold text-[#6B6287] uppercase tracking-wider block mb-1">
+              Size &amp; Seating Types
             </span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#171717] tracking-tight">
+              <span className="text-2xl font-bold text-[#433487] tracking-tight">
                 {uniqueVariantTypes.length || 6}
               </span>
-              <span className="text-xs text-[#8f8f8f]">1S, 2S, 3S, Corner, etc.</span>
+              <span className="text-[11px] text-[#8E84AD]">1S, 3S, Queen, King...</span>
             </div>
           </div>
 
-          <div className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs">
-            <span className="text-[11px] font-medium text-[#8f8f8f] uppercase tracking-wider block mb-1">
+          <div className="bg-white border border-[#E6DFF2] rounded-2xl p-4 shadow-2xs hover:border-[#433487]/40 transition-colors">
+            <span className="text-[11px] font-semibold text-[#6B6287] uppercase tracking-wider block mb-1">
               Price Range
             </span>
             <div className="flex items-baseline justify-between">
-              <span className="text-lg font-bold text-[#171717] tracking-tight">
+              <span className="text-lg font-bold text-[#D24B39] tracking-tight">
                 {variants.length > 0
                   ? `₹${Math.min(...variants.map((v) => v.price)).toLocaleString('en-IN')} - ₹${Math.max(
                     ...variants.map((v) => v.price)
                   ).toLocaleString('en-IN')}`
                   : '₹0'}
               </span>
-              <span className="text-[11px] text-[#8f8f8f]">INR</span>
+              <span className="text-[11px] font-mono text-[#8E84AD]">INR</span>
             </div>
           </div>
         </div>
 
         {/* First-Class Dataset Switcher Bar (Sofas vs Beds) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#fbfbfb] rounded-xl border border-[#e5e5e5] shadow-xs">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold text-[#737373] uppercase tracking-wider mr-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white rounded-2xl border border-[#E6DFF2] shadow-2xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-bold text-[#6B6287] uppercase tracking-wider mr-1">
               Active Dataset:
             </span>
             <button
               type="button"
               onClick={() => setActiveDataset('all')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeDataset === 'all'
-                  ? 'bg-[#171717] text-white shadow-xs'
-                  : 'bg-white text-[#525252] hover:text-[#171717] border border-[#e5e5e5]'
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${activeDataset === 'all'
+                ? 'bg-[#433487] text-white shadow-xs'
+                : 'bg-[#FAF8F5] text-[#4A4266] hover:text-[#433487] border border-[#E6DFF2]'
                 }`}
             >
               <span>All Products</span>
-              <span className="text-[10px] font-mono opacity-80">({variants.length})</span>
+              <span className="text-[10px] font-mono opacity-85">({variants.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveDataset('sofa')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeDataset === 'sofa'
-                  ? 'bg-amber-600 text-white shadow-xs ring-2 ring-amber-500/30'
-                  : 'bg-white text-[#525252] hover:text-[#171717] border border-[#e5e5e5]'
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${activeDataset === 'sofa'
+                ? 'bg-[#D24B39] text-white shadow-xs ring-2 ring-[#F39293]/50'
+                : 'bg-[#FAF8F5] text-[#4A4266] hover:text-[#D24B39] border border-[#E6DFF2]'
                 }`}
             >
               <span>🛋️ Sofa Dataset</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-black/20">({sofaVariantsCount} SKUs)</span>
+              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${activeDataset === 'sofa' ? 'bg-black/15 text-white' : 'bg-[#FFF0EC] text-[#D24B39]'}`}>
+                ({sofaVariantsCount} SKUs)
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveDataset('bed')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${activeDataset === 'bed'
-                  ? 'bg-[#502880] text-white shadow-xs ring-2 ring-purple-500/30'
-                  : 'bg-white text-[#525252] hover:text-[#171717] border border-[#e5e5e5]'
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${activeDataset === 'bed'
+                ? 'bg-[#332163] text-white shadow-xs ring-2 ring-[#433487]/35'
+                : 'bg-[#FAF8F5] text-[#4A4266] hover:text-[#433487] border border-[#E6DFF2]'
                 }`}
             >
               <span>🛏️ Bed Dataset</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-black/20">({bedVariantsCount} SKUs)</span>
+              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${activeDataset === 'bed' ? 'bg-white/15 text-white' : 'bg-[#F3EFFA] text-[#433487]'}`}>
+                ({bedVariantsCount} SKUs)
+              </span>
             </button>
           </div>
 
           {/* Quick Dataset Download Links */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] text-[#8f8f8f]">Download Datasets:</span>
+            <span className="text-[11px] text-[#6B6287]">Download Datasets:</span>
             <a
               href="/data/sofas_dataset.csv"
               download="wakefit_sofas_dataset.csv"
-              className="text-[11px] font-mono text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-1 rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+              className="text-[11px] font-mono text-[#B93D2D] bg-[#FFF4F1] hover:bg-[#FFE6DF] border border-[#F8CEC6] px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 shadow-2xs"
               title="Download Standalone Sofa Dataset (CSV)"
             >
               <span>🛋️ Sofas CSV</span>
@@ -1000,7 +1076,7 @@ export default function AdminPage() {
             <a
               href="/data/beds_dataset.csv"
               download="wakefit_beds_dataset.csv"
-              className="text-[11px] font-mono text-purple-800 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-1 rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+              className="text-[11px] font-mono text-[#433487] bg-[#F5F1FA] hover:bg-[#EAE1F7] border border-[#DCD2EE] px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 shadow-2xs"
               title="Download Standalone Bed Dataset (CSV)"
             >
               <span>🛏️ Beds CSV</span>
@@ -1008,7 +1084,7 @@ export default function AdminPage() {
             <a
               href="/data/sofas_dataset.json"
               download="wakefit_sofas_dataset.json"
-              className="text-[11px] font-mono text-neutral-700 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 px-2 py-1 rounded-md transition-colors flex items-center gap-1 shadow-2xs"
+              className="text-[11px] font-mono text-[#4A4266] bg-[#FAF8F5] hover:bg-[#EFEAF7] border border-[#E6DFF2] px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 shadow-2xs"
               title="Download Standalone Sofa Dataset (JSON)"
             >
               <span>JSON</span>
@@ -1016,104 +1092,112 @@ export default function AdminPage() {
           </div>
         </div>
 
-        {/* Tab Navigation & Action Bar (Responsive Mobile Horizontal Scroll) */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#ebebeb] pb-2">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none pb-1 lg:pb-0 touch-scroll-x">
-            <button
-              onClick={() => setActiveTab('variants')}
-              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'variants'
-                ? 'bg-[#171717] text-white shadow-xs'
-                : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
-                }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Variants Sheet ({variants.length})</span>
-            </button>
+        {/* Portal Navigation Tabs + Separate Non-Clipping Actions Toolbar */}
+        <div className="bg-white border border-[#E6DFF2] rounded-2xl p-3 shadow-2xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                onClick={() => setActiveTab('variants')}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'variants'
+                  ? 'bg-[#433487] text-white shadow-sm'
+                  : 'bg-[#FAF8F5] text-[#4A4266] border border-[#E6DFF2] hover:text-[#433487] hover:bg-[#F5F1FA]'
+                  }`}
+              >
+                <Layers className={`w-3.5 h-3.5 ${activeTab === 'variants' ? 'text-[#F39293]' : 'text-[#433487]'}`} />
+                <span>Variants Sheet ({variants.length})</span>
+              </button>
 
-            <button
-              onClick={() => setActiveTab('models')}
-              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'models'
-                ? 'bg-[#171717] text-white shadow-xs'
-                : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
-                }`}
-            >
-              <Armchair className="w-3.5 h-3.5" />
-              <span>Models Sheet ({models.length})</span>
-            </button>
+              <button
+                onClick={() => setActiveTab('models')}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'models'
+                  ? 'bg-[#433487] text-white shadow-sm'
+                  : 'bg-[#FAF8F5] text-[#4A4266] border border-[#E6DFF2] hover:text-[#433487] hover:bg-[#F5F1FA]'
+                  }`}
+              >
+                <Armchair className={`w-3.5 h-3.5 ${activeTab === 'models' ? 'text-[#F39293]' : 'text-[#433487]'}`} />
+                <span>Models Sheet ({models.length})</span>
+              </button>
 
-            <button
-              onClick={() => setActiveTab('analytics')}
-              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'analytics'
-                ? 'bg-[#171717] text-white shadow-xs'
-                : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
-                }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
-              <span>Customer Analytics</span>
-            </button>
+              <button
+                onClick={() => setActiveTab('analytics')}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'analytics'
+                  ? 'bg-[#433487] text-white shadow-sm'
+                  : 'bg-[#FAF8F5] text-[#4A4266] border border-[#E6DFF2] hover:text-[#433487] hover:bg-[#F5F1FA]'
+                  }`}
+              >
+                <BarChart3 className={`w-3.5 h-3.5 ${activeTab === 'analytics' ? 'text-[#F39293]' : 'text-[#D24B39]'}`} />
+                <span>Customer Analytics</span>
+              </button>
 
-            <button
-              onClick={() => setActiveTab('credentials')}
-              className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'credentials'
-                ? 'bg-[#171717] text-white shadow-xs'
-                : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
-                }`}
-            >
-              <KeyRound className="w-3.5 h-3.5 text-purple-600" />
-              <span>Staff Credentials</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none pb-1 lg:pb-0 touch-scroll-x">
-            <button
-              type="button"
-              onClick={() => setIsCsvModalOpen(true)}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-[#502880] hover:bg-[#381c5a] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-              title="Upload CSV to Supabase (Existing SKUs update with most recent data)"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Upload CSV</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsSqlModalOpen(true)}
-              className="px-2.5 py-1.5 text-xs font-medium text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="View SQL Trigger for direct Supabase Dashboard CSV Imports"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#502880]" />
-              <span className="hidden md:inline">SQL Upsert Trigger</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => exportVariantsToCsv('sofa')}
-              className="px-3 py-1.5 text-xs font-semibold text-[#ea580c] bg-[#fff7ed] border border-[#fed7aa] hover:bg-[#ffedd5] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Export all sofa variants as CSV dataset"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export Sofa CSV</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => exportVariantsToCsv('bed')}
-              className="px-3 py-1.5 text-xs font-semibold text-[#502880] bg-[#f5f2fb] border border-[#ede7f6] hover:bg-[#ede7f6] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Export all bed variants as CSV dataset"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export Bed CSV</span>
-            </button>
+              <button
+                onClick={() => setActiveTab('credentials')}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'credentials'
+                  ? 'bg-[#433487] text-white shadow-sm'
+                  : 'bg-[#FAF8F5] text-[#4A4266] border border-[#E6DFF2] hover:text-[#433487] hover:bg-[#F5F1FA]'
+                  }`}
+              >
+                <KeyRound className={`w-3.5 h-3.5 ${activeTab === 'credentials' ? 'text-[#F39293]' : 'text-[#433487]'}`} />
+                <span>Staff Credentials</span>
+              </button>
+            </div>
 
             <button
               type="button"
               onClick={fetchData}
               disabled={loading}
-              className="p-2 text-[#4d4d4d] bg-white border border-[#ebebeb] hover:border-[#171717] rounded-lg transition-colors cursor-pointer"
+              className="px-3 py-2 text-xs font-semibold text-[#433487] bg-[#FAF8F5] border border-[#E6DFF2] hover:border-[#433487] hover:bg-[#F5F1FA] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
               title="Refresh from Supabase"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Sync</span>
             </button>
+          </div>
+
+          <div className="pt-2.5 border-t border-[#EFEAF7] flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] font-mono text-[#8E84AD] uppercase tracking-wider">
+              Catalog Tools:
+            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsCsvModalOpen(true)}
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#433487] hover:bg-[#332163] rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="Upload CSV to Supabase (Existing SKUs update with most recent data)"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#F39293]" />
+                <span>Upload CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSqlModalOpen(true)}
+                className="px-3 py-1.5 text-xs font-semibold text-[#4A4266] bg-[#FAF8F5] border border-[#E6DFF2] hover:border-[#433487] hover:text-[#433487] rounded-full transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="View SQL Trigger & Customer Analytics Schema"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#433487]" />
+                <span>SQL Schema &amp; Trigger</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => exportVariantsToCsv('sofa')}
+                className="px-3 py-1.5 text-xs font-semibold text-[#B93D2D] bg-[#FFF4F1] border border-[#F8CEC6] hover:bg-[#FFE6DF] rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Export all sofa variants as CSV dataset"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Sofa CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => exportVariantsToCsv('bed')}
+                className="px-3 py-1.5 text-xs font-semibold text-[#433487] bg-[#F5F1FA] border border-[#DCD2EE] hover:bg-[#EAE1F7] rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Export all bed variants as CSV dataset"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Bed CSV</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1121,15 +1205,15 @@ export default function AdminPage() {
         {activeTab === 'variants' && (
           <div className="space-y-4">
             {/* Filter & Search Bar */}
-            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
+            <div className="bg-white border border-[#E6DFF2] rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
               <div className="relative w-full md:w-80">
-                <Search className="w-4 h-4 text-[#8f8f8f] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#8E84AD] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by SKU, Model, Fabric, Color..."
-                  className="w-full pl-9 pr-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] placeholder-[#8f8f8f] focus:outline-none focus:border-[#171717] transition-all"
+                  className="w-full pl-9 pr-3 py-2 bg-[#FAF8F5] border border-[#E6DFF2] rounded-xl text-xs text-[#241B4C] placeholder-[#8E84AD] focus:outline-none focus:border-[#433487] transition-all"
                 />
               </div>
 
@@ -1138,7 +1222,7 @@ export default function AdminPage() {
                 <select
                   value={modelFilter}
                   onChange={(e) => setModelFilter(e.target.value)}
-                  className="px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] transition-all"
+                  className="px-3 py-2 bg-[#FAF8F5] border border-[#E6DFF2] rounded-xl text-xs text-[#241B4C] focus:outline-none focus:border-[#433487] transition-all"
                 >
                   <option value="all">All Models ({models.length})</option>
                   {models.map((m) => (
@@ -1152,7 +1236,7 @@ export default function AdminPage() {
                 <select
                   value={variantTypeFilter}
                   onChange={(e) => setVariantTypeFilter(e.target.value)}
-                  className="px-3 py-2 bg-[#fafafa] border border-[#ebebeb] rounded-lg text-xs text-[#171717] focus:outline-none focus:border-[#171717] transition-all"
+                  className="px-3 py-2 bg-[#FAF8F5] border border-[#E6DFF2] rounded-xl text-xs text-[#241B4C] focus:outline-none focus:border-[#433487] transition-all"
                 >
                   <option value="all">All Seating Types</option>
                   {uniqueVariantTypes.map((t) => (
@@ -1165,19 +1249,19 @@ export default function AdminPage() {
                 {/* Add Variant Button */}
                 <button
                   onClick={openAddVariantModal}
-                  className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ml-auto md:ml-0"
+                  className="px-4 py-2 bg-[#433487] hover:bg-[#332163] text-white text-xs font-semibold rounded-full transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ml-auto md:ml-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-[#F39293]" />
                   <span>Add Variant</span>
                 </button>
               </div>
             </div>
 
             {/* Variants Table */}
-            <div className="bg-white border border-[#ebebeb] rounded-xl overflow-hidden shadow-2xs">
+            <div className="bg-white border border-[#E6DFF2] rounded-2xl overflow-hidden shadow-2xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#fafafa] border-b border-[#ebebeb] text-[#8f8f8f] uppercase text-[10px] font-semibold tracking-wider">
+                  <thead className="bg-[#F5F1FA] border-b border-[#E6DFF2] text-[#433487] uppercase text-[10px] font-semibold tracking-wider">
                     <tr>
                       <th className="px-4 py-3">Product / Image</th>
                       <th className="px-4 py-3">SKU ID</th>
@@ -1192,23 +1276,23 @@ export default function AdminPage() {
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#ebebeb]">
+                  <tbody className="divide-y divide-[#EFEAF7]">
                     {loading && variants.length === 0 ? (
                       <tr>
-                        <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#171717]" />
+                        <td colSpan={11} className="px-4 py-12 text-center text-[#6B6287]">
+                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#433487]" />
                           Loading variants from Supabase...
                         </td>
                       </tr>
                     ) : filteredVariants.length === 0 ? (
                       <tr>
-                        <td colSpan={11} className="px-4 py-12 text-center text-[#8f8f8f]">
+                        <td colSpan={11} className="px-4 py-12 text-center text-[#6B6287]">
                           No variants found matching your filters.
                         </td>
                       </tr>
                     ) : (
                       paginatedVariants.map((v) => (
-                        <tr key={v.sku} className="hover:bg-[#fafafa] transition-colors group">
+                        <tr key={v.sku} className="hover:bg-[#FAF8F5] transition-colors group">
                           {/* Image preview */}
                           <td className="px-4 py-3">
                             <div className="w-12 h-10 rounded-md bg-[#f2f2f2] border border-[#ebebeb] overflow-hidden flex items-center justify-center shrink-0">
@@ -1315,7 +1399,7 @@ export default function AdminPage() {
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#433487] hover:underline bg-[#F5F1FA] px-2.5 py-0.5 rounded-full border border-[#DCD2EE]"
                                   title={url}
                                 >
                                   <span>Wakefit</span>
@@ -1365,22 +1449,22 @@ export default function AdminPage() {
 
               {/* Variants Pagination Bar */}
               {filteredVariants.length > 0 && (
-                <div className="bg-[#fafafa] border-t border-[#ebebeb] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#666]">
+                <div className="bg-[#FAF8F5] border-t border-[#E6DFF2] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B6287]">
                   <div className="flex items-center gap-2">
                     <span>
                       Showing{' '}
-                      <strong className="text-[#171717]">
+                      <strong className="text-[#241B4C]">
                         {pageSize === 'all' ? 1 : Math.min(filteredVariants.length, (currentPage - 1) * pageSize + 1)}
                       </strong>{' '}
                       to{' '}
-                      <strong className="text-[#171717]">
+                      <strong className="text-[#241B4C]">
                         {pageSize === 'all'
                           ? filteredVariants.length
                           : Math.min(filteredVariants.length, currentPage * pageSize)}
                       </strong>{' '}
-                      of <strong className="text-[#171717]">{filteredVariants.length.toLocaleString()}</strong> variants
+                      of <strong className="text-[#241B4C]">{filteredVariants.length.toLocaleString()}</strong> variants
                       {filteredVariants.length !== variants.length && (
-                        <span className="text-[#8f8f8f] ml-1">
+                        <span className="text-[#8E84AD] ml-1">
                           (filtered from {variants.length.toLocaleString()} total)
                         </span>
                       )}
@@ -1390,7 +1474,7 @@ export default function AdminPage() {
                   <div className="flex items-center gap-3">
                     {/* Rows per page selector */}
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-[#8f8f8f]">Rows per page:</span>
+                      <span className="text-[11px] text-[#8E84AD]">Rows per page:</span>
                       <select
                         value={pageSize}
                         onChange={(e) => {
@@ -1398,7 +1482,7 @@ export default function AdminPage() {
                           setPageSize(val);
                           setCurrentPage(1);
                         }}
-                        className="bg-white border border-[#ebebeb] rounded-md px-2 py-1 text-xs text-[#171717] focus:outline-none focus:border-[#171717] cursor-pointer"
+                        className="bg-white border border-[#E6DFF2] rounded-lg px-2 py-1 text-xs text-[#241B4C] focus:outline-none focus:border-[#433487] cursor-pointer"
                       >
                         <option value={25}>25</option>
                         <option value={50}>50</option>
@@ -1465,20 +1549,20 @@ export default function AdminPage() {
         {/* MODELS TAB CONTENT */}
         {activeTab === 'models' && (
           <div className="space-y-4">
-            <div className="bg-white border border-[#ebebeb] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+            <div className="bg-white border border-[#E6DFF2] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
               <div>
-                <h2 className="text-sm font-semibold text-[#171717]">Sheet 1: Models Grouping (Sofas & Beds)</h2>
-                <p className="text-xs text-[#8f8f8f]">
+                <h2 className="text-sm font-semibold text-[#241B4C]">Sheet 1: Models Grouping (Sofas &amp; Beds)</h2>
+                <p className="text-xs text-[#6B6287]">
                   Wakefit silhouettes for sofas, sectionals, recliners, and beds.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 bg-[#fafafa] border border-[#ebebeb] p-1 rounded-lg">
+                <div className="flex items-center gap-1 bg-[#FAF8F5] border border-[#E6DFF2] p-1 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setModelCategoryFilter('all')}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'all' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                    className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${modelCategoryFilter === 'all' ? 'bg-[#433487] shadow-xs text-white' : 'text-[#6B6287] hover:text-[#433487]'
                       }`}
                   >
                     All ({models.length})
@@ -1486,7 +1570,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setModelCategoryFilter('sofa')}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'sofa' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                    className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${modelCategoryFilter === 'sofa' ? 'bg-[#D24B39] shadow-xs text-white' : 'text-[#6B6287] hover:text-[#D24B39]'
                       }`}
                   >
                     Sofas ({models.filter(m => m.category === 'sofa').length})
@@ -1494,7 +1578,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setModelCategoryFilter('bed')}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${modelCategoryFilter === 'bed' ? 'bg-white shadow-xs text-[#171717]' : 'text-[#8f8f8f] hover:text-[#171717]'
+                    className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${modelCategoryFilter === 'bed' ? 'bg-[#332163] shadow-xs text-white' : 'text-[#6B6287] hover:text-[#433487]'
                       }`}
                   >
                     Beds ({models.filter(m => m.category === 'bed').length})
@@ -1515,9 +1599,9 @@ export default function AdminPage() {
                     });
                     setIsModelModalOpen(true);
                   }}
-                  className="px-4 py-2 bg-[#171717] hover:bg-black text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-[#433487] hover:bg-[#332163] text-white text-xs font-semibold rounded-full transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-[#F39293]" />
                   <span>Add Model</span>
                 </button>
               </div>
@@ -1534,42 +1618,42 @@ export default function AdminPage() {
                   return (
                     <div
                       key={m.model_name}
-                      className="bg-white border border-[#ebebeb] rounded-xl p-4 shadow-2xs flex flex-col justify-between hover:border-[#171717] transition-all"
+                      className="bg-white border border-[#E6DFF2] rounded-2xl p-4 shadow-2xs flex flex-col justify-between hover:border-[#433487] transition-all"
                     >
                       <div>
-                        <div className="w-full h-40 bg-[#f2f2f2] rounded-lg overflow-hidden mb-3 border border-[#ebebeb] relative">
+                        <div className="w-full h-40 bg-[#FAF8F5] rounded-xl overflow-hidden mb-3 border border-[#E6DFF2] relative">
                           <img
                             src={m.hero_image}
                             alt={m.model_name}
                             className="w-full h-full object-cover"
                           />
-                          <span className="absolute top-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
+                          <span className="absolute top-2 right-2 bg-[#332163]/85 backdrop-blur-xs text-[#FFF1E5] text-[10px] font-medium px-2 py-0.5 rounded-full">
                             {m.tag || 'Popular'}
                           </span>
-                          <span className={`absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-md backdrop-blur-xs ${m.category === 'bed' ? 'bg-amber-900/80 text-amber-100' : 'bg-black/70 text-white'
+                          <span className={`absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-md backdrop-blur-xs ${m.category === 'bed' ? 'bg-[#433487]/90 text-white' : 'bg-[#D24B39]/90 text-white'
                             }`}>
                             {m.category === 'bed' ? '🛏️ Bed' : '🛋️ Sofa'}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between mb-1">
-                          <h3 className="font-semibold text-base text-[#171717]">{m.model_name}</h3>
-                          <span className="text-[11px] text-[#8f8f8f] font-mono">
+                          <h3 className="font-semibold text-base text-[#241B4C]">{m.model_name}</h3>
+                          <span className="text-[11px] text-[#6B6287] font-mono">
                             {modelVariantsCount} {modelVariantsCount === 1 ? 'variant' : 'variants'}
                           </span>
                         </div>
 
-                        <p className="text-xs font-medium text-[#4d4d4d] mb-1">{m.style}</p>
-                        <p className="text-[11px] text-[#8f8f8f] line-clamp-2 mb-2">{m.description}</p>
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#ebebeb]">
-                          <span className="text-[10px] font-mono bg-[#fafafa] px-2 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
+                        <p className="text-xs font-medium text-[#4A4266] mb-1">{m.style}</p>
+                        <p className="text-[11px] text-[#6B6287] line-clamp-2 mb-2">{m.description}</p>
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EFEAF7]">
+                          <span className="text-[10px] font-mono bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E6DFF2] text-[#4A4266]">
                             📐 {resolveDimensions('Standard', m.model_name, m.category, m.length, m.width, m.height).formatted}
                           </span>
                           <a
                             href={resolveProductUrl(m.model_name, m.category, m.product_url || m.product_link)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] text-[#0070f3] hover:underline bg-[#0070f3]/5 px-2 py-0.5 rounded border border-[#0070f3]/20"
+                            className="inline-flex items-center gap-1 text-[10px] font-medium text-[#433487] hover:underline bg-[#F5F1FA] px-2.5 py-0.5 rounded-full border border-[#DCD2EE]"
                           >
                             <span>Wakefit Product</span>
                             <ExternalLink className="w-2.5 h-2.5" />
@@ -1625,14 +1709,19 @@ export default function AdminPage() {
       </div>
 
       {/* Footer */}
-      <footer className="mt-8 border-t border-[#ebebeb] py-4 text-xs text-[#8f8f8f] bg-[#fafafa]">
+      <footer className="mt-8 border-t border-[#E6DFF2] py-5 text-xs text-[#6B6287] bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</p>
+          <div className="flex items-center gap-2.5">
+            <div className="px-2 py-0.5 rounded-md bg-[#433487] inline-flex items-center">
+              <WakefitLogo variant="dawn-on-dark" className="h-4 w-auto" />
+            </div>
+            <p>© {new Date().getFullYear()} Wakefit Innovations. All rights reserved.</p>
+          </div>
           <a
             href="https://www.linkedin.com/in/kshitijas"
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 px-3.5 py-1.5 bg-white border border-[#d4d4d4] hover:border-[#171717] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4d4d4d] hover:text-[#171717] transition-all cursor-pointer"
+            className="group inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#FAF8F5] border border-[#E6DFF2] hover:border-[#433487] rounded-full shadow-xs hover:shadow-sm text-xs text-[#4A4266] hover:text-[#433487] transition-all cursor-pointer"
             title="Connect with Kshitij Sawarkar on LinkedIn"
           >
             <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[#0077b5]/10 text-[#0077b5] group-hover:bg-[#0077b5] group-hover:text-white transition-colors shrink-0">
@@ -1640,11 +1729,11 @@ export default function AdminPage() {
             </span>
             <span>
               Designed and Developed by{' '}
-              <strong className="text-[#171717] font-semibold underline underline-offset-2 decoration-[#ebebeb] group-hover:decoration-[#171717]">
+              <strong className="text-[#241B4C] font-semibold underline underline-offset-2 decoration-[#E6DFF2] group-hover:decoration-[#433487]">
                 Kshitij Sawarkar
               </strong>
             </span>
-            <ExternalLink className="w-3 h-3 text-[#8f8f8f] group-hover:text-[#171717]" />
+            <ExternalLink className="w-3 h-3 text-[#8E84AD] group-hover:text-[#433487]" />
           </a>
         </div>
       </footer>
@@ -2571,8 +2660,8 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => setSqlModalTab('analytics')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${sqlModalTab === 'analytics'
-                    ? 'bg-[#171717] text-white shadow-xs'
-                    : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
                   }`}
               >
                 <BarChart3 className="w-3.5 h-3.5 text-amber-400" />
@@ -2582,8 +2671,8 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => setSqlModalTab('sku')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${sqlModalTab === 'sku'
-                    ? 'bg-[#171717] text-white shadow-xs'
-                    : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'bg-white text-[#4d4d4d] border border-[#ebebeb] hover:text-[#171717]'
                   }`}
               >
                 <Layers className="w-3.5 h-3.5 text-emerald-500" />
