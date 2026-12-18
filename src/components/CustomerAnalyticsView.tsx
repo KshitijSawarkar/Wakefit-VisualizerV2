@@ -67,6 +67,16 @@ const getSessionSeconds = (s: SessionRow): number =>
 const getSessionTimeLabel = (s: SessionRow): string =>
   s.total_time_formatted || formatDuration(s.total_duration_seconds || 0);
 
+const formatSessionDateTime = (ts?: string): { dateStr: string; timeStr: string } => {
+  if (!ts) return { dateStr: '', timeStr: '' };
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return { dateStr: '', timeStr: '' };
+  return {
+    dateStr: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+    timeStr: d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+  };
+};
+
 export const CustomerAnalyticsView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -466,6 +476,8 @@ export const CustomerAnalyticsView: React.FC = () => {
     if (sessions.length === 0) return;
 
     const headers = [
+      'Date',
+      'Time',
       'Session ID',
       'Visitor ID',
       'Customer Mobile (+91)',
@@ -477,9 +489,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Primary Segment',
       'Models Explored',
       'Visualizations',
-      'Downloads',
-      'Date',
-      'Time'
+      'Downloads'
     ];
 
     const rows = sessions.map((s) => {
@@ -487,13 +497,11 @@ export const CustomerAnalyticsView: React.FC = () => {
       const empCode = s.employee_code || '';
       const empName = s.employee_name || resolved?.name || (empCode ? `Staff #${empCode}` : '');
       const empLoc = s.employee_location || resolved?.location || '';
-      const ts = s.last_active_at || s.created_at;
-      const d = ts ? new Date(ts) : null;
-      const validDate = d && !isNaN(d.getTime());
-      const datePart = validDate ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-      const timePart = validDate ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '';
+      const { dateStr, timeStr } = formatSessionDateTime(s.last_active_at || s.created_at);
 
       return [
+        `"${dateStr}"`,
+        `"${timeStr}"`,
         `"${s.session_id}"`,
         `"${s.visitor_id}"`,
         `"${s.customer_phone ? '+91 ' + s.customer_phone : ''}"`,
@@ -505,9 +513,7 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${s.primary_segment || 'sofa'}"`,
         `"${(s.models_viewed || []).join(', ')}"`,
         s.visualizations_count || 0,
-        s.downloads_count || 0,
-        `"${datePart}"`,
-        `"${timePart}"`
+        s.downloads_count || 0
       ];
     });
 
@@ -807,36 +813,32 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
               <button
                 type="button"
                 onClick={() => setSegmentFilter('all')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                  segmentFilter === 'all' ? 'bg-[#171717] text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${segmentFilter === 'all' ? 'bg-[#171717] text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
+                  }`}
               >
                 All Visits
               </button>
               <button
                 type="button"
                 onClick={() => setSegmentFilter('sofa')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                  segmentFilter === 'sofa' ? 'bg-amber-600 text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${segmentFilter === 'sofa' ? 'bg-amber-600 text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
+                  }`}
               >
                 🛋️ Sofas
               </button>
               <button
                 type="button"
                 onClick={() => setSegmentFilter('bed')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                  segmentFilter === 'bed' ? 'bg-[#502880] text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${segmentFilter === 'bed' ? 'bg-[#502880] text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
+                  }`}
               >
                 🛏️ Beds
               </button>
               <button
                 type="button"
                 onClick={() => setSegmentFilter('mobile')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  segmentFilter === 'mobile' ? 'bg-[#171717] text-white shadow-xs' : 'text-[#4d4d4d] hover:text-[#171717]'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${segmentFilter === 'mobile' ? 'bg-[#171717] text-white shadow-xs' : 'text-[#4d4d4d] hover:text-[#171717]'
+                  }`}
                 title="Filter customers who authenticated with their mobile number"
               >
                 <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
@@ -845,9 +847,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
               <button
                 type="button"
                 onClick={() => setSegmentFilter('staff')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  segmentFilter === 'staff' ? 'bg-[#502880] text-white shadow-xs' : 'text-[#4d4d4d] hover:text-[#171717]'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${segmentFilter === 'staff' ? 'bg-[#502880] text-white shadow-xs' : 'text-[#4d4d4d] hover:text-[#171717]'
+                  }`}
                 title="Filter customer sessions assisted by store staff"
               >
                 <UserCheck className="w-3.5 h-3.5 text-purple-200" />
@@ -856,9 +857,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
               <button
                 type="button"
                 onClick={() => setSegmentFilter('leads')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                  segmentFilter === 'leads' ? 'bg-emerald-600 text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${segmentFilter === 'leads' ? 'bg-emerald-600 text-white' : 'text-[#4d4d4d] hover:text-[#171717]'
+                  }`}
               >
                 ⭐ Captured Leads ({metrics.leadsCount})
               </button>
@@ -906,11 +906,10 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
               <button
                 type="button"
                 onClick={() => { setSelectedStaffCode('all'); setSegmentFilter('all'); }}
-                className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
-                  selectedStaffCode === 'all' && segmentFilter !== 'staff'
+                className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${selectedStaffCode === 'all' && segmentFilter !== 'staff'
                     ? 'bg-[#502880] text-white shadow-2xs'
                     : 'bg-white text-[#502880] border border-purple-200 hover:bg-purple-50'
-                }`}
+                  }`}
               >
                 All Staff ({sessions.length})
               </button>
@@ -919,11 +918,10 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                   key={st.code}
                   type="button"
                   onClick={() => { setSelectedStaffCode(st.code); }}
-                  className={`px-2.5 py-1 rounded text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
-                    selectedStaffCode === st.code
+                  className={`px-2.5 py-1 rounded text-xs transition-all cursor-pointer flex items-center gap-1.5 ${selectedStaffCode === st.code
                       ? 'bg-[#502880] text-white font-bold shadow-2xs ring-2 ring-purple-400/40'
                       : 'bg-white text-[#4d4d4d] border border-purple-200 hover:text-[#502880] hover:bg-purple-50'
-                  }`}
+                    }`}
                   title={`Show sessions attended by ${st.name} (${st.location || 'Store'})`}
                 >
                   <span className="font-mono font-bold text-[#502880] bg-purple-100/60 px-1 py-0.2 rounded text-[10px]">
@@ -946,20 +944,21 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-[#ebebeb] bg-[#fdfdfd] text-[#8f8f8f] font-mono text-[11px] uppercase tracking-wider">
+                <th className="py-2.5 px-4 font-semibold">Date</th>
+                <th className="py-2.5 px-4 font-semibold">Time</th>
                 <th className="py-2.5 px-4 font-semibold">Customer (Mobile Number)</th>
                 <th className="py-2.5 px-4 font-semibold text-[#502880] bg-purple-50/70 border-x border-purple-100">Attended by</th>
                 <th className="py-2.5 px-4 font-semibold">Contact & Channel</th>
                 <th className="py-2.5 px-4 font-semibold">Time Used</th>
                 <th className="py-2.5 px-4 font-semibold">Primary Segment</th>
                 <th className="py-2.5 px-4 font-semibold">Models Explored</th>
-                <th className="py-2.5 px-4 font-semibold">Date &amp; Time</th>
                 <th className="py-2.5 px-4 font-semibold text-right">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ebebeb]">
               {filteredSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-xs text-[#8f8f8f]">
+                  <td colSpan={9} className="py-8 text-center text-xs text-[#8f8f8f]">
                     No customer activity matching this filter.
                   </td>
                 </tr>
@@ -971,10 +970,35 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                   const empCode = s.employee_code;
                   const empName = s.employee_name || resolvedStaff?.name || (empCode ? `Staff #${empCode}` : null);
                   const empLocation = s.employee_location || resolvedStaff?.location;
+                  const { dateStr, timeStr } = formatSessionDateTime(s.last_active_at || s.created_at);
 
                   return (
                     <tr key={s.session_id} className="hover:bg-[#fafafa] transition-colors">
-                      {/* 1. Customer / Mobile Number */}
+                      {/* 1. Date */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {dateStr ? (
+                          <span className="text-xs font-semibold text-[#171717] inline-flex items-center gap-1.5 font-sans">
+                            <Calendar className="w-3 h-3 text-[#502880] shrink-0" />
+                            <span>{dateStr}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-mono text-[#8f8f8f]">—</span>
+                        )}
+                      </td>
+
+                      {/* 2. Time */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {timeStr ? (
+                          <span className="text-[11px] text-[#4d4d4d] font-mono inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-[#8f8f8f] shrink-0" />
+                            <span>{timeStr}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-mono text-[#8f8f8f]">Just now</span>
+                        )}
+                      </td>
+
+                      {/* 3. Customer / Mobile Number */}
                       <td className="py-3 px-4">
                         {hasPhone ? (
                           <div className="space-y-1">
@@ -1102,11 +1126,10 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       {/* Primary Segment */}
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            s.primary_segment === 'bed'
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${s.primary_segment === 'bed'
                               ? 'bg-purple-100 text-[#502880]'
                               : 'bg-amber-100 text-amber-800'
-                          }`}
+                            }`}
                         >
                           <span>{s.primary_segment === 'bed' ? '🛏️' : '🛋️'}</span>
                           <span className="capitalize">{s.primary_segment || 'Sofa'}</span>
@@ -1128,42 +1151,6 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                           </div>
                         ) : (
                           <span className="text-[#8f8f8f] text-[11px]">—</span>
-                        )}
-                      </td>
-
-                      {/* Date & Time (Last Active) */}
-                      <td className="py-3 px-4">
-                        {s.last_active_at || s.created_at ? (
-                          (() => {
-                            const d = new Date(s.last_active_at || s.created_at!);
-                            if (isNaN(d.getTime())) {
-                              return <span className="text-[11px] font-mono text-[#8f8f8f]">Just now</span>;
-                            }
-                            const dateStr = d.toLocaleDateString('en-IN', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric'
-                            });
-                            const timeStr = d.toLocaleTimeString('en-IN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: true
-                            });
-                            return (
-                              <div className="flex flex-col whitespace-nowrap">
-                                <span className="text-xs font-semibold text-[#171717] flex items-center gap-1.5 font-sans">
-                                  <Calendar className="w-3 h-3 text-[#502880] shrink-0" />
-                                  <span>{dateStr}</span>
-                                </span>
-                                <span className="text-[10px] text-[#8f8f8f] font-mono flex items-center gap-1 mt-0.5">
-                                  <Clock className="w-2.5 h-2.5 text-[#8f8f8f] shrink-0" />
-                                  <span>{timeStr}</span>
-                                </span>
-                              </div>
-                            );
-                          })()
-                        ) : (
-                          <span className="text-[11px] font-mono text-[#8f8f8f]">Just now</span>
                         )}
                       </td>
 
