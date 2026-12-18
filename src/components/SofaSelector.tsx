@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
-import { CatalogService, normalizeImageUrl } from '@/services/catalog/catalogService';
+import { CatalogService, normalizeImageUrl, getThumbnailUrl } from '@/services/catalog/catalogService';
 import { SofaCategory, SofaItem, ProductVariant } from '@/types/visualizer';
 import {
   Check,
@@ -80,49 +80,51 @@ export const SofaSelector: React.FC = () => {
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [columnCount, setColumnCount] = useState(3);
+  const [visibleCount, setVisibleCount] = useState(12);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const isBed = mode === 'bed';
   const categories = isBed ? BED_CATEGORIES : SOFA_CATEGORIES;
 
-  // Differentiated Theme Tokens for Bed (Purple) vs Sofa (Amber Terracotta)
+  // Unified Wakefit Extended Website Theme (Dusk #433487 + Dawn Coral #D24B39 / #F39293 + Five-AM Cream #FFF1E5)
   const theme = isBed ? {
-    primaryText: 'text-[#502880]',
-    primaryBg: 'bg-[#502880]',
-    primaryHoverBg: 'hover:bg-[#381c5a]',
-    primaryBorder: 'border-[#502880]',
-    primaryRing: 'ring-[#502880]/20',
-    softBg: 'bg-[#f5f2fb]',
-    softBorder: 'border-[#ede7f6]',
-    activePill: 'bg-[#502880] text-white border-[#502880] shadow-sm font-semibold',
-    inactivePill: 'bg-white text-[#4d4d4d] border-[#e9ecef] hover:border-[#502880] hover:text-[#502880]',
-    activeCard: 'border-2 border-[#502880] bg-[#faf8fd]/50 ring-2 ring-[#502880]/20 shadow-sm',
-    hoverBorder: 'hover:border-[#502880]',
-    checkBg: 'bg-[#502880]',
-    btnClass: 'bg-[#502880] hover:bg-[#381c5a] text-white',
-    btnSecondary: 'bg-white hover:bg-[#f5f2fb] text-[#502880] border-[#ede7f6]',
-    chipBg: 'bg-[#f5f2fb] text-[#502880] border-[#ede7f6]',
-    focusRing: 'focus:border-[#502880] focus:ring-1 focus:ring-[#502880]/20',
-    configBg: 'bg-gradient-to-br from-white via-[#fcfbff] to-[#f5f2fb]/40 border-[#ede7f6]',
-    accentColor: '#502880'
+    primaryText: 'text-[#433487]',
+    primaryBg: 'bg-[#433487]',
+    primaryHoverBg: 'hover:bg-[#332163]',
+    primaryBorder: 'border-[#433487]',
+    primaryRing: 'ring-[#433487]/20',
+    softBg: 'bg-[#efecf8]',
+    softBorder: 'border-[#e0d8f9]',
+    activePill: 'bg-[#433487] text-white border-[#433487] shadow-sm font-semibold',
+    inactivePill: 'bg-white text-[#4d4d4d] border-[#e9ecef] hover:border-[#433487] hover:text-[#433487]',
+    activeCard: 'border-2 border-[#433487] bg-[#f8f6fc]/70 ring-2 ring-[#433487]/20 shadow-sm',
+    hoverBorder: 'hover:border-[#433487]',
+    checkBg: 'bg-[#433487]',
+    btnClass: 'bg-[#433487] hover:bg-[#332163] text-white',
+    btnSecondary: 'bg-white hover:bg-[#efecf8] text-[#433487] border-[#e0d8f9]',
+    chipBg: 'bg-[#efecf8] text-[#433487] border-[#e0d8f9]',
+    focusRing: 'focus:border-[#433487] focus:ring-1 focus:ring-[#433487]/20',
+    configBg: 'bg-gradient-to-br from-white via-[#fcfbff] to-[#efecf8]/40 border-[#e0d8f9]',
+    accentColor: '#433487'
   } : {
-    primaryText: 'text-[#ea580c]',
-    primaryBg: 'bg-[#ea580c]',
-    primaryHoverBg: 'hover:bg-[#c2410c]',
-    primaryBorder: 'border-[#ea580c]',
-    primaryRing: 'ring-[#ea580c]/25',
-    softBg: 'bg-[#fff7ed]',
-    softBorder: 'border-[#fed7aa]',
-    activePill: 'bg-[#ea580c] text-white border-[#ea580c] shadow-sm font-semibold',
-    inactivePill: 'bg-white text-[#4d4d4d] border-[#e9ecef] hover:border-[#ea580c] hover:text-[#ea580c]',
-    activeCard: 'border-2 border-[#ea580c] bg-[#fffaf5]/50 ring-2 ring-[#ea580c]/25 shadow-sm',
-    hoverBorder: 'hover:border-[#ea580c]',
-    checkBg: 'bg-[#ea580c]',
-    btnClass: 'bg-[#ea580c] hover:bg-[#c2410c] text-white',
-    btnSecondary: 'bg-white hover:bg-[#fff7ed] text-[#ea580c] border-[#fed7aa]',
-    chipBg: 'bg-[#fff7ed] text-[#ea580c] border-[#fed7aa]',
-    focusRing: 'focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c]/20',
-    configBg: 'bg-gradient-to-br from-white via-[#fffdfb] to-[#fff7ed]/50 border-[#fed7aa]',
-    accentColor: '#ea580c'
+    primaryText: 'text-[#433487]',
+    primaryBg: 'bg-[#433487]',
+    primaryHoverBg: 'hover:bg-[#332163]',
+    primaryBorder: 'border-[#433487]',
+    primaryRing: 'ring-[#F39293]/35',
+    softBg: 'bg-[#FFF1E5]',
+    softBorder: 'border-[#f6cfc6]',
+    activePill: 'bg-[#433487] text-white border-[#433487] shadow-sm font-semibold',
+    inactivePill: 'bg-white text-[#4d4d4d] border-[#e9ecef] hover:border-[#433487] hover:text-[#433487]',
+    activeCard: 'border-2 border-[#433487] bg-[#fffaf8]/80 ring-2 ring-[#F39293]/40 shadow-sm',
+    hoverBorder: 'hover:border-[#433487]',
+    checkBg: 'bg-[#433487]',
+    btnClass: 'bg-[#433487] hover:bg-[#332163] text-white',
+    btnSecondary: 'bg-white hover:bg-[#FFF1E5] text-[#433487] border-[#f6cfc6]',
+    chipBg: 'bg-[#FFF1E5] text-[#D24B39] border-[#f6cfc6]',
+    focusRing: 'focus:border-[#433487] focus:ring-1 focus:ring-[#433487]/20',
+    configBg: 'bg-gradient-to-br from-white via-[#fffaf8] to-[#FFF1E5]/50 border-[#f6cfc6]',
+    accentColor: '#D24B39'
   };
 
   // Detect screen orientation & responsive grid column count
@@ -340,7 +342,7 @@ export const SofaSelector: React.FC = () => {
     };
   }, [mode, setSelectedSofa]);
 
-  // Reset category filter when mode switches
+  // Reset category filter and pagination when mode switches
   useEffect(() => {
     setActiveCategory('all');
     setFilterModel('all');
@@ -350,7 +352,13 @@ export const SofaSelector: React.FC = () => {
     setFilterFabric('all');
     setFilterColor('all');
     setSearchQuery('');
+    setVisibleCount(12);
   }, [mode]);
+
+  // Reset visible batch size when filters change so top matches render immediately
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [activeCategory, filterModel, filterVariant, filterVariantCategory, filterFabric, filterColor, searchQuery]);
 
   // Sync selected attributes & variant when model changes
   useEffect(() => {
@@ -567,9 +575,31 @@ export const SofaSelector: React.FC = () => {
     });
   }, [catalogItems, activeCategory, filterModel, filterVariant, filterVariantCategory, filterFabric, filterColor, searchQuery, isBed]);
 
-  // Distribute custom upload tile + catalog items across columns in left-to-right round-robin order
+  const visibleItems = useMemo(() => {
+    return filteredItems.slice(0, visibleCount);
+  }, [filteredItems, visibleCount]);
+
+  // Auto-reveal next batch when scrolling near the bottom of the visible catalog
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || visibleCount >= filteredItems.length) return;
+    if (typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + 12, filteredItems.length));
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, filteredItems.length]);
+
+  // Distribute custom upload tile + visible catalog items across columns in left-to-right round-robin order
   const columnBuckets = useMemo(() => {
-    const buckets: Array<Array<{ type: 'custom' } | { type: 'item'; item: SofaItem }>> = Array.from(
+    const buckets: Array<Array<{ type: 'custom' } | { type: 'item'; item: SofaItem; slotIndex: number }>> = Array.from(
       { length: columnCount },
       () => []
     );
@@ -578,13 +608,13 @@ export const SofaSelector: React.FC = () => {
     buckets[0].push({ type: 'custom' });
 
     // Subsequent catalog items distributed round-robin across columns for natural horizontal ordering
-    filteredItems.forEach((item, index) => {
+    visibleItems.forEach((item, index) => {
       const targetCol = (index + 1) % columnCount;
-      buckets[targetCol].push({ type: 'item', item });
+      buckets[targetCol].push({ type: 'item', item, slotIndex: index });
     });
 
     return buckets;
-  }, [columnCount, filteredItems]);
+  }, [columnCount, visibleItems]);
 
   const handleSelectItem = (item: SofaItem) => {
     setCustomSofaImage(null);
@@ -1857,6 +1887,32 @@ export const SofaSelector: React.FC = () => {
                 const displayPrice = isSelected && selectedSofa?.id === item.id && selectedSofa?.price
                   ? selectedSofa.price
                   : (previewVariant?.price || item.price);
+                const displayMrp = isSelected && selectedSofa?.id === item.id && selectedSofa?.selectedVariant?.mrp
+                  ? selectedSofa.selectedVariant.mrp
+                  : (previewVariant?.mrp || item.variants?.[0]?.mrp);
+                const numericPrice = parseInt((displayPrice || '').replace(/[^0-9]/g, ''), 10);
+                const computedMrpNum = displayMrp
+                  ? parseInt(displayMrp.replace(/[^0-9]/g, ''), 10)
+                  : (numericPrice > 0 ? Math.round((numericPrice * 1.28) / 100) * 100 : 0);
+                const cardDiscountPct = numericPrice > 0 && computedMrpNum > numericPrice
+                  ? Math.round(((computedMrpNum - numericPrice) / computedMrpNum) * 100)
+                  : 0;
+                const monthlyEmi = numericPrice > 0 ? Math.max(499, Math.round(numericPrice / 6)) : 0;
+                const colorOptionValues = item.options?.find((o) => o.name.toLowerCase() === 'color')?.values || [];
+                const cardColorSwatches = colorOptionValues.length > 0
+                  ? colorOptionValues.slice(0, 5).map((val) => ({
+                      name: val.label || val.code,
+                      hex: val.metadata?.hex || '#8f8f8f'
+                    }))
+                  : (item.colors || []).slice(0, 5).map((c) => ({
+                      name: c,
+                      hex: c.startsWith('#') ? c : '#8f8f8f'
+                    }));
+                const productPageUrl =
+                  (isSelected ? selectedSofa?.selectedVariant?.product_url : previewVariant?.product_url) ||
+                  item.product_url ||
+                  item.product_link ||
+                  `https://www.wakefit.co/search?q=${encodeURIComponent(item.name)}`;
 
                 return (
                   <div
@@ -1877,48 +1933,113 @@ export const SofaSelector: React.FC = () => {
                     }`}
                   >
                     <div className="space-y-2">
-                      {/* Image & Tag */}
-                      <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-neutral-100 mb-2.5">
+                      {/* Image & Storefront Badges */}
+                      <div className="relative aspect-4/3 w-full rounded-lg overflow-hidden bg-[#f7f7f8] shimmer-skeleton border border-[#f0f0f0] mb-2">
                         <img
-                          src={normalizeImageUrl(displayImage)}
+                          src={getThumbnailUrl(displayImage, 480)}
                           alt={item.name}
+                          loading={entry.slotIndex < 4 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          fetchPriority={entry.slotIndex < 4 ? 'high' : 'auto'}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1000&q=80';
+                            const imgEl = e.target as HTMLImageElement;
+                            if (!imgEl.dataset.retriedFull) {
+                              imgEl.dataset.retriedFull = '1';
+                              imgEl.src = normalizeImageUrl(displayImage);
+                            } else {
+                              imgEl.src = 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=75';
+                            }
                           }}
                         />
                         {item.tag && (
-                          <span className="absolute top-2 left-2 bg-black/75 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-[4px] font-medium border border-white/10">
+                          <span className="absolute top-2 left-2 bg-[#433487]/95 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-[4px] font-semibold border border-white/15 shadow-2xs">
                             {item.tag}
                           </span>
                         )}
-                        {isSelected && (
+                        {cardDiscountPct > 0 && !isSelected && (
+                          <span className="absolute bottom-2 left-2 bg-[#D24B39] text-white text-[9px] px-1.5 py-0.5 rounded-[4px] font-bold shadow-2xs">
+                            {cardDiscountPct}% OFF
+                          </span>
+                        )}
+                        {isSelected ? (
                           <div className={`absolute top-2 right-2 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-md ${theme.checkBg}`}>
                             <Check className="w-3 h-3 text-white stroke-[3]" />
                           </div>
+                        ) : (
+                          <span className="absolute bottom-2 right-2 bg-white/95 backdrop-blur-xs text-[#171717] text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] border border-[#ebebeb] shadow-2xs">
+                            ★ 4.7
+                          </span>
                         )}
                       </div>
 
-                      {/* Info */}
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <h4 className="font-semibold text-xs text-[#171717] leading-tight">
-                          {item.name}
-                        </h4>
-                        <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
-                          {displayPrice}
-                        </span>
+                      {/* Title & Wakefit Shopping Price Block */}
+                      <div className="space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-semibold text-xs sm:text-[13px] text-[#171717] leading-snug">
+                            {item.name}
+                          </h4>
+                          <span className="text-[10px] font-mono text-[#8f8f8f] shrink-0 pt-0.5">
+                            {item.dimensions.split('x')[0]}
+                          </span>
+                        </div>
+
+                        <div className="flex items-baseline flex-wrap gap-1.5">
+                          <span className={`text-sm font-bold font-mono ${theme.primaryText}`}>
+                            {displayPrice}
+                          </span>
+                          {cardDiscountPct > 0 && (
+                            <>
+                              <span className="text-[11px] text-[#8f8f8f] line-through font-mono">
+                                ₹{computedMrpNum.toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[10px] font-bold text-emerald-700">
+                                ({cardDiscountPct}% off)
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {monthlyEmi > 0 && (
+                          <p className="text-[10px] text-[#4d4d4d]">
+                            No-Cost EMI from <span className="font-semibold text-[#171717]">₹{monthlyEmi.toLocaleString('en-IN')}/mo</span>
+                          </p>
+                        )}
                       </div>
 
                       <p className="text-[11px] text-[#8f8f8f] line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
 
-                      {/* Specs footer */}
-                      <div className="pt-2 border-t border-[#ebebeb] flex items-center justify-between text-[10px] text-[#8f8f8f]">
-                        <span className="truncate max-w-[130px] font-medium text-[#4d4d4d]">{item.fabric}</span>
-                        <span className="font-mono text-[9px] bg-[#f2f2f2] px-1.5 py-0.5 rounded border border-[#ebebeb] text-[#4d4d4d]">
-                          {item.dimensions.split('x')[0]}
-                        </span>
+                      {/* Swatch Preview + Specs + Wakefit Link Footer */}
+                      <div className="pt-2 border-t border-[#ebebeb] flex items-center justify-between gap-2 text-[10px] text-[#8f8f8f]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {cardColorSwatches.length > 0 && (
+                            <div className="flex items-center -space-x-1 shrink-0" title="Available finishes">
+                              {cardColorSwatches.map((sw) => (
+                                <span
+                                  key={sw.name}
+                                  className="w-3 h-3 rounded-full border border-white ring-1 ring-black/10"
+                                  style={{ backgroundColor: sw.hex }}
+                                  title={sw.name}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <span className="truncate font-medium text-[#4d4d4d]">{item.fabric}</span>
+                        </div>
+
+                        <a
+                          href={productPageUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#502880] hover:underline shrink-0"
+                          title={`View ${item.name} on wakefit.co`}
+                        >
+                          <span>wakefit.co</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
                       </div>
                     </div>
 
@@ -2103,6 +2224,26 @@ export const SofaSelector: React.FC = () => {
               })}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Progressive Pagination Controls & Infinite-Scroll Sentinel */}
+      {visibleCount < filteredItems.length && (
+        <div ref={loadMoreRef} className="pt-2 pb-1 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => Math.min(prev + 12, filteredItems.length))}
+            className="px-5 py-2 rounded-full bg-white hover:bg-[#efecf8] text-[#433487] border border-[#e0d8f9] hover:border-[#433487] text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+          >
+            Load More ({filteredItems.length - visibleCount} remaining)
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibleCount(filteredItems.length)}
+            className="text-[11px] font-medium text-[#8f8f8f] hover:text-[#171717] underline cursor-pointer"
+          >
+            Show all {filteredItems.length}
+          </button>
         </div>
       )}
 

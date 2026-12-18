@@ -80,7 +80,6 @@ interface VisualizerState {
   isMockMode: boolean;
   isSettingsOpen: boolean;
   isHelpOpen: boolean;
-  isWasuOpen: boolean;
 
   // Customer Authentication (Mobile-First + Staff Code)
   customerPhone: string | null;
@@ -110,7 +109,6 @@ interface VisualizerState {
   setMockMode: (mock: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setHelpOpen: (open: boolean) => void;
-  setWasuOpen: (open: boolean) => void;
   setCustomerAuth: (
     phone: string,
     name?: string,
@@ -176,7 +174,6 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   isMockMode: false,
   isSettingsOpen: false,
   isHelpOpen: false,
-  isWasuOpen: false,
 
   customerPhone: null,
   customerName: null,
@@ -286,7 +283,6 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
   },
   setSettingsOpen: (open) => set({ isSettingsOpen: open }),
   setHelpOpen: (open) => set({ isHelpOpen: open }),
-  setWasuOpen: (open) => set({ isWasuOpen: open }),
   setCustomerAuth: (
     phone: string,
     name?: string,
@@ -325,27 +321,6 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       employee_name: empName || undefined,
       employee_location: empLocation || undefined
     });
-
-    if (typeof fetch !== 'undefined') {
-      try {
-        fetch('/api/analytics', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            session_id: analyticsTracker.getSessionId(),
-            visitor_id: analyticsTracker.getVisitorId(),
-            customer_phone: cleanPhone,
-            customer_name: cleanName || undefined,
-            employee_code: empCode || undefined,
-            employee_name: empName || undefined,
-            employee_location: empLocation || undefined,
-            primary_segment: get().mode || 'sofa',
-            total_duration_seconds: analyticsTracker.getTotalSeconds()
-          }),
-          keepalive: true
-        }).catch(() => { });
-      } catch { }
-    }
 
     set({
       customerPhone: cleanPhone,
@@ -628,11 +603,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
 
       const effectiveApiKey = isLocalhost
         ? (
-            (!isPlaceholder(userApiKey) ? userApiKey : '') ||
-            (!isPlaceholder(storedKey) ? storedKey : '') ||
-            (!isPlaceholder(envKey) ? envKey : '') ||
-            ''
-          ).trim()
+          (!isPlaceholder(userApiKey) ? userApiKey : '') ||
+          (!isPlaceholder(storedKey) ? storedKey : '') ||
+          (!isPlaceholder(envKey) ? envKey : '') ||
+          ''
+        ).trim()
         : '';
 
       const parsedFurn = parseFurnitureDimensions(selectedSofa, mode === 'bed');

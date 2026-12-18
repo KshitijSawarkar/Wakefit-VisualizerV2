@@ -78,7 +78,8 @@ export class AnalyticsTracker {
   // Cumulative segment records
   private _segmentDurations: Map<string, SegmentDwellRecord> = new Map();
 
-  private _heartbeatInterval: any = null;
+  private _pendingEvents: any[] = [];
+  private _hasSyncedAuthEvent: boolean = false;
   private _isInitialized: boolean = false;
 
   constructor() {
@@ -144,30 +145,13 @@ export class AnalyticsTracker {
     // 3. Environment detection
     this._detectEnvironment();
 
-    // 4. Listen for visibility changes (tab active/hidden)
+    // 4. Listen for visibility changes (tab active/hidden) to pause/resume in-memory dwell clock
     document.addEventListener('visibilitychange', () => {
       this._handleVisibilityChange();
     });
 
-    // 5. Periodic Heartbeat flush (every 20s)
-    this._heartbeatInterval = setInterval(() => {
-      this._tick(20);
-      this._flush();
-    }, 20000);
-
-    // 6. Ensure exit flush on page unload
-    window.addEventListener('beforeunload', () => {
-      this._tick();
-      this._flush(true);
-    });
-
-    window.addEventListener('pagehide', () => {
-      this._tick();
-      this._flush(true);
-    });
-
-    // Initial registration flush
-    this._flush();
+    // Event-based analytics: zero periodic 20s timers or unvisualized backend writes.
+    // Session metrics accumulate locally and persist to Supabase only when a visualization occurs.
   }
 
   private _detectEnvironment() {
@@ -205,10 +189,9 @@ export class AnalyticsTracker {
   private _handleVisibilityChange() {
     const isVisible = document.visibilityState === 'visible';
     if (this._isTabVisible && !isVisible) {
-      // Transitioning from visible to hidden: add dwell time up to now
+      // Transitioning from visible to hidden: record elapsed dwell locally without hitting backend
       this._tick();
       this._isTabVisible = false;
-      this._flush(true);
     } else if (!this._isTabVisible && isVisible) {
       // Transitioning from hidden to visible
       this._lastActiveTick = Date.now();
@@ -319,31 +302,34 @@ export class AnalyticsTracker {
   }
 
   /**
-   * Tracks visualization generation event.
+   * Tracks visualization generation event — triggers event-based Supabase persistence.
    */
   public trackVisualizationGenerated(modelName?: string) {
+    this._tick();
     this._visualizationsCount += 1;
     this.trackEvent('generate_visualization', 'model', modelName || this._activeModel, {
       category: this._activeCategory,
       visualizationsCount: this._visualizationsCount
     });
-    this._flush();
+    this._flush(true);
   }
 
   /**
-   * Tracks download event (e.g. blueprint or staged image).
+   * Tracks download event (only persists to Supabase if a visualization occurred in this session).
    */
   public trackDownload(type: string = 'standard_image') {
     this._downloadsCount += 1;
     this.trackEvent('download_image', 'feature', type, {
       downloadsCount: this._downloadsCount
     });
-    this._flush();
+    if (this._visualizationsCount > 0) {
+      this._flush(true);
+    }
   }
 
   /**
    * Captures customer lead information (Name, WhatsApp/Phone, Email, City).
-   * Binds their identity to their active analytics session and dwell time history.
+   * Stored locally until visualization occurs (or persisted immediately if post-visualization quote form).
    */
   public identifyCustomer(lead: CustomerLeadInfo) {
     this._customerInfo = {
@@ -373,34 +359,10 @@ export class AnalyticsTracker {
     const primaryIdentifier = lead.phone || lead.name || 'Anonymous';
     this.trackEvent('customer_identified', 'customer', primaryIdentifier, lead);
 
-    // Immediate Direct Supabase Upsert
-    if (isSupabaseConfigured && supabase) {
-      Promise.resolve(
-        supabase.from('customer_sessions').upsert({
-          session_id: this._sessionId,
-          visitor_id: this._visitorId,
-          customer_phone: lead.phone || this._customerInfo.phone || null,
-          customer_name: lead.name || this._customerInfo.name || 'Wakefit Customer',
-          customer_email: lead.email || this._customerInfo.email || null,
-          customer_city: lead.city || this._customerInfo.city || null,
-          employee_code: lead.employee_code || this._customerInfo.employee_code || null,
-          employee_name: lead.employee_name || this._customerInfo.employee_name || null,
-          employee_location: lead.employee_location || this._customerInfo.employee_location || null,
-          primary_segment: this._primarySegment,
-          total_duration_seconds: this._totalSeconds,
-          active_dwell_seconds: this._activeDwellSeconds,
-          device_type: this._deviceType,
-          browser: this._browser,
-          os: this._os,
-          models_viewed: Array.from(this._modelsViewed),
-          visualizations_count: this._visualizationsCount,
-          downloads_count: this._downloadsCount,
-          last_active_at: new Date().toISOString()
-        }, { onConflict: 'session_id' })
-      ).catch(() => {});
+    // Only persist to Supabase if a visualization has already occurred in this session
+    if (this._visualizationsCount > 0 && (lead.email || lead.city)) {
+      this._flush(true);
     }
-
-    this._flush(false);
   }
 
   public getCustomerPhone(): string | null {
@@ -409,6 +371,7 @@ export class AnalyticsTracker {
 
   public clearCustomerAuth() {
     this._customerInfo = {};
+    this._hasSyncedAuthEvent = false;
     try {
       localStorage.removeItem('wakefit_customer_lead');
       localStorage.removeItem('wakefit_auth_phone');
@@ -417,11 +380,10 @@ export class AnalyticsTracker {
       localStorage.removeItem('wakefit_auth_emp_name');
       localStorage.removeItem('wakefit_auth_emp_location');
     } catch { }
-    this._flush(true);
   }
 
   /**
-   * Logs a discrete customer event.
+   * Logs a discrete customer event locally and buffers it for persistence upon visualization.
    */
   public trackEvent(eventName: string, segmentType?: string, segmentName?: string, metadata: Record<string, any> = {}) {
     if (typeof window === 'undefined') return;
@@ -441,21 +403,32 @@ export class AnalyticsTracker {
       created_at: new Date().toISOString()
     };
 
-    // 1. Direct Supabase Event insert if configured
-    if (isSupabaseConfigured && supabase) {
-      supabase.from('customer_events').insert([payload]).then(({ error }) => {
-        if (error) console.debug('[Analytics] Event insert err:', error.message);
-      });
+    // Buffer event in memory (persisted to Supabase when a visualization happens)
+    this._pendingEvents.push(payload);
+    if (this._pendingEvents.length > 30) {
+      this._pendingEvents = this._pendingEvents.slice(-30);
     }
 
-    // 2. Local snapshot storage for offline/testing admin review
+    // Local snapshot storage for offline/testing admin review
     this._recordLocalEvent(eventName, payload);
+
+    // If a visualization has already happened, persist high-value post-visualization events immediately
+    const postVisEvents = new Set([
+      'satisfaction_feedback',
+      'lead_form_submitted',
+      'whatsapp_image_sent',
+      'whatsapp_share_native'
+    ]);
+    if (this._visualizationsCount > 0 && postVisEvents.has(eventName)) {
+      this._flush(true);
+    }
   }
 
   /**
-   * Flushes current session dwell time and segment records to Supabase / Backend API.
+   * Persists current session dwell time, segment records, and buffered events to Supabase
+   * ONLY when a visualization has occurred (single write path — zero duplicate writes).
    */
-  private async _flush(useBeacon = false) {
+  private async _flush(allowPersist = false) {
     if (typeof window === 'undefined' || !this._sessionId) return;
 
     const segmentsArray = Array.from(this._segmentDurations.values()).map(s => ({
@@ -470,6 +443,9 @@ export class AnalyticsTracker {
     const resolvedEmpCode = this._customerInfo.employee_code || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_code') : null) || null;
     const resolvedEmpName = this._customerInfo.employee_name || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_name') : null) || null;
     const resolvedEmpLocation = this._customerInfo.employee_location || (typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_location') : null) || null;
+
+    const eventsToPersist = this._pendingEvents.splice(0, this._pendingEvents.length);
+    const shouldIncludeAuthEvent = Boolean(resolvedEmpCode && !this._hasSyncedAuthEvent);
 
     const sessionPayload = {
       session_id: this._sessionId,
@@ -493,80 +469,94 @@ export class AnalyticsTracker {
       visualizations_count: this._visualizationsCount,
       downloads_count: this._downloadsCount,
       segments: segmentsArray,
+      events: eventsToPersist,
+      includeAuthEvent: shouldIncludeAuthEvent,
       last_active_at: new Date().toISOString()
     };
 
-    // 1. Save local snapshot so admin panel always has immediate real-time analytics
+    // Always keep local snapshot updated for instant local inspection
     this._saveLocalSessionSnapshot(sessionPayload);
 
-    // 2. Persist to server API (/api/analytics) via fetch with keepalive
+    // Gate backend/Supabase writes strictly to sessions where visualization happened
+    if (!allowPersist || this._visualizationsCount < 1) {
+      if (eventsToPersist.length > 0) {
+        this._pendingEvents = [...eventsToPersist, ...this._pendingEvents].slice(-30);
+      }
+      return;
+    }
+
+    let apiPersisted = false;
+
+    // 1. Primary single write path: Server API (/api/analytics)
     if (typeof fetch !== 'undefined') {
       try {
-        fetch('/api/analytics', {
+        const res = await fetch('/api/analytics', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(sessionPayload),
           keepalive: true
-        }).catch(() => {
-          // Silent catch for background telemetry
         });
-      } catch { }
-    }
-
-    // 3. Send via Beacon on unload for maximum reliability
-    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
-      try {
-        const blob = new Blob([JSON.stringify(sessionPayload)], { type: 'application/json' });
-        navigator.sendBeacon('/api/analytics', blob);
-      } catch { }
-    }
-
-    // 4. Sync to Supabase directly if configured (with graceful fallback)
-    if (isSupabaseConfigured && supabase) {
-      try {
-        // Upsert session
-        Promise.resolve(
-          supabase.from('customer_sessions').upsert({
-            session_id: sessionPayload.session_id,
-            visitor_id: sessionPayload.visitor_id,
-            customer_name: sessionPayload.customer_name,
-            customer_phone: sessionPayload.customer_phone,
-            customer_email: sessionPayload.customer_email,
-            customer_city: sessionPayload.customer_city,
-            employee_code: sessionPayload.employee_code,
-            employee_name: sessionPayload.employee_name,
-            employee_location: sessionPayload.employee_location,
-            total_duration_seconds: sessionPayload.total_duration_seconds,
-            active_dwell_seconds: sessionPayload.active_dwell_seconds,
-            primary_segment: sessionPayload.primary_segment,
-            device_type: sessionPayload.device_type,
-            browser: sessionPayload.browser,
-            os: sessionPayload.os,
-            referrer: sessionPayload.referrer,
-            landing_page: sessionPayload.landing_page,
-            models_viewed: sessionPayload.models_viewed,
-            visualizations_count: sessionPayload.visualizations_count,
-            downloads_count: sessionPayload.downloads_count,
-            last_active_at: sessionPayload.last_active_at
-          }, { onConflict: 'session_id' })
-        ).catch(() => {});
-
-        // Upsert each segment duration
-        for (const seg of segmentsArray) {
-          Promise.resolve(
-            supabase.from('customer_segment_durations').upsert({
-              session_id: this._sessionId,
-              visitor_id: this._visitorId,
-              segment_type: seg.type,
-              segment_name: seg.name,
-              duration_seconds: seg.seconds,
-              interactions_count: seg.interactions,
-              last_active_at: new Date().toISOString()
-            }, { onConflict: 'session_id,segment_type,segment_name' })
-          ).catch(() => {});
+        if (res.ok) {
+          apiPersisted = true;
+          if (shouldIncludeAuthEvent) {
+            this._hasSyncedAuthEvent = true;
+          }
         }
       } catch {
-        // Graceful fallback when remote tables are not yet migrated
+        // Fallback to direct Supabase below (e.g., local npm run dev without Pages Functions)
+      }
+    }
+
+    // 2. Fallback ONLY if /api/analytics is unavailable (prevents double-writing to Supabase)
+    if (!apiPersisted && isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('customer_sessions').upsert({
+          session_id: sessionPayload.session_id,
+          visitor_id: sessionPayload.visitor_id,
+          customer_name: sessionPayload.customer_name,
+          customer_phone: sessionPayload.customer_phone,
+          customer_email: sessionPayload.customer_email,
+          customer_city: sessionPayload.customer_city,
+          employee_code: sessionPayload.employee_code,
+          employee_name: sessionPayload.employee_name,
+          employee_location: sessionPayload.employee_location,
+          total_duration_seconds: sessionPayload.total_duration_seconds,
+          active_dwell_seconds: sessionPayload.active_dwell_seconds,
+          primary_segment: sessionPayload.primary_segment,
+          device_type: sessionPayload.device_type,
+          browser: sessionPayload.browser,
+          os: sessionPayload.os,
+          referrer: sessionPayload.referrer,
+          landing_page: sessionPayload.landing_page,
+          models_viewed: sessionPayload.models_viewed,
+          visualizations_count: sessionPayload.visualizations_count,
+          downloads_count: sessionPayload.downloads_count,
+          last_active_at: sessionPayload.last_active_at
+        }, { onConflict: 'session_id' });
+
+        if (segmentsArray.length > 0) {
+          const segmentRows = segmentsArray.map(seg => ({
+            session_id: this._sessionId,
+            visitor_id: this._visitorId,
+            segment_type: seg.type,
+            segment_name: seg.name,
+            duration_seconds: seg.seconds,
+            interactions_count: seg.interactions,
+            last_active_at: sessionPayload.last_active_at
+          }));
+          await supabase
+            .from('customer_segment_durations')
+            .upsert(segmentRows, { onConflict: 'session_id,segment_type,segment_name' });
+        }
+
+        if (eventsToPersist.length > 0) {
+          await supabase.from('customer_events').insert(eventsToPersist);
+        }
+        if (shouldIncludeAuthEvent) {
+          this._hasSyncedAuthEvent = true;
+        }
+      } catch {
+        // Graceful fallback when remote tables are unavailable
       }
     }
   }

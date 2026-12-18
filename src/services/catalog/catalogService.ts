@@ -74,6 +74,85 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   return trimmed;
 }
 
+/**
+ * Lightweight thumbnail URL builder for UI browsing cards & previews.
+ * Dramatically shrinks payload size (e.g. w-480 WebP/AVIF on ImageKit and =w480 on Google Drive)
+ * while keeping normalizeImageUrl() full-resolution JPEG for AI generation.
+ */
+export function getThumbnailUrl(url: string | null | undefined, width: number = 480): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+
+  // 1. Google Drive: append =w{width} sizing parameter to lh3 CDN
+  const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    trimmed.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://lh3.googleusercontent.com/d/${driveMatch[1]}=w${width}`;
+  }
+
+  // 2. Dropbox
+  if (trimmed.includes('dropbox.com')) {
+    return trimmed.replace('dl=0', 'raw=1').replace('?dl=1', '?raw=1');
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+
+    // 3. Wakefit & ImageKit (?tr=w-480,q-75,f-auto)
+    const isImageKit = parsed.hostname.includes('wakefit.co') ||
+      parsed.hostname.includes('imagekit.io') ||
+      parsed.searchParams.has('tr');
+    if (isImageKit) {
+      const existingTr = parsed.searchParams.get('tr') || '';
+      const cleanedParts = existingTr
+        .split(',')
+        .map((p) => p.trim())
+        .filter((p) => p && !/^w-\d+$/i.test(p) && !/^q-\d+$/i.test(p) && !/^f-(jpg|jpeg|webp|avif|auto|png)$/i.test(p));
+      cleanedParts.push(`w-${width}`, 'q-75', 'f-auto');
+      parsed.searchParams.set('tr', cleanedParts.join(','));
+      return parsed.toString();
+    }
+
+    // 4. Unsplash
+    if (parsed.hostname.includes('unsplash.com')) {
+      parsed.searchParams.set('w', String(width));
+      parsed.searchParams.set('q', '75');
+      parsed.searchParams.set('auto', 'format');
+      parsed.searchParams.delete('fm');
+      return parsed.toString();
+    }
+
+    // 5. Imgix
+    if (parsed.hostname.includes('imgix.net')) {
+      parsed.searchParams.set('w', String(width));
+      parsed.searchParams.set('q', '75');
+      parsed.searchParams.set('auto', 'format');
+      parsed.searchParams.delete('fm');
+      return parsed.toString();
+    }
+
+    // 6. Cloudinary
+    if (parsed.hostname.includes('cloudinary.com')) {
+      if (trimmed.includes('/upload/')) {
+        return trimmed.replace('/upload/', `/upload/w_${width},q_auto,f_auto/`);
+      }
+      return trimmed;
+    }
+
+    // 7. Shopify CDN
+    if (parsed.hostname.includes('cdn.shopify.com')) {
+      parsed.searchParams.set('width', String(width));
+      return parsed.toString();
+    }
+  } catch {
+    return trimmed;
+  }
+
+  return trimmed;
+}
+
 // ===================================================================
 // PRODUCT URL & DIMENSIONS RESOLUTION HELPERS
 // ===================================================================
@@ -157,10 +236,19 @@ export function resolveDimensions(
 }
 
 export class CatalogService {
+  private static readonly CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
   private static _memoryCache: Record<'sofa' | 'bed', SofaItem[] | null> = {
     sofa: null,
     bed: null
   };
+
+  private static _lastFetchedAt: Record<'sofa' | 'bed', number> = {
+    sofa: 0,
+    bed: 0
+  };
+
+  private static _prefetchedUrls: Set<string> = new Set();
 
   private static _inFlight: Record<'sofa' | 'bed', Promise<SofaItem[]> | null> = {
     sofa: null,
@@ -223,6 +311,23 @@ export class CatalogService {
   }
 
   /**
+   * Prefetches the first N catalog thumbnail images into browser cache when idle.
+   */
+  static prefetchTopThumbnails(mode: 'sofa' | 'bed' = 'sofa', count: number = 8): void {
+    if (typeof window === 'undefined') return;
+    const items = this.getCachedCatalog(mode).slice(0, count);
+    items.forEach((item) => {
+      const thumb = getThumbnailUrl(item.imageUrl, 480);
+      if (thumb && !this._prefetchedUrls.has(thumb)) {
+        this._prefetchedUrls.add(thumb);
+        const img = new window.Image();
+        img.decoding = 'async';
+        img.src = thumb;
+      }
+    });
+  }
+
+  /**
    * Preload both sofa and bed catalogs in background on app startup.
    */
   static preloadCatalogs(): void {
@@ -234,9 +339,15 @@ export class CatalogService {
   /**
    * Fetches real-time catalog from Supabase Free Tier if configured,
    * updates the cache (memory + localStorage), and falls back gracefully.
+   * Uses a 5-minute TTL to prevent redundant database roundtrips on tab switches.
    */
   static async fetchCatalogLive(mode: 'sofa' | 'bed' = 'sofa', force = false): Promise<SofaItem[]> {
     if (!isSupabaseConfigured || !supabase) {
+      return this.getCachedCatalog(mode);
+    }
+
+    const now = Date.now();
+    if (!force && this._lastFetchedAt[mode] > 0 && now - this._lastFetchedAt[mode] < this.CACHE_TTL_MS) {
       return this.getCachedCatalog(mode);
     }
 
@@ -249,6 +360,7 @@ export class CatalogService {
         const items = await this._queryDatabaseCatalog(mode);
         if (items && items.length > 0) {
           this._memoryCache[mode] = items;
+          this._lastFetchedAt[mode] = Date.now();
           if (typeof window !== 'undefined') {
             try {
               localStorage.setItem(`wakefit_catalog_cache_${mode}`, JSON.stringify(items));

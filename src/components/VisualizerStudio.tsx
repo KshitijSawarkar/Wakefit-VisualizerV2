@@ -7,7 +7,8 @@ import { SofaSelector } from './SofaSelector';
 import { ResultViewer } from './ResultViewer';
 import { GeneratingLoadingScreen } from './GeneratingLoadingScreen';
 import { analyticsTracker } from '@/services/analytics/analyticsTracker';
-import { normalizeImageUrl } from '@/services/catalog/catalogService';
+import { CatalogService, getThumbnailUrl } from '@/services/catalog/catalogService';
+import { WakefitLogo } from './WakefitLogo';
 import {
   Armchair,
   Bed,
@@ -57,71 +58,71 @@ export const VisualizerStudio: React.FC = () => {
   const itemLabel = isBed ? 'Bed' : 'Sofa';
   const isProcessing = stage !== 'idle' && stage !== 'success' && stage !== 'error';
 
-  // Differentiated Theme Styling for Bed (Imperial Purple) vs Sofa (Sunset Amber)
+  // Cohesive Wakefit Extended Website Theme (Dusk Royal Violet #433487 & Dawn Terracotta Coral #D24B39)
   const theme = isBed ? {
-    primaryColor: '#502880',
-    primaryText: 'text-[#502880]',
-    primaryBg: 'bg-[#502880]',
-    primaryHoverBg: 'hover:bg-[#381c5a]',
-    primaryBorder: 'border-[#502880]',
-    primaryRing: 'ring-[#502880]/30',
-    softBg: 'bg-[#f5f2fb]',
-    softBorder: 'border-[#ede7f6]',
-    activeTab: 'border-[#502880] text-[#502880] font-bold',
-    activeTabBorder: 'border-[#502880] text-[#502880]',
-    stepBadge: 'bg-[#502880] text-white ring-2 ring-[#502880]/30',
-    pulseBadge: 'bg-[#502880] text-white ring-2 ring-[#502880]/40',
-    sidebarCard: 'border-[#ede7f6] shadow-[0_2px_12px_rgba(80,40,128,0.06)]',
-    sidebarHeader: 'text-[#502880]',
-    sidebarBadge: 'bg-[#f5f2fb] text-[#502880] border-[#ede7f6]',
-    noticeBox: 'bg-[#f5f2fb] border-[#ede7f6] text-[#502880]',
-    noticePill: 'bg-[#502880] text-white',
-    btnPrimary: 'bg-[#502880] hover:bg-[#381c5a] text-white',
+    primaryColor: '#433487',
+    primaryText: 'text-[#433487]',
+    primaryBg: 'bg-[#433487]',
+    primaryHoverBg: 'hover:bg-[#332163]',
+    primaryBorder: 'border-[#433487]',
+    primaryRing: 'ring-[#433487]/25',
+    softBg: 'bg-[#efecf8]',
+    softBorder: 'border-[#e0d8f9]',
+    activeTab: 'border-[#433487] text-[#433487] font-bold',
+    activeTabBorder: 'border-[#433487] text-[#433487]',
+    stepBadge: 'bg-[#433487] text-white ring-2 ring-[#433487]/25',
+    pulseBadge: 'bg-[#433487] text-white ring-2 ring-[#433487]/35',
+    sidebarCard: 'border-[#e0d8f9] shadow-[0_2px_12px_rgba(67,52,135,0.06)]',
+    sidebarHeader: 'text-[#433487]',
+    sidebarBadge: 'bg-[#efecf8] text-[#433487] border-[#e0d8f9]',
+    noticeBox: 'bg-[#efecf8] border-[#e0d8f9] text-[#433487]',
+    noticePill: 'bg-[#433487] text-white',
+    btnPrimary: 'bg-[#433487] hover:bg-[#332163] text-white',
     btnClass: 'btn-wakefit-primary',
     btnSecondaryClass: 'btn-wakefit-secondary',
-    btnNext: 'bg-[#502880] hover:bg-[#381c5a] text-white ring-4 ring-[#502880]/25 ring-offset-2 border-2 border-[#502880] shadow-purple-900/25',
-    btnGenerate: 'bg-[#502880] hover:bg-[#381c5a] text-white ring-1 ring-purple-300/40',
-    btnFloating: 'bg-[#502880] hover:bg-[#381c5a] text-white',
-    sparkleColor: 'text-purple-300',
-    cardBorder: 'border-[#ede7f6]',
-    cardTint: 'bg-[#faf8fd]',
-    nextBadge: 'bg-[#f87614] text-white',
-    accentColor: '#502880',
+    btnNext: 'bg-[#433487] hover:bg-[#332163] text-white ring-4 ring-[#433487]/20 ring-offset-2 border-2 border-[#433487] shadow-purple-900/20',
+    btnGenerate: 'bg-[#433487] hover:bg-[#332163] text-white ring-1 ring-[#F39293]/40',
+    btnFloating: 'bg-[#433487] hover:bg-[#332163] text-white',
+    sparkleColor: 'text-[#F39293]',
+    cardBorder: 'border-[#e0d8f9]',
+    cardTint: 'bg-[#f8f6fc]',
+    nextBadge: 'bg-[#D24B39] text-white',
+    accentColor: '#433487',
     studioName: 'WAKEFIT BEDROOM STUDIO',
-    iconColor: 'text-[#502880]',
-    progressGradient: 'from-[#502880] via-[#7c3aed] to-[#a855f7]',
+    iconColor: 'text-[#433487]',
+    progressGradient: 'from-[#332163] via-[#433487] to-[#9658C1]',
   } : {
-    primaryColor: '#ea580c',
-    primaryText: 'text-[#ea580c]',
-    primaryBg: 'bg-[#ea580c]',
-    primaryHoverBg: 'hover:bg-[#c2410c]',
-    primaryBorder: 'border-[#ea580c]',
-    primaryRing: 'ring-[#ea580c]/30',
-    softBg: 'bg-[#fff7ed]',
-    softBorder: 'border-[#fed7aa]',
-    activeTab: 'border-[#ea580c] text-[#ea580c] font-bold',
-    activeTabBorder: 'border-[#ea580c] text-[#ea580c]',
-    stepBadge: 'bg-[#ea580c] text-white ring-2 ring-[#ea580c]/30',
-    pulseBadge: 'bg-[#ea580c] text-white ring-2 ring-[#ea580c]/40',
-    sidebarCard: 'border-[#fed7aa] shadow-[0_2px_12px_rgba(234,88,12,0.06)]',
-    sidebarHeader: 'text-[#ea580c]',
-    sidebarBadge: 'bg-[#fff7ed] text-[#ea580c] border-[#fed7aa]',
-    noticeBox: 'bg-[#fff7ed] border-[#fed7aa] text-[#ea580c]',
-    noticePill: 'bg-[#ea580c] text-white',
-    btnPrimary: 'bg-[#ea580c] hover:bg-[#c2410c] text-white',
-    btnClass: 'btn-wakefit-orange',
-    btnSecondaryClass: 'btn-wakefit-sofa-secondary',
-    btnNext: 'bg-[#ea580c] hover:bg-[#c2410c] text-white ring-4 ring-[#ea580c]/25 ring-offset-2 border-2 border-[#ea580c] shadow-orange-900/25',
-    btnGenerate: 'bg-[#ea580c] hover:bg-[#c2410c] text-white ring-1 ring-orange-300/40',
-    btnFloating: 'bg-[#ea580c] hover:bg-[#c2410c] text-white',
-    sparkleColor: 'text-amber-300',
-    cardBorder: 'border-[#fed7aa]',
-    cardTint: 'bg-[#fffaf5]',
-    nextBadge: 'bg-[#502880] text-white',
-    accentColor: '#ea580c',
+    primaryColor: '#433487',
+    primaryText: 'text-[#433487]',
+    primaryBg: 'bg-[#433487]',
+    primaryHoverBg: 'hover:bg-[#332163]',
+    primaryBorder: 'border-[#433487]',
+    primaryRing: 'ring-[#F39293]/40',
+    softBg: 'bg-[#FFF1E5]',
+    softBorder: 'border-[#f6cfc6]',
+    activeTab: 'border-[#D24B39] text-[#433487] font-bold',
+    activeTabBorder: 'border-[#D24B39] text-[#433487]',
+    stepBadge: 'bg-[#D24B39] text-white ring-2 ring-[#F39293]/40',
+    pulseBadge: 'bg-[#D24B39] text-white ring-2 ring-[#F39293]/50',
+    sidebarCard: 'border-[#f6cfc6] shadow-[0_2px_12px_rgba(67,52,135,0.06)]',
+    sidebarHeader: 'text-[#433487]',
+    sidebarBadge: 'bg-[#FFF1E5] text-[#D24B39] border-[#f6cfc6]',
+    noticeBox: 'bg-[#FFF1E5] border-[#f6cfc6] text-[#433487]',
+    noticePill: 'bg-[#D24B39] text-white',
+    btnPrimary: 'bg-[#433487] hover:bg-[#332163] text-white',
+    btnClass: 'btn-wakefit-primary',
+    btnSecondaryClass: 'btn-wakefit-secondary',
+    btnNext: 'bg-[#433487] hover:bg-[#332163] text-white ring-4 ring-[#F39293]/35 ring-offset-2 border-2 border-[#433487] shadow-purple-900/20',
+    btnGenerate: 'bg-[#433487] hover:bg-[#332163] text-white ring-1 ring-[#F39293]/40',
+    btnFloating: 'bg-[#433487] hover:bg-[#332163] text-white',
+    sparkleColor: 'text-[#F39293]',
+    cardBorder: 'border-[#ebebeb]',
+    cardTint: 'bg-[#fffaf8]',
+    nextBadge: 'bg-[#D24B39] text-white',
+    accentColor: '#D24B39',
     studioName: 'WAKEFIT LIVING ROOM STUDIO',
-    iconColor: 'text-[#ea580c]',
-    progressGradient: 'from-[#c2410c] via-[#ea580c] to-[#f59e0b]',
+    iconColor: 'text-[#D24B39]',
+    progressGradient: 'from-[#433487] via-[#9658C1] to-[#D24B39]',
   };
 
   // Realistic progressive status steps when running AI visualizer tailored to room type
@@ -141,6 +142,10 @@ export const VisualizerStudio: React.FC = () => {
   // Sync customer analytics tracker with active category, step, and model
   useEffect(() => {
     analyticsTracker.setCategory(mode);
+    // Warm up catalog metadata & first 8 thumbnails while customer is on Step 1
+    CatalogService.fetchCatalogLive(mode)
+      .then(() => CatalogService.prefetchTopThumbnails(mode, 8))
+      .catch(() => {});
   }, [mode]);
 
   useEffect(() => {
@@ -202,34 +207,34 @@ export const VisualizerStudio: React.FC = () => {
         {statusAnnouncement}
       </div>
 
-      {/* Mobile Verification Banner for Unauthenticated Customers */}
+      {/* Wakefit Concierge Verification Banner for Unauthenticated Customers */}
       {!isAuthenticated && (
-        <div className="mb-6 p-4 rounded-xl border border-amber-200/90 bg-gradient-to-r from-amber-50/90 via-orange-50/70 to-amber-50/90 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
+        <div className="mb-6 p-4 rounded-2xl border border-[#ede7f6] bg-gradient-to-r from-[#f5f2fb] via-white to-[#fff7ed] text-[#171717] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-white border border-amber-300 flex items-center justify-center shrink-0 shadow-2xs">
-              <Smartphone className="w-5 h-5 text-amber-600" />
+            <div className="w-10 h-10 rounded-xl bg-[#502880] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Smartphone className="w-5 h-5 text-[#fed7aa]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-xs sm:text-sm font-bold text-amber-950">
-                  Customer Mobile Authentication Required
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-xs sm:text-sm font-bold text-[#171717]">
+                  Wakefit Customer &amp; Store Check-In
                 </h4>
-                <span className="text-[10px] font-mono font-bold bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded">
-                  REQUIRED
+                <span className="text-[10px] font-mono font-semibold bg-[#502880]/10 text-[#502880] border border-[#502880]/20 px-2 py-0.5 rounded-full">
+                  Quick Verify
                 </span>
               </div>
-              <p className="text-[11px] text-amber-800 mt-0.5">
-                Verify your 10-digit mobile number to personalize your room visualizer, save custom designs, and unlock 3D AI spatial generation.
+              <p className="text-[11px] text-[#4d4d4d] mt-0.5">
+                Verify your 10-digit mobile number to unlock true-to-scale Wakefit room previews, save designs, and receive WhatsApp quotes.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="w-full sm:w-auto px-4 py-2 rounded-lg bg-[#171717] hover:bg-black text-white text-xs font-semibold shrink-0 cursor-pointer transition-all shadow-xs flex items-center justify-center gap-1.5 touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717]"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#502880] hover:bg-[#382373] text-white text-xs font-semibold shrink-0 cursor-pointer transition-all shadow-xs flex items-center justify-center gap-1.5 touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#502880]"
           >
-            <span>Verify Mobile Number</span>
-            <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+            <span>Unlock Studio</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#fed7aa]" />
           </button>
         </div>
       )}
@@ -245,28 +250,28 @@ export const VisualizerStudio: React.FC = () => {
         <div className="space-y-6 relative">
           {/* Mandatory Lock Shield: Blocks all interaction until mobile number is authenticated */}
           {!isAuthenticated && (
-            <div className="absolute inset-0 z-30 bg-[#fafafa]/85 backdrop-blur-xs flex flex-col items-center justify-start pt-20 sm:pt-28 p-6 text-center rounded-2xl border border-amber-200 shadow-inner">
+            <div className="absolute inset-0 z-30 bg-[#fafafa]/85 backdrop-blur-xs flex flex-col items-center justify-start pt-20 sm:pt-28 p-6 text-center rounded-2xl border border-[#ede7f6] shadow-inner">
               <div className="max-w-md p-6 bg-white rounded-2xl shadow-xl border border-[#ebebeb] space-y-4 text-center animate-in zoom-in-95 duration-200">
-                <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto shadow-2xs">
-                  <Smartphone className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wider">
-                    Mandatory Step
+                <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#efecf8] border border-[#e0d8f9]">
+                  <WakefitLogo variant="dusk-on-light" className="h-6 w-auto" />
+                  <span className="text-[10px] font-mono font-semibold text-[#433487] uppercase tracking-wider border-l border-[#433487]/20 pl-2">
+                    Home Studio
                   </span>
-                  <h3 className="text-base font-bold text-[#171717] pt-1">
-                    Mobile Number Required to Use App
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base sm:text-lg font-bold text-[#171717]">
+                    Verify Mobile to Start Designing
                   </h3>
-                  <p className="text-xs text-[#8f8f8f] leading-relaxed">
-                    Taking your mobile number is compulsory to use the Wakefit AI Visualizer. Please verify your phone number to unlock room staging and 3D simulation.
+                  <p className="text-xs text-[#4d4d4d] leading-relaxed">
+                    Quick check-in saves your room previews, calculates exact Wakefit product pricing, and enables instant WhatsApp sharing.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#171717] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all active:scale-95"
+                  className="w-full py-2.5 px-5 rounded-full bg-[#502880] hover:bg-[#382373] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all active:scale-95"
                 >
-                  <Smartphone className="w-3.5 h-3.5 text-amber-400" />
+                  <Smartphone className="w-3.5 h-3.5 text-[#fed7aa]" />
                   <span>Enter Mobile Number to Unlock</span>
                 </button>
               </div>
@@ -563,12 +568,13 @@ export const VisualizerStudio: React.FC = () => {
                           <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
                             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded bg-white border border-black/10 p-0.5 shrink-0 overflow-hidden">
                               <img
-                                src={normalizeImageUrl(
+                                src={getThumbnailUrl(
                                   selectedSofa.selectedVariant?.cutoutImage ||
                                   (selectedSofa.selectedVariant as any)?.image_url ||
                                   (selectedSofa.selectedVariant as any)?.cutout_image_url ||
                                   (selectedSofa.selectedVariant as any)?.imageUrl ||
-                                  selectedSofa.imageUrl
+                                  selectedSofa.imageUrl,
+                                  200
                                 )}
                                 alt={selectedSofa.name}
                                 className="w-full h-full object-contain"
@@ -644,12 +650,13 @@ export const VisualizerStudio: React.FC = () => {
                               <>
                                 <div className="relative aspect-16/10 w-full rounded overflow-hidden bg-white border border-[#ebebeb] p-0.5 flex items-center justify-center">
                                   <img
-                                    src={normalizeImageUrl(
+                                    src={getThumbnailUrl(
                                       selectedSofa.selectedVariant?.cutoutImage ||
                                       (selectedSofa.selectedVariant as any)?.image_url ||
                                       (selectedSofa.selectedVariant as any)?.cutout_image_url ||
                                       (selectedSofa.selectedVariant as any)?.imageUrl ||
-                                      selectedSofa.imageUrl
+                                      selectedSofa.imageUrl,
+                                      240
                                     )}
                                     alt={selectedSofa.name}
                                     className="w-full h-full object-contain"
@@ -777,12 +784,13 @@ export const VisualizerStudio: React.FC = () => {
                             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs relative">
                               <img
                                 key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
-                                src={normalizeImageUrl(
+                                src={getThumbnailUrl(
                                   selectedSofa.selectedVariant?.cutoutImage ||
                                   (selectedSofa.selectedVariant as any)?.image_url ||
                                   (selectedSofa.selectedVariant as any)?.cutout_image_url ||
                                   (selectedSofa.selectedVariant as any)?.imageUrl ||
-                                  selectedSofa.imageUrl
+                                  selectedSofa.imageUrl,
+                                  200
                                 )}
                                 alt={selectedSofa.name}
                                 className="w-full h-full object-contain"
@@ -906,54 +914,61 @@ export const VisualizerStudio: React.FC = () => {
               )}
             </div>
 
-            {/* Live Session Summary Sidebar (Columns 9-12 on desktop) - STATIONARY CONTROL DECK */}
+            {/* Live Session Summary Sidebar (Columns 9-12 on desktop) - COMPACT, ZERO-SHIFT CONTROL DECK */}
             <div className="hidden lg:block lg:col-span-4 xl:col-span-4 2xl:col-span-3 relative">
-              <div className="lg:sticky lg:top-20 z-30 space-y-4">
+              <div className="lg:sticky lg:top-[106px] z-30">
                 <div
-                  className={`hairline-card p-4 sm:p-5 bg-white space-y-4 rounded-2xl border shadow-md lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto scrollbar-thin transition-all ${theme.sidebarCard}`}
+                  className={`hairline-card p-4 bg-white space-y-3.5 rounded-2xl border shadow-md transition-all ${theme.sidebarCard}`}
                 >
-                  <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2.5">
+                  <div className="flex items-center justify-between border-b border-[#ebebeb] pb-2">
                     <span
                       className={`font-mono-eyebrow font-bold block ${theme.sidebarHeader}`}
                     >
                       YOUR SELECTION
                     </span>
+                    <span className="text-[10px] font-medium text-[#8f8f8f]">
+                      {roomImage && selectedSofa ? 'Ready to Generate' : '2-Step Try-On'}
+                    </span>
                   </div>
 
-                  {/* 1. Target Room Preview */}
+                  {/* 1. Target Room Preview (Fixed compact height so layout never jumps when room is chosen) */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#4d4d4d] uppercase text-[11px] tracking-wider">
-                        Selected Room:
+                      <span className="font-semibold text-[#4d4d4d] uppercase text-[10px] tracking-wider">
+                        1. Selected Room
                       </span>
                       <button
+                        type="button"
                         onClick={() => setActiveStep(1)}
                         className={`hover:underline font-bold text-[11px] touch-manipulation cursor-pointer ${theme.primaryText}`}
                       >
-                        Change Room ↺
+                        {roomImage ? 'Change Room ↺' : 'Choose Room'}
                       </button>
                     </div>
                     {roomImage ? (
-                      <div className={`p-2 rounded-xl border space-y-2 ${theme.cardTint} ${theme.cardBorder}`}>
-                        <div className="relative aspect-16/9 w-full rounded-lg overflow-hidden bg-neutral-100 shadow-2xs">
+                      <div
+                        onClick={() => setActiveStep(1)}
+                        className={`p-2 rounded-xl border flex items-center gap-2.5 cursor-pointer transition-all hover:border-[#433487] ${theme.cardTint} ${theme.cardBorder}`}
+                      >
+                        <div className="relative w-20 h-14 rounded-lg overflow-hidden bg-neutral-100 border border-black/5 shrink-0">
                           <img
                             src={roomImage.dataUrl}
                             alt="Room"
                             className="w-full h-full object-cover"
                           />
-                          <span className="absolute bottom-1.5 left-1.5 bg-black/70 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded font-medium">
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <p className="text-xs font-bold text-[#101137] truncate">
+                            {roomImage.name}
+                          </p>
+                          <p className="text-[10px] text-[#4d4d4d] truncate">
                             {roomImage.isDummyRoom
-                              ? `Studio (${roomImage.roomColor?.name || 'Wall'}${roomImage.floorColor ? ` + ${roomImage.floorColor.name}` : ''})`
+                              ? `Studio (${roomImage.roomColor?.name || 'Wall'})`
                               : roomImage.isSample
                                 ? isBed ? 'Curated Bedroom' : 'Curated Living Room'
                                 : 'Customer Photo'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between px-1">
-                          <p className="text-xs font-bold text-[#101137] truncate max-w-[180px]">
-                            {roomImage.name}
                           </p>
-                          <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] text-emerald-600 font-bold inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Ready
                           </span>
@@ -962,9 +977,9 @@ export const VisualizerStudio: React.FC = () => {
                     ) : (
                       <div
                         onClick={() => setActiveStep(1)}
-                        className={`p-4 rounded-xl border border-dashed text-xs text-[#737373] text-center cursor-pointer touch-manipulation transition-colors ${isBed
-                          ? 'bg-[#faf8fd] border-[#d8cfe8] hover:border-[#502880]'
-                          : 'bg-[#fffaf5] border-[#fed7aa] hover:border-[#ea580c]'
+                        className={`h-[72px] px-3 rounded-xl border border-dashed text-xs text-[#737373] flex items-center justify-center text-center cursor-pointer touch-manipulation transition-colors ${isBed
+                          ? 'bg-[#faf8fd] border-[#d8cfe8] hover:border-[#433487]'
+                          : 'bg-[#fffaf8] border-[#f6cfc6] hover:border-[#433487]'
                           }`}
                       >
                         + Choose a {isBed ? 'bedroom photo' : 'living room photo'}
@@ -972,14 +987,14 @@ export const VisualizerStudio: React.FC = () => {
                     )}
                   </div>
 
-                  {/* 2. Selected Furniture Preview with Live Cutout */}
+                  {/* 2. Selected Furniture Preview (Compact horizontal Buy-Box card) */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#4d4d4d] uppercase text-[11px] tracking-wider">
-                        Selected {itemLabel}:
+                      <span className="font-semibold text-[#4d4d4d] uppercase text-[10px] tracking-wider">
+                        2. Selected {itemLabel}
                       </span>
                       {selectedSofa && (
-                        <span className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-full border ${theme.sidebarBadge}`}>
+                        <span className={`text-[10px] font-bold font-mono px-2 py-0.2 rounded-full border ${theme.sidebarBadge}`}>
                           {selectedSofa.selectedVariant?.attributes?.['Variant'] ||
                             selectedSofa.selectedVariant?.attributes?.['variant'] ||
                             selectedSofa.selectedVariant?.attributes?.['Size'] ||
@@ -994,34 +1009,32 @@ export const VisualizerStudio: React.FC = () => {
                       <div
                         className={`p-2.5 rounded-xl border space-y-2 transition-all ${theme.cardTint} ${theme.cardBorder}`}
                       >
-                        <div className="relative aspect-16/10 w-full rounded-lg overflow-hidden bg-white border border-[#ebebeb] p-2 flex items-center justify-center shadow-2xs">
-                          <img
-                            key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
-                            src={normalizeImageUrl(
-                              selectedSofa.selectedVariant?.cutoutImage ||
-                              (selectedSofa.selectedVariant as any)?.image_url ||
-                              (selectedSofa.selectedVariant as any)?.cutout_image_url ||
-                              (selectedSofa.selectedVariant as any)?.imageUrl ||
-                              selectedSofa.imageUrl
-                            )}
-                            alt={itemLabel}
-                            className="max-h-full max-w-full object-contain transition-transform hover:scale-105 duration-300"
-                          />
-                          <span className="absolute top-1.5 right-1.5 text-[9px] font-bold bg-[#171717]/80 text-white px-1.5 py-0.5 rounded backdrop-blur-xs">
-                            Live Selection
-                          </span>
-                        </div>
-                        <div className="space-y-1 px-1">
-                          <div className="flex items-start justify-between gap-1">
-                            <h4 className="text-xs font-bold text-[#101137] leading-tight truncate">
-                              {selectedSofa.name}
-                            </h4>
-                            <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
-                              {selectedSofa.price}
-                            </span>
+                        <div className="flex items-center gap-2.5">
+                          <div className="relative w-20 h-16 rounded-lg overflow-hidden bg-white border border-[#ebebeb] p-1 flex items-center justify-center shrink-0 shadow-2xs">
+                            <img
+                              key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
+                              src={getThumbnailUrl(
+                                selectedSofa.selectedVariant?.cutoutImage ||
+                                (selectedSofa.selectedVariant as any)?.image_url ||
+                                (selectedSofa.selectedVariant as any)?.cutout_image_url ||
+                                (selectedSofa.selectedVariant as any)?.imageUrl ||
+                                selectedSofa.imageUrl,
+                                240
+                              )}
+                              alt={itemLabel}
+                              className="max-h-full max-w-full object-contain"
+                            />
                           </div>
-                          <div className="flex items-center justify-between text-[11px] text-[#737373] pt-0.5">
-                            <span className="truncate max-w-[140px] font-medium text-[#4d4d4d]">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-start justify-between gap-1">
+                              <h4 className="text-xs font-bold text-[#101137] leading-tight truncate">
+                                {selectedSofa.name}
+                              </h4>
+                              <span className={`text-xs font-bold font-mono shrink-0 ${theme.primaryText}`}>
+                                {selectedSofa.price}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-[#4d4d4d] truncate">
                               {[
                                 selectedSofa.selectedVariant?.attributes?.['Fabric'] ||
                                 selectedSofa.selectedVariant?.attributes?.['fabric'] ||
@@ -1029,26 +1042,49 @@ export const VisualizerStudio: React.FC = () => {
                                 selectedSofa.selectedVariant?.attributes?.['Color'] ||
                                 selectedSofa.selectedVariant?.attributes?.['color']
                               ].filter(Boolean).join(' • ')}
-                            </span>
-                            <span className="font-mono text-[10px]">
-                              {selectedSofa.selectedVariant?.dimensions || selectedSofa.dimensions}
-                            </span>
-                          </div>
-                          {selectedSofa.sku && (
-                            <div className="pt-0.5">
-                              <span className="font-mono text-[9px] text-[#8f8f8f] block truncate">
-                                SKU: {selectedSofa.sku}
+                            </p>
+                            <div className="flex items-center justify-between gap-1 text-[9px] text-[#8f8f8f] font-mono">
+                              <span className="truncate">
+                                {selectedSofa.sku ? `SKU: ${selectedSofa.sku}` : (selectedSofa.selectedVariant?.dimensions || selectedSofa.dimensions)}
                               </span>
+                              <a
+                                href={
+                                  selectedSofa.selectedVariant?.product_url ||
+                                  selectedSofa.selectedVariant?.product_link ||
+                                  selectedSofa.product_url ||
+                                  selectedSofa.product_link ||
+                                  `https://www.wakefit.co/search?q=${encodeURIComponent(selectedSofa.name)}`
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-sans text-[10px] font-semibold text-[#433487] hover:underline shrink-0"
+                              >
+                                <span>wakefit.co</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
                             </div>
-                          )}
+                          </div>
                         </div>
+                        {(() => {
+                          const numPrice = parseInt((selectedSofa.price || '').replace(/[^0-9]/g, ''), 10);
+                          if (!numPrice || numPrice <= 0) return null;
+                          const emi = Math.max(499, Math.round(numPrice / 6));
+                          return (
+                            <div className="pt-1.5 border-t border-[#ebebeb]/80 flex items-center justify-between text-[10px]">
+                              <span className="text-emerald-700 font-semibold">
+                                EMI from ₹{emi.toLocaleString('en-IN')}/mo
+                              </span>
+                              <span className="text-[#8f8f8f]">Free Assembly</span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     ) : (
                       <div
                         onClick={() => setActiveStep(2)}
-                        className={`p-4 rounded-xl border border-dashed text-xs text-[#737373] text-center cursor-pointer touch-manipulation transition-colors ${isBed
-                          ? 'bg-[#faf8fd] border-[#d8cfe8] hover:border-[#502880]'
-                          : 'bg-[#fffaf5] border-[#fed7aa] hover:border-[#ea580c]'
+                        className={`h-[72px] px-3 rounded-xl border border-dashed text-xs text-[#737373] flex items-center justify-center text-center cursor-pointer touch-manipulation transition-colors ${isBed
+                          ? 'bg-[#faf8fd] border-[#d8cfe8] hover:border-[#433487]'
+                          : 'bg-[#fffaf8] border-[#f6cfc6] hover:border-[#433487]'
                           }`}
                       >
                         + Select a {itemLabel.toLowerCase()}
@@ -1056,115 +1092,108 @@ export const VisualizerStudio: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Quality Guarantee */}
-                  <div className="pt-3 border-t border-[#ebebeb] flex items-center gap-2 text-[11px] text-[#4d4d4d]">
-                    <ShieldCheck
-                      className={`w-3.5 h-3.5 shrink-0 ${theme.primaryText}`}
-                    />
-                    <span>
-                      True-to-scale dimensions & room lighting preserved
-                    </span>
-                  </div>
-
-                  {/* ACTION GROUP: Highlighted Select Sofa/Bed Option + Direct Generate Option */}
-                  {roomImage && (
-                    <div className="space-y-2.5 pt-2">
-                      {/* When in Stage 1, present prominently highlighted "Select Sofa / Bed" CTA */}
-                      {activeStep === 1 ? (
-                        <>
-                          {/* High-visibility Callout Notice above highlighted button */}
-                          <div
-                            className={`flex items-center justify-between p-2.5 rounded-lg border text-xs font-semibold shadow-xs animate-in fade-in duration-200 ${theme.noticeBox}`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <span className={`w-2.5 h-2.5 rounded-full animate-ping shrink-0 ${theme.primaryBg}`} />
-                              <span>Room Ready! Next, select your {itemLabel}:</span>
-                            </span>
-                            <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${theme.noticePill}`}>
-                              Step 2
-                            </span>
-                          </div>
-
-                          {/* Highly Highlighted Select Sofa / Bed Button */}
+                  {/* 3. Always-Visible Right-Side Action Deck (Generate & Customize always stay cleanly on-screen) */}
+                  <div className="pt-2.5 border-t border-[#ebebeb] space-y-2">
+                    {activeStep === 1 ? (
+                      <>
+                        {roomImage && (
                           <button
+                            type="button"
                             onClick={() => setActiveStep(2)}
-                            className={`w-full text-xs sm:text-sm py-3.5 px-4 rounded-full font-bold cursor-pointer touch-manipulation flex items-center justify-center gap-2 shadow-lg transition-all scale-[1.01] hover:scale-[1.03] active:scale-[0.99] ${theme.btnNext}`}
+                            className={`w-full text-xs py-2.5 px-4 rounded-full font-bold cursor-pointer touch-manipulation flex items-center justify-center gap-2 shadow-sm transition-all hover:scale-[1.01] active:scale-[0.99] ${theme.btnNext}`}
                           >
                             {isBed ? (
                               <>
-                                <Bed className="w-4 h-4 text-purple-200" />
-                                <span>Select Bed & Customize Variant</span>
-                                <ArrowRight className="w-4 h-4 ml-auto" />
+                                <Bed className="w-3.5 h-3.5 text-[#F39293]" />
+                                <span>Select Bed &amp; Customize Variant</span>
+                                <ArrowRight className="w-3.5 h-3.5 ml-auto" />
                               </>
                             ) : (
                               <>
-                                <Armchair className="w-4 h-4 text-amber-200" />
-                                <span>Select Sofa & Customize Variant</span>
-                                <ArrowRight className="w-4 h-4 ml-auto" />
+                                <Armchair className="w-3.5 h-3.5 text-[#F39293]" />
+                                <span>Select Sofa &amp; Customize Variant</span>
+                                <ArrowRight className="w-3.5 h-3.5 ml-auto" />
                               </>
                             )}
                           </button>
+                        )}
 
-                          {/* Secondary Quick Direct Generate Button */}
-                          {selectedSofa && (
-                            <button
-                              onClick={handleGenerateClick}
-                              disabled={isProcessing}
-                              className={`${theme.btnSecondaryClass} w-full text-xs py-2 shadow-2xs hover:shadow-xs flex items-center justify-center gap-1.5 cursor-pointer rounded-full transition-all`}
-                              title={`Directly render with currently selected ${selectedSofa.name}`}
-                            >
-                              {isProcessing ? (
-                                <>
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  <span>Generating ({fakeProgress}%)...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Sparkles
-                                    className={`w-3.5 h-3.5 ${theme.primaryText}`}
-                                  />
-                                  <span className="text-[#4d4d4d] hover:text-[#171717] font-medium truncate max-w-[240px]">
-                                    Or Directly Generate with {selectedSofa.name}
-                                  </span>
-                                </>
-                              )}
-                            </button>
+                        <button
+                          type="button"
+                          onClick={handleGenerateClick}
+                          disabled={isProcessing || !roomImage || !selectedSofa}
+                          className={`w-full text-xs sm:text-sm py-3 px-4 rounded-full font-bold shadow-md disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer touch-manipulation flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] ${
+                            roomImage ? theme.btnGenerate : 'bg-[#433487] text-white'
+                          }`}
+                          title={
+                            !roomImage
+                              ? `Select a ${isBed ? 'bedroom' : 'living room'} photo on the left first`
+                              : `Generate ${itemLabel} visualization with ${selectedSofa?.name}`
+                          }
+                        >
+                          {isProcessing ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Rendering ({fakeProgress}%)...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className={`w-4 h-4 ${theme.sparkleColor}`} />
+                              <span className="truncate">
+                                {roomImage && selectedSofa
+                                  ? `Generate with ${selectedSofa.name}`
+                                  : `Generate ${itemLabel} Visualizer`}
+                              </span>
+                            </>
                           )}
-                        </>
-                      ) : (
-                        /* When already in Stage 2 (Customizing Sofa/Bed), Primary CTA is Generate */
-                        <>
-                          {/* Primary Stationary Generate Button - Immediately at the top of the action group */}
-                          <button
-                            onClick={handleGenerateClick}
-                            disabled={isProcessing || !selectedSofa}
-                            className={`w-full text-sm py-3.5 rounded-full font-bold text-white shadow-lg disabled:opacity-50 cursor-pointer touch-manipulation flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] ${theme.btnGenerate}`}
-                          >
-                            {isProcessing ? (
-                              <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                                <span>Rendering {itemLabel} ({fakeProgress}%)...</span>
-                              </>
-                            ) : (
-                              <>
-                                <Sparkles
-                                  className={`w-4 h-4 ${theme.sparkleColor}`}
-                                />
-                                <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
-                              </>
-                            )}
-                          </button>
+                        </button>
 
-                          <button
-                            onClick={() => setActiveStep(1)}
-                            className={`w-full text-center text-xs text-[#737373] hover:${theme.primaryText} py-1 cursor-pointer transition-colors`}
-                          >
-                            ← Change {isBed ? 'Bedroom' : 'Living Room'} Photo
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
+                        {!roomImage && (
+                          <p className="text-[10px] text-center text-[#8f8f8f]">
+                            Choose a room on the left to enable AI staging
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleGenerateClick}
+                          disabled={isProcessing || !roomImage || !selectedSofa}
+                          className={`w-full text-sm py-3 px-4 rounded-full font-bold text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer touch-manipulation flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] ${theme.btnGenerate}`}
+                        >
+                          {isProcessing ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Rendering {itemLabel} ({fakeProgress}%)...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className={`w-4 h-4 ${theme.sparkleColor}`} />
+                              <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveStep(1)}
+                          className={`w-full text-center text-xs text-[#737373] hover:${theme.primaryText} py-1 cursor-pointer transition-colors`}
+                        >
+                          ← Change {isBed ? 'Bedroom' : 'Living Room'} Photo
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Wakefit Shopping Assurance Footer */}
+                  <div className="pt-2.5 border-t border-[#ebebeb] flex items-center justify-between text-[10px] text-[#8f8f8f]">
+                    <span className="inline-flex items-center gap-1 text-[#4d4d4d] font-medium">
+                      <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${theme.primaryText}`} />
+                      1:1 True-to-Scale
+                    </span>
+                    <span>Free Delivery &amp; 3-Yr Warranty</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1181,12 +1210,13 @@ export const VisualizerStudio: React.FC = () => {
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-white border border-[#ebebeb] p-0.5 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs">
                   <img
                     key={selectedSofa.selectedVariant?.sku || selectedSofa.sku || selectedSofa.id}
-                    src={normalizeImageUrl(
+                    src={getThumbnailUrl(
                       selectedSofa.selectedVariant?.cutoutImage ||
                       (selectedSofa.selectedVariant as any)?.image_url ||
                       (selectedSofa.selectedVariant as any)?.cutout_image_url ||
                       (selectedSofa.selectedVariant as any)?.imageUrl ||
-                      selectedSofa.imageUrl
+                      selectedSofa.imageUrl,
+                      200
                     )}
                     alt={selectedSofa.name}
                     className="w-full h-full object-contain"

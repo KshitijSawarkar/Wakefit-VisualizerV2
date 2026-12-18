@@ -742,10 +742,10 @@ export const RoomUploader: React.FC = () => {
 
       {/* MODE 2: ROOM PHOTO ALREADY LOADED OR MODE 3: EMPTY STATE */}
       {roomImage ? (
-        /* MODE 2: ROOM PHOTO ALREADY LOADED */
-            <div className="space-y-4">
+        /* MODE 2: ROOM PHOTO ALREADY LOADED (Matches empty dropzone height so layout never shifts) */
+            <div className="space-y-3">
               <div className="relative rounded-xl overflow-hidden border border-[#ebebeb] bg-[#ffffff] group shadow-xs">
-                <div className="relative aspect-video sm:aspect-16/10 w-full overflow-hidden bg-neutral-900">
+                <div className="relative h-[220px] sm:h-[260px] w-full overflow-hidden bg-neutral-900">
                   <img
                     src={roomImage.dataUrl}
                     alt={roomImage.name}
@@ -771,29 +771,39 @@ export const RoomUploader: React.FC = () => {
                     )}
                   </div>
 
-                    <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 flex items-center gap-1.5 sm:gap-2">
-                      <button
-                        type="button"
-                        onClick={() => startCamera()}
-                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium py-1.5 px-2.5 min-h-[36px]"
-                      >
-                        <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
-                        <span className="hidden xs:inline">Take Live Photo</span>
-                        <span className="xs:hidden">Live Photo</span>
-                      </button>
+                  <button
+                    type="button"
+                    onClick={() => setRoomImage(null)}
+                    className="absolute top-3 right-3 bg-black/70 hover:bg-black text-white text-[11px] font-medium px-2.5 py-1.5 rounded-[6px] flex items-center gap-1 border border-white/15 backdrop-blur-md transition-colors cursor-pointer"
+                    title="Clear selected room"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
 
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm py-1.5 px-2.5 min-h-[36px]"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span className="hidden xs:inline">Upload Photo</span>
-                        <span className="xs:hidden">Upload</span>
-                      </button>
-                    </div>
+                  <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 flex items-center gap-1.5 sm:gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startCamera()}
+                      className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm font-medium py-1.5 px-2.5 min-h-[36px]"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-[#0070f3]" />
+                      <span className="hidden xs:inline">Take Live Photo</span>
+                      <span className="xs:hidden">Live Photo</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="btn-square-sm bg-white/95 backdrop-blur-md text-[#171717] hover:bg-white text-xs shadow-sm py-1.5 px-2.5 min-h-[36px]"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span className="hidden xs:inline">Upload Photo</span>
+                      <span className="xs:hidden">Upload</span>
+                    </button>
                   </div>
                 </div>
+              </div>
 
                 {/* DUMMY ROOM WALL & FLOOR COLOR PICKER PANEL */}
                 {roomImage.isDummyRoom && (
@@ -893,7 +903,7 @@ export const RoomUploader: React.FC = () => {
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-xl p-4 sm:p-6 md:p-8 text-center transition-all flex flex-col items-center justify-center min-h-[200px] sm:min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 ${
+                className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center transition-all flex flex-col items-center justify-center h-[220px] sm:h-[260px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2 ${
                   isDragging
                     ? 'border-[#0070f3] bg-[#0070f3]/5'
                     : 'border-[#ebebeb] hover:border-[#171717] bg-[#ffffff]'

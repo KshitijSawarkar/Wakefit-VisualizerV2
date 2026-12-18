@@ -7,7 +7,6 @@ import { VisualizerStudio } from '@/components/VisualizerStudio';
 import { SettingsModal } from '@/components/SettingsModal';
 import { CustomerAuthModal } from '@/components/CustomerAuthModal';
 import { HelpModal, FloatingHelpButton } from '@/components/HelpModal';
-import { WasuAssistant } from '@/components/WasuAssistant';
 import { Footer } from '@/components/Footer';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 
@@ -39,7 +38,6 @@ export default function Home() {
       <SettingsModal />
       <HelpModal />
       <FloatingHelpButton />
-      <WasuAssistant />
     </main>
   );
 }

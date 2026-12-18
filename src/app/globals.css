@@ -107,7 +107,7 @@
 
 /* Vercel Multi-Stop Mesh Gradient Hero Background */
 
-/* Theme 1: Living Room Lounge Mesh Gradient (Warm sunlit amber, honey oak & daylight accents) */
+/* Theme 1: Living Room Lounge Mesh Gradient (Wakefit Five-AM Warm Cream, Dawn Coral & Dusk Lavender) */
 .mesh-gradient-sofa {
   position: absolute;
   top: -120px;
@@ -117,18 +117,18 @@
   max-width: 1200px;
   height: 560px;
   background:
-    radial-gradient(circle at 18% 28%, rgba(245, 158, 11, 0.30) 0%, transparent 46%),
-    radial-gradient(circle at 42% 18%, rgba(217, 119, 6, 0.25) 0%, transparent 52%),
-    radial-gradient(circle at 68% 30%, rgba(251, 191, 36, 0.26) 0%, transparent 48%),
-    radial-gradient(circle at 86% 24%, rgba(180, 83, 9, 0.18) 0%, transparent 42%),
-    radial-gradient(circle at 50% 64%, rgba(254, 243, 199, 0.38) 0%, transparent 54%);
+    radial-gradient(circle at 18% 28%, rgba(243, 146, 147, 0.28) 0%, transparent 48%),
+    radial-gradient(circle at 44% 18%, rgba(210, 75, 57, 0.16) 0%, transparent 50%),
+    radial-gradient(circle at 70% 28%, rgba(67, 52, 135, 0.20) 0%, transparent 48%),
+    radial-gradient(circle at 86% 24%, rgba(246, 207, 198, 0.34) 0%, transparent 44%),
+    radial-gradient(circle at 50% 64%, rgba(255, 241, 229, 0.65) 0%, transparent 56%);
   filter: blur(60px);
   pointer-events: none;
   z-index: 0;
   transition: opacity 0.5s ease-in-out;
 }
 
-/* Theme 2: Sleep Sanctuary Mesh Gradient (Serene twilight indigo, soft lavender & moonlit cyan) */
+/* Theme 2: Sleep Sanctuary Mesh Gradient (Wakefit Dusk Royal Violet, Soft Lavender & Dawn Rose) */
 .mesh-gradient-bed {
   position: absolute;
   top: -120px;
@@ -138,11 +138,11 @@
   max-width: 1200px;
   height: 560px;
   background:
-    radial-gradient(circle at 18% 28%, rgba(99, 102, 241, 0.30) 0%, transparent 46%),
-    radial-gradient(circle at 42% 18%, rgba(79, 70, 229, 0.26) 0%, transparent 52%),
-    radial-gradient(circle at 68% 30%, rgba(139, 92, 246, 0.26) 0%, transparent 48%),
-    radial-gradient(circle at 86% 24%, rgba(56, 189, 248, 0.22) 0%, transparent 42%),
-    radial-gradient(circle at 50% 64%, rgba(224, 231, 255, 0.42) 0%, transparent 54%);
+    radial-gradient(circle at 18% 28%, rgba(90, 49, 221, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 44% 18%, rgba(67, 52, 135, 0.28) 0%, transparent 52%),
+    radial-gradient(circle at 70% 30%, rgba(150, 88, 193, 0.24) 0%, transparent 48%),
+    radial-gradient(circle at 86% 24%, rgba(243, 146, 147, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 50% 64%, rgba(239, 236, 248, 0.65) 0%, transparent 56%);
   filter: blur(60px);
   pointer-events: none;
   z-index: 0;

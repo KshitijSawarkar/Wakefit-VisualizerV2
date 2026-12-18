@@ -24,6 +24,15 @@ export async function onRequestPost(context) {
       return json({ success: false, error: 'session_id is required' }, 400);
     }
 
+    // Event-based gate: only persist to Supabase when at least one visualization has occurred
+    if (!payload.visualizations_count || payload.visualizations_count < 1) {
+      return json({
+        success: true,
+        skipped: 'awaiting_visualization',
+        sessionId: payload.session_id
+      });
+    }
+
     // 1. Prepare Customer Session record
     const sessionBody = {
       session_id: payload.session_id,
@@ -63,8 +72,27 @@ export async function onRequestPost(context) {
       }
     }
 
-    // Always log to customer_events which exists in Supabase
-    if (sessionBody.employee_code) {
+    // Persist buffered session events in a single batch insert (avoids stacking duplicate auth rows)
+    const incomingEvents = Array.isArray(payload.events) ? payload.events : [];
+    const hasAuthEventInBatch = incomingEvents.some(e => e && e.event_name === 'auth_employee_verified');
+    if (sessionBody.employee_code && payload.includeAuthEvent && !hasAuthEventInBatch) {
+      incomingEvents.push({
+        session_id: payload.session_id,
+        visitor_id: payload.visitor_id || 'unknown',
+        event_name: 'auth_employee_verified',
+        segment_type: 'auth',
+        segment_name: sessionBody.employee_code,
+        metadata: {
+          employee_code: sessionBody.employee_code,
+          employee_name: sessionBody.employee_name,
+          employee_location: sessionBody.employee_location,
+          customer_phone: sessionBody.customer_phone,
+          customer_name: sessionBody.customer_name
+        }
+      });
+    }
+
+    if (incomingEvents.length > 0) {
       try {
         fetch(`${supabaseUrl}/rest/v1/customer_events`, {
           method: 'POST',
@@ -73,20 +101,7 @@ export async function onRequestPost(context) {
             'Authorization': `Bearer ${supabaseKey}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            session_id: payload.session_id,
-            visitor_id: payload.visitor_id || 'unknown',
-            event_name: 'auth_employee_verified',
-            segment_type: 'auth',
-            segment_name: sessionBody.employee_code,
-            metadata: {
-              employee_code: sessionBody.employee_code,
-              employee_name: sessionBody.employee_name,
-              employee_location: sessionBody.employee_location,
-              customer_phone: sessionBody.customer_phone,
-              customer_name: sessionBody.customer_name
-            }
-          })
+          body: JSON.stringify(incomingEvents)
         }).catch(() => {});
       } catch {}
     }

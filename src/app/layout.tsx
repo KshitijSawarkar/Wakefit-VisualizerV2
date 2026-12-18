@@ -2,12 +2,12 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Wakefit Spatial Visualizer — AI Sofa & Bed Room Staging',
-  description: 'Upload your room photo, select a curated Wakefit sofa or bed, and let OpenAI spatial compositing realistically place the furniture with true perspective, ambient occlusion, and tasteful aesthetic decor enhancement.',
+  title: 'Wakefit Home Visualizer — Shop & Preview Sofas and Beds in Your Room | wakefit.co',
+  description: 'An official interactive extension of wakefit.co. Upload your room photo, customize Wakefit sofas or beds by fabric, color & size, and preview true-to-scale 3D AI placement before ordering.',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Wakefit Studio'
+    title: 'Wakefit Visualizer'
   }
 };
 

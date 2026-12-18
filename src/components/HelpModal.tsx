@@ -565,8 +565,8 @@ export const FloatingHelpButton: React.FC = () => {
   return (
     <aside
       aria-label="Help and Support"
-      className={`fixed right-3 sm:right-5 z-30 transition-all duration-300 animate-in fade-in ${
-        hasFloatingActionBar ? 'bottom-20 lg:bottom-5' : 'bottom-4 sm:bottom-5'
+      className={`lg:hidden fixed right-3 sm:right-5 z-30 transition-all duration-300 animate-in fade-in ${
+        hasFloatingActionBar ? 'bottom-20' : 'bottom-4 sm:bottom-5'
       }`}
     >
       <button

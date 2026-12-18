@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 import { useVisualizerStore } from '@/store/useVisualizerStore';
 import { analyticsTracker } from '@/services/analytics/analyticsTracker';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { employeeService, Employee } from '@/services/employee/employeeService';
+import { WakefitLogo } from './WakefitLogo';
 
 export const CustomerAuthModal: React.FC = () => {
   const {
@@ -185,85 +185,6 @@ export const CustomerAuthModal: React.FC = () => {
       customer_name: cleanName
     });
 
-    // 2. Direct write to Supabase customer_events & customer_sessions
-    if (isSupabaseConfigured && supabase) {
-      // 2a. Insert into customer_events (guaranteed table in Supabase)
-      Promise.resolve(
-        supabase.from('customer_events').insert({
-          session_id: analyticsTracker.getSessionId(),
-          visitor_id: analyticsTracker.getVisitorId(),
-          event_name: 'auth_employee_verified',
-          segment_type: 'auth',
-          segment_name: employee.emp_code,
-          metadata: {
-            employee_code: employee.emp_code,
-            employee_name: employee.name,
-            employee_location: employee.location,
-            customer_phone: cleanPhone,
-            customer_name: cleanName
-          }
-        })
-      ).catch(() => {});
-
-      // 2b. Upsert into customer_sessions with encoded staff tag in referrer/landing_page
-      const staffTag = `[Staff:${employee.emp_code}:${employee.name}:${employee.location}]`;
-      Promise.resolve(
-        supabase.from('customer_sessions').upsert(
-          {
-            session_id: analyticsTracker.getSessionId(),
-            visitor_id: analyticsTracker.getVisitorId(),
-            customer_phone: cleanPhone,
-            customer_name: cleanName || 'Wakefit Customer',
-            employee_code: employee.emp_code,
-            employee_name: employee.name,
-            employee_location: employee.location,
-            referrer: staffTag,
-            landing_page: `https://wakefit-visualizer.pages.dev/?wf_emp=${employee.emp_code}&wf_emp_name=${encodeURIComponent(employee.name)}`,
-            last_active_at: new Date().toISOString()
-          },
-          { onConflict: 'session_id' }
-        )
-      ).catch(() => {
-        // Fallback without employee_code column if remote schema doesn't have it
-        if (supabase) {
-          Promise.resolve(
-            supabase.from('customer_sessions').upsert(
-              {
-                session_id: analyticsTracker.getSessionId(),
-                visitor_id: analyticsTracker.getVisitorId(),
-                customer_phone: cleanPhone,
-                customer_name: cleanName || 'Wakefit Customer',
-                referrer: staffTag,
-                landing_page: `https://wakefit-visualizer.pages.dev/?wf_emp=${employee.emp_code}&wf_emp_name=${encodeURIComponent(employee.name)}`,
-                last_active_at: new Date().toISOString()
-              },
-              { onConflict: 'session_id' }
-            )
-          ).catch(() => {});
-        }
-      });
-    }
-
-    // 3. Post to /api/analytics endpoint for server-side persistence
-    if (typeof fetch !== 'undefined') {
-      try {
-        fetch('/api/analytics', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            session_id: analyticsTracker.getSessionId(),
-            visitor_id: analyticsTracker.getVisitorId(),
-            customer_phone: cleanPhone,
-            customer_name: cleanName || 'Wakefit Customer',
-            employee_code: employee.emp_code,
-            employee_name: employee.name,
-            employee_location: employee.location
-          }),
-          keepalive: true
-        }).catch(() => {});
-      } catch {}
-    }
-
     // Auto-close success modal after short animation
     setTimeout(() => {
       setStep('phone');
@@ -288,13 +209,7 @@ export const CustomerAuthModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Accent Stripe */}
-        <div
-          className={`h-1.5 w-full ${
-            isBed
-              ? 'bg-gradient-to-r from-[#502880] to-[#7c3aed]'
-              : 'bg-gradient-to-r from-[#ea580c] to-[#f97316]'
-          }`}
-        />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#332163] via-[#433487] to-[#D24B39]" />
 
         {/* Close Button - ONLY present when already authenticated */}
         {isAuthenticated && (
@@ -314,15 +229,18 @@ export const CustomerAuthModal: React.FC = () => {
             <form onSubmit={handleProceedToEmployee} className="space-y-4">
               {/* Header */}
               <div className="space-y-1.5 text-left">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-mono text-amber-900 mb-1 font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Compulsory Customer & Staff Verification</span>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#efecf8] border border-[#e7e2f4] text-[11px] font-mono text-[#433487] font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#433487]" />
+                    <span>Wakefit Studio Check-In</span>
+                  </div>
+                  <WakefitLogo variant="dusk-on-light" className="h-7 w-auto" />
                 </div>
                 <h3 id="auth-modal-title" className="text-xl font-bold text-[#171717] tracking-tight">
-                  Customer Contact Details
+                  Personalize Your Room Try-On
                 </h3>
-                <p className="text-xs text-[#8f8f8f] leading-relaxed">
-                  Taking the customer mobile number is mandatory to save spatial design preferences and track simulation orders.
+                <p className="text-xs text-[#4d4d4d] leading-relaxed">
+                  Enter your mobile number to save room designs, get WhatsApp previews, and track Wakefit furniture quotes.
                 </p>
               </div>
 
@@ -386,7 +304,7 @@ export const CustomerAuthModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || phoneNumber.length < 10}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#171717] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717]"
+                className="w-full py-2.5 px-4 rounded-full bg-[#502880] hover:bg-[#382373] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#502880]"
               >
                 {isSubmitting ? (
                   <>
