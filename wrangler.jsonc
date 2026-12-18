@@ -5,5 +5,11 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
-  "pages_build_output_dir": "out"
+  "pages_build_output_dir": "out",
+  "r2_buckets": [
+    {
+      "binding": "VISUALIZATIONS_R2",
+      "bucket_name": "wakefit-visualizations"
+    }
+  ]
 }
