@@ -24,8 +24,6 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
   const { customerPhone, customerName } = useVisualizerStore();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [city, setCity] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -70,15 +68,12 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
     try {
       analyticsTracker.identifyCustomer({
         name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || undefined,
-        city: city.trim() || undefined
+        phone: phone.trim()
       });
 
       analyticsTracker.trackEvent('lead_form_submitted', 'customer', name.trim(), {
         furniture: selectedSofa?.name || 'General Inquiry',
-        mode,
-        city: city.trim()
+        mode
       });
 
       setIsSubmitting(false);
@@ -191,33 +186,6 @@ export const CustomerLeadModal: React.FC<CustomerLeadModalProps> = ({
                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                     placeholder="9876543210"
                     className="w-full pl-11 pr-3 py-2 text-xs rounded-lg border border-[#ebebeb] bg-white focus:outline-none focus:border-[#171717] transition-colors font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
-                    Email Address <span className="text-[#8f8f8f] font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="rahul@example.com"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-[#ebebeb] bg-white focus:outline-none focus:border-[#171717] transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider mb-1">
-                    City <span className="text-[#8f8f8f] font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="e.g. Bengaluru, Delhi"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-[#ebebeb] bg-white focus:outline-none focus:border-[#171717] transition-colors"
                   />
                 </div>
               </div>

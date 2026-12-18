@@ -13,6 +13,26 @@ export async function onRequestOptions() {
   });
 }
 
+function formatDuration(seconds) {
+  if (!seconds || seconds <= 0) return '0s';
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m === 0) return `${s}s`;
+  if (m < 60) return `${m}m ${s}s`;
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return `${h}h ${remM}m`;
+}
+
+function parseDurationToSeconds(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, Math.round(value));
+  if (typeof value !== 'string' || !value.trim()) return 0;
+  const hMatch = value.match(/(\d+)\s*h/i);
+  const mMatch = value.match(/(\d+)\s*m/i);
+  const sMatch = value.match(/(\d+)\s*s/i);
+  return (hMatch ? Number(hMatch[1]) * 3600 : 0) + (mMatch ? Number(mMatch[1]) * 60 : 0) + (sMatch ? Number(sMatch[1]) : 0);
+}
+
 export async function onRequestPost(context) {
   try {
     const payload = await context.request.json();
@@ -33,16 +53,16 @@ export async function onRequestPost(context) {
       });
     }
 
-    // 1. Prepare Customer Session record
+    const totalTimeFormatted =
+      payload.total_time_formatted ||
+      formatDuration(Number(payload.total_duration_seconds) || 0);
+
+    // 1. Prepare clean Customer Session record (without Email, City, Seconds, Device, Browser, OS)
     const sessionBody = {
       session_id: payload.session_id,
       visitor_id: payload.visitor_id || 'unknown',
-      total_duration_seconds: payload.total_duration_seconds || 0,
-      active_dwell_seconds: payload.active_dwell_seconds || 0,
+      total_time_formatted: totalTimeFormatted,
       primary_segment: payload.primary_segment || 'sofa',
-      device_type: payload.device_type || 'desktop',
-      browser: payload.browser || 'Unknown',
-      os: payload.os || 'Unknown',
       referrer: payload.referrer || null,
       landing_page: payload.landing_page || null,
       models_viewed: payload.models_viewed || [],
@@ -51,11 +71,9 @@ export async function onRequestPost(context) {
       last_active_at: new Date().toISOString()
     };
 
-    // Only set customer details if non-empty, preventing overwriting with null
+    // Only set customer/staff details if non-empty, preventing overwriting with null
     if (payload.customer_phone) sessionBody.customer_phone = String(payload.customer_phone).replace(/\D/g, '').slice(-10);
     if (payload.customer_name) sessionBody.customer_name = String(payload.customer_name).trim();
-    if (payload.customer_email) sessionBody.customer_email = String(payload.customer_email).trim();
-    if (payload.customer_city) sessionBody.customer_city = String(payload.customer_city).trim();
     if (payload.employee_code) sessionBody.employee_code = String(payload.employee_code).trim();
     if (payload.employee_name) sessionBody.employee_name = String(payload.employee_name).trim();
     if (payload.employee_location) sessionBody.employee_location = String(payload.employee_location).trim();
@@ -121,13 +139,19 @@ export async function onRequestPost(context) {
       });
       sessionResStatus = sessionRes.status;
 
-      // Resilient fallback: if Supabase table does not yet have employee columns (HTTP 400),
-      // retry without employee fields so standard session tracking never fails
-      if (!sessionRes.ok && sessionRes.status === 400 && (sessionBody.employee_code || sessionBody.employee_name)) {
+      // Resilient schema bridge: retry if remote table has not added total_time_formatted or employee columns yet
+      if (!sessionRes.ok && sessionRes.status === 400) {
+        const errText = await sessionRes.text().catch(() => '');
         const fallbackBody = { ...sessionBody };
-        delete fallbackBody.employee_code;
-        delete fallbackBody.employee_name;
-        delete fallbackBody.employee_location;
+        if (errText.includes('total_time_formatted') || !errText) {
+          delete fallbackBody.total_time_formatted;
+          fallbackBody.total_duration_seconds = parseDurationToSeconds(totalTimeFormatted);
+        }
+        if (errText.includes('employee_')) {
+          delete fallbackBody.employee_code;
+          delete fallbackBody.employee_name;
+          delete fallbackBody.employee_location;
+        }
         sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
           method: 'POST',
           headers: {

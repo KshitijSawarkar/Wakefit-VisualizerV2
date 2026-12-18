@@ -9,8 +9,6 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 export interface CustomerLeadInfo {
   name?: string;
   phone?: string;
-  email?: string;
-  city?: string;
   employee_code?: string;
   employee_name?: string;
   employee_location?: string;
@@ -30,14 +28,8 @@ export interface CustomerSessionSnapshot {
   visitorId: string;
   customerName?: string;
   customerPhone?: string;
-  customerEmail?: string;
-  customerCity?: string;
-  totalDurationSeconds: number;
-  activeDwellSeconds: number;
+  totalTimeFormatted: string;
   primarySegment: 'sofa' | 'bed';
-  deviceType: 'mobile' | 'desktop' | 'tablet';
-  browser: string;
-  os: string;
   referrer: string;
   modelsViewed: string[];
   visualizationsCount: number;
@@ -50,9 +42,6 @@ export interface CustomerSessionSnapshot {
 export class AnalyticsTracker {
   private _visitorId: string = '';
   private _sessionId: string = '';
-  private _deviceType: 'mobile' | 'desktop' | 'tablet' = 'desktop';
-  private _browser: string = 'Unknown';
-  private _os: string = 'Unknown';
   private _referrer: string = '';
   private _landingPage: string = '';
 
@@ -66,7 +55,6 @@ export class AnalyticsTracker {
   private _sessionStartTime: number = Date.now();
   private _lastActiveTick: number = Date.now();
   private _totalSeconds: number = 0;
-  private _activeDwellSeconds: number = 0;
   private _isTabVisible: boolean = true;
 
   // Active segment timers
@@ -156,32 +144,6 @@ export class AnalyticsTracker {
 
   private _detectEnvironment() {
     if (typeof window === 'undefined') return;
-    const ua = navigator.userAgent;
-
-    // Device
-    if (/tablet|ipad|playbook|silk/i.test(ua)) {
-      this._deviceType = 'tablet';
-    } else if (/mobile|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(ua)) {
-      this._deviceType = 'mobile';
-    } else {
-      this._deviceType = 'desktop';
-    }
-
-    // Browser
-    if (/edg/i.test(ua)) this._browser = 'Edge';
-    else if (/chrome|crios/i.test(ua)) this._browser = 'Chrome';
-    else if (/firefox|fxios/i.test(ua)) this._browser = 'Firefox';
-    else if (/safari/i.test(ua)) this._browser = 'Safari';
-    else this._browser = 'Other Browser';
-
-    // OS
-    if (/windows/i.test(ua)) this._os = 'Windows';
-    else if (/macintosh|mac os x/i.test(ua)) this._os = 'macOS';
-    else if (/android/i.test(ua)) this._os = 'Android';
-    else if (/iphone|ipad|ipod/i.test(ua)) this._os = 'iOS';
-    else if (/linux/i.test(ua)) this._os = 'Linux';
-    else this._os = 'Other OS';
-
     this._referrer = document.referrer || 'Direct Visit';
     this._landingPage = window.location.href;
   }
@@ -211,7 +173,6 @@ export class AnalyticsTracker {
 
     // Only count active dwell if user has tab in foreground
     if (this._isTabVisible) {
-      this._activeDwellSeconds += elapsedSeconds;
 
       // 1. Attribute to Active Category ('sofa' vs 'bed')
       this._addSegmentDuration('category', this._activeCategory, elapsedSeconds);
@@ -360,7 +321,7 @@ export class AnalyticsTracker {
     this.trackEvent('customer_identified', 'customer', primaryIdentifier, lead);
 
     // Only persist to Supabase if a visualization has already occurred in this session
-    if (this._visualizationsCount > 0 && (lead.email || lead.city)) {
+    if (this._visualizationsCount > 0) {
       this._flush(true);
     }
   }
@@ -452,17 +413,11 @@ export class AnalyticsTracker {
       visitor_id: this._visitorId,
       customer_name: resolvedName,
       customer_phone: resolvedPhone,
-      customer_email: this._customerInfo.email || null,
-      customer_city: this._customerInfo.city || null,
       employee_code: resolvedEmpCode,
       employee_name: resolvedEmpName,
       employee_location: resolvedEmpLocation,
-      total_duration_seconds: this._totalSeconds,
-      active_dwell_seconds: this._activeDwellSeconds,
+      total_time_formatted: formatDuration(this._totalSeconds),
       primary_segment: this._primarySegment,
-      device_type: this._deviceType,
-      browser: this._browser,
-      os: this._os,
       referrer: this._referrer,
       landing_page: this._landingPage,
       models_viewed: Array.from(this._modelsViewed),
@@ -510,29 +465,35 @@ export class AnalyticsTracker {
     // 2. Fallback ONLY if /api/analytics is unavailable (prevents double-writing to Supabase)
     if (!apiPersisted && isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('customer_sessions').upsert({
+        const directRow: Record<string, any> = {
           session_id: sessionPayload.session_id,
           visitor_id: sessionPayload.visitor_id,
           customer_name: sessionPayload.customer_name,
           customer_phone: sessionPayload.customer_phone,
-          customer_email: sessionPayload.customer_email,
-          customer_city: sessionPayload.customer_city,
           employee_code: sessionPayload.employee_code,
           employee_name: sessionPayload.employee_name,
           employee_location: sessionPayload.employee_location,
-          total_duration_seconds: sessionPayload.total_duration_seconds,
-          active_dwell_seconds: sessionPayload.active_dwell_seconds,
+          total_time_formatted: sessionPayload.total_time_formatted,
           primary_segment: sessionPayload.primary_segment,
-          device_type: sessionPayload.device_type,
-          browser: sessionPayload.browser,
-          os: sessionPayload.os,
           referrer: sessionPayload.referrer,
           landing_page: sessionPayload.landing_page,
           models_viewed: sessionPayload.models_viewed,
           visualizations_count: sessionPayload.visualizations_count,
           downloads_count: sessionPayload.downloads_count,
           last_active_at: sessionPayload.last_active_at
-        }, { onConflict: 'session_id' });
+        };
+
+        const { error: upsertErr } = await supabase
+          .from('customer_sessions')
+          .upsert(directRow, { onConflict: 'session_id' });
+
+        // Bridge for un-migrated Supabase tables still using total_duration_seconds
+        if (upsertErr && upsertErr.code === 'PGRST204') {
+          const legacyRow = { ...directRow };
+          delete legacyRow.total_time_formatted;
+          legacyRow.total_duration_seconds = this._totalSeconds;
+          await supabase.from('customer_sessions').upsert(legacyRow, { onConflict: 'session_id' });
+        }
 
         if (segmentsArray.length > 0) {
           const segmentRows = segmentsArray.map(seg => ({
@@ -609,10 +570,6 @@ export class AnalyticsTracker {
     return this._totalSeconds;
   }
 
-  public getActiveDwellSeconds(): number {
-    return this._activeDwellSeconds;
-  }
-
   /**
    * Retrieves aggregated analytics snapshot from local cache + live data.
    */
@@ -641,9 +598,9 @@ export class AnalyticsTracker {
       const leads: any[] = [];
 
       for (const s of sessions) {
-        totalSec += s.total_duration_seconds || 0;
+        totalSec += parseDurationToSeconds(s.total_time_formatted ?? s.total_duration_seconds);
 
-        if (s.customer_name || s.customer_phone || s.customer_email) {
+        if (s.customer_name || s.customer_phone) {
           leads.push(s);
         }
 
@@ -726,6 +683,28 @@ export function formatDuration(seconds: number): string {
   const h = Math.floor(m / 60);
   const remM = m % 60;
   return `${h}h ${remM}m`;
+}
+
+/**
+ * Parses a formatted duration string (e.g. "3m 21s", "1h 18m") or numeric seconds into seconds.
+ */
+export function parseDurationToSeconds(value?: string | number | null): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(0, Math.round(value));
+  }
+  if (typeof value !== 'string' || !value.trim()) return 0;
+
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+
+  let total = 0;
+  const hMatch = trimmed.match(/(\d+)\s*h/i);
+  const mMatch = trimmed.match(/(\d+)\s*m/i);
+  const sMatch = trimmed.match(/(\d+)\s*s/i);
+  if (hMatch) total += Number(hMatch[1]) * 3600;
+  if (mMatch) total += Number(mMatch[1]) * 60;
+  if (sMatch) total += Number(sMatch[1]);
+  return total;
 }
 
 // Global Singleton Export

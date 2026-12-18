@@ -2603,44 +2603,35 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      const sql = `-- WAKEFIT CUSTOMER ANALYTICS & SEGMENT ENGAGEMENT SCHEMA
-CREATE TABLE IF NOT EXISTS customer_sessions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    session_id VARCHAR(100) NOT NULL UNIQUE,
-    visitor_id VARCHAR(100) NOT NULL,
-    customer_name VARCHAR(150),
-    customer_phone VARCHAR(30),
-    customer_email VARCHAR(150),
-    customer_city VARCHAR(100),
-    total_duration_seconds INT DEFAULT 0,
-    active_dwell_seconds INT DEFAULT 0,
-    primary_segment VARCHAR(50) DEFAULT 'sofa',
-    device_type VARCHAR(30) DEFAULT 'desktop',
-    browser VARCHAR(50),
-    os VARCHAR(50),
-    models_viewed JSONB DEFAULT '[]'::jsonb,
-    visualizations_count INT DEFAULT 0,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    last_active_at TIMESTAMPTZ DEFAULT NOW()
-);
+                      const sql = `-- WAKEFIT CUSTOMER ANALYTICS CLEANUP MIGRATION
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS total_time_formatted VARCHAR(50) DEFAULT '0s';
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_code VARCHAR(50);
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_name VARCHAR(150);
+ALTER TABLE customer_sessions ADD COLUMN IF NOT EXISTS employee_location VARCHAR(100);
 
-CREATE TABLE IF NOT EXISTS customer_segment_durations (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    session_id VARCHAR(100) NOT NULL REFERENCES customer_sessions(session_id) ON DELETE CASCADE,
-    visitor_id VARCHAR(100) NOT NULL,
-    segment_type VARCHAR(50) NOT NULL,
-    segment_name VARCHAR(100) NOT NULL,
-    duration_seconds INT DEFAULT 0,
-    interactions_count INT DEFAULT 0,
-    last_active_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT uq_session_segment UNIQUE (session_id, segment_type, segment_name)
-);
+DROP VIEW IF EXISTS v_customer_leads;
+DROP INDEX IF EXISTS idx_customer_sessions_duration;
+DROP FUNCTION IF EXISTS record_customer_heartbeat(VARCHAR, VARCHAR, INT, INT, VARCHAR, VARCHAR, VARCHAR, VARCHAR, JSONB);
 
-ALTER TABLE customer_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE customer_segment_durations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_sessions
+  DROP COLUMN IF EXISTS customer_email,
+  DROP COLUMN IF EXISTS customer_city,
+  DROP COLUMN IF EXISTS total_duration_seconds,
+  DROP COLUMN IF EXISTS active_dwell_seconds,
+  DROP COLUMN IF EXISTS device_type,
+  DROP COLUMN IF EXISTS browser,
+  DROP COLUMN IF EXISTS os;
 
-CREATE POLICY "Public sessions write" ON customer_sessions FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Public segments write" ON customer_segment_durations FOR ALL USING (true) WITH CHECK (true);`;
+CREATE OR REPLACE VIEW v_customer_leads AS
+SELECT
+    id, session_id, visitor_id, customer_phone, customer_name,
+    employee_code, employee_name, employee_location,
+    total_time_formatted, primary_segment, models_viewed,
+    visualizations_count, downloads_count,
+    created_at AS lead_captured_at, last_active_at
+FROM customer_sessions
+WHERE customer_name IS NOT NULL OR customer_phone IS NOT NULL
+ORDER BY last_active_at DESC;`;
                       navigator.clipboard.writeText(sql);
                       triggerToast('Customer Analytics SQL copied to clipboard!');
                     }}
@@ -2650,27 +2641,26 @@ CREATE POLICY "Public segments write" ON customer_segment_durations FOR ALL USIN
                     <span>Copy SQL</span>
                   </button>
                   <pre className="whitespace-pre-wrap text-[#e5e5e5]">
-                    {`-- Customer Analytics & Segment Tracking Schema
+                    {`-- Clean Customer Analytics Table (Removes Email, City, Seconds, Device, Browser, OS)
 CREATE TABLE IF NOT EXISTS customer_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     session_id VARCHAR(100) NOT NULL UNIQUE,
     visitor_id VARCHAR(100) NOT NULL,
-    customer_name VARCHAR(150),
     customer_phone VARCHAR(30),
-    total_duration_seconds INT DEFAULT 0,
+    customer_name VARCHAR(150),
+    employee_code VARCHAR(50),
+    employee_name VARCHAR(150),
+    employee_location VARCHAR(100),
+    total_time_formatted VARCHAR(50) DEFAULT '0s',
     primary_segment VARCHAR(50) DEFAULT 'sofa',
+    models_viewed JSONB DEFAULT '[]'::jsonb,
+    visualizations_count INT DEFAULT 0,
+    downloads_count INT DEFAULT 0,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     last_active_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS customer_segment_durations (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    session_id VARCHAR(100) NOT NULL,
-    segment_type VARCHAR(50) NOT NULL,
-    segment_name VARCHAR(100) NOT NULL,
-    duration_seconds INT DEFAULT 0,
-    CONSTRAINT uq_session_segment UNIQUE (session_id, segment_type, segment_name)
-);`}
+-- Drop irrelevant columns on existing tables (Full file: supabase/cleanup_customer_analytics_columns.sql)`}
                   </pre>
                 </div>
 

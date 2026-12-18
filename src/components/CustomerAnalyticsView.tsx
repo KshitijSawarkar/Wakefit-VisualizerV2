@@ -2,14 +2,13 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { analyticsTracker, AnalyticsTracker, formatDuration } from '@/services/analytics/analyticsTracker';
+import { analyticsTracker, AnalyticsTracker, formatDuration, parseDurationToSeconds } from '@/services/analytics/analyticsTracker';
 import { employeeService } from '@/services/employee/employeeService';
 import {
   Clock,
   Users,
   BarChart3,
   Smartphone,
-  Laptop,
   Download,
   RefreshCw,
   Search,
@@ -17,7 +16,6 @@ import {
   CheckCircle,
   Sparkles,
   Phone,
-  Mail,
   MapPin,
   Calendar,
   Layers,
@@ -47,19 +45,14 @@ interface SessionRow {
   visitor_id: string;
   customer_name?: string;
   customer_phone?: string;
-  customer_email?: string;
-  customer_city?: string;
   employee_code?: string;
   employee_name?: string;
   employee_location?: string;
   referrer?: string;
   landing_page?: string;
-  total_duration_seconds: number;
-  active_dwell_seconds: number;
+  total_time_formatted?: string;
+  total_duration_seconds?: number;
   primary_segment: string;
-  device_type: string;
-  browser: string;
-  os: string;
   models_viewed?: string[];
   visualizations_count?: number;
   downloads_count?: number;
@@ -67,6 +60,12 @@ interface SessionRow {
   last_active_at?: string;
   segments?: { type: string; name: string; seconds: number; interactions: number }[];
 }
+
+const getSessionSeconds = (s: SessionRow): number =>
+  parseDurationToSeconds(s.total_time_formatted ?? s.total_duration_seconds);
+
+const getSessionTimeLabel = (s: SessionRow): string =>
+  s.total_time_formatted || formatDuration(s.total_duration_seconds || 0);
 
 export const CustomerAnalyticsView: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -340,10 +339,11 @@ export const CustomerAnalyticsView: React.FC = () => {
     const funnelMap = new Map<string, number>();
 
     for (const s of sessions) {
-      totalSec += s.total_duration_seconds || 0;
+      const sessionSec = getSessionSeconds(s);
+      totalSec += sessionSec;
       totalVisualizations += s.visualizations_count || 0;
 
-      if (s.customer_name || s.customer_phone || s.customer_email) {
+      if (s.customer_name || s.customer_phone) {
         leadsCount++;
       }
 
@@ -361,8 +361,8 @@ export const CustomerAnalyticsView: React.FC = () => {
 
       // Fallback if segments array not present
       if (segs.length === 0) {
-        if (s.primary_segment === 'bed') bedSec += s.total_duration_seconds;
-        else sofaSec += s.total_duration_seconds;
+        if (s.primary_segment === 'bed') bedSec += sessionSec;
+        else sofaSec += sessionSec;
       }
     }
 
@@ -443,15 +443,13 @@ export const CustomerAnalyticsView: React.FC = () => {
         s.session_id.toLowerCase().includes(q) ||
         (s.customer_name && s.customer_name.toLowerCase().includes(q)) ||
         (s.customer_phone && s.customer_phone.includes(q)) ||
-        (s.customer_city && s.customer_city.toLowerCase().includes(q)) ||
-        (s.customer_email && s.customer_email.toLowerCase().includes(q)) ||
         (s.employee_code && s.employee_code.toLowerCase().includes(q)) ||
         (s.employee_name && s.employee_name.toLowerCase().includes(q)) ||
         (s.employee_location && s.employee_location.toLowerCase().includes(q));
 
       if (segmentFilter === 'sofa' && s.primary_segment !== 'sofa') return false;
       if (segmentFilter === 'bed' && s.primary_segment !== 'bed') return false;
-      if (segmentFilter === 'leads' && (!s.customer_name && !s.customer_phone && !s.customer_email)) return false;
+      if (segmentFilter === 'leads' && (!s.customer_name && !s.customer_phone)) return false;
       if (segmentFilter === 'mobile' && !s.customer_phone) return false;
       if (segmentFilter === 'staff' && !s.employee_code) return false;
 
@@ -475,21 +473,13 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Attended by (Employee Code)',
       'Attending Staff Name',
       'Store Location',
-      'Email',
-      'City',
-      'Total Time (seconds)',
       'Total Time (formatted)',
       'Primary Segment',
-      'Device',
-      'Browser',
-      'OS',
       'Models Explored',
       'Visualizations',
       'Downloads',
       'Date',
-      'Time',
-      'Date & Time',
-      'Raw Timestamp'
+      'Time'
     ];
 
     const rows = sessions.map((s) => {
@@ -502,7 +492,6 @@ export const CustomerAnalyticsView: React.FC = () => {
       const validDate = d && !isNaN(d.getTime());
       const datePart = validDate ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
       const timePart = validDate ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '';
-      const fullDateStr = validDate ? `${datePart} ${timePart}` : '';
 
       return [
         `"${s.session_id}"`,
@@ -512,21 +501,13 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${empCode}"`,
         `"${empName}"`,
         `"${empLoc}"`,
-        `"${s.customer_email || ''}"`,
-        `"${s.customer_city || ''}"`,
-        s.total_duration_seconds || 0,
-        `"${formatDuration(s.total_duration_seconds || 0)}"`,
+        `"${getSessionTimeLabel(s)}"`,
         `"${s.primary_segment || 'sofa'}"`,
-        `"${s.device_type || 'desktop'}"`,
-        `"${s.browser || ''}"`,
-        `"${s.os || ''}"`,
         `"${(s.models_viewed || []).join(', ')}"`,
         s.visualizations_count || 0,
         s.downloads_count || 0,
         `"${datePart}"`,
-        `"${timePart}"`,
-        `"${fullDateStr}"`,
-        `"${ts || ''}"`
+        `"${timePart}"`
       ];
     });
 
@@ -971,7 +952,6 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                 <th className="py-2.5 px-4 font-semibold">Time Used</th>
                 <th className="py-2.5 px-4 font-semibold">Primary Segment</th>
                 <th className="py-2.5 px-4 font-semibold">Models Explored</th>
-                <th className="py-2.5 px-4 font-semibold">Device</th>
                 <th className="py-2.5 px-4 font-semibold">Date &amp; Time</th>
                 <th className="py-2.5 px-4 font-semibold text-right">Details</th>
               </tr>
@@ -979,14 +959,14 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
             <tbody className="divide-y divide-[#ebebeb]">
               {filteredSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-xs text-[#8f8f8f]">
+                  <td colSpan={8} className="py-8 text-center text-xs text-[#8f8f8f]">
                     No customer activity matching this filter.
                   </td>
                 </tr>
               ) : (
                 filteredSessions.map((s) => {
                   const hasPhone = Boolean(s.customer_phone);
-                  const hasLead = Boolean(s.customer_name || s.customer_phone || s.customer_email);
+                  const hasLead = Boolean(s.customer_name || s.customer_phone);
                   const resolvedStaff = s.employee_code ? employeeService.getEmployeeByCodeSync(s.employee_code) : null;
                   const empCode = s.employee_code;
                   const empName = s.employee_name || resolvedStaff?.name || (empCode ? `Staff #${empCode}` : null);
@@ -1104,34 +1084,9 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                               <Phone className="w-2.5 h-2.5 text-emerald-600" />
                               <span>Chat WhatsApp</span>
                             </a>
-                            {s.customer_email && (
-                              <div className="flex items-center gap-1 text-[10px] text-[#8f8f8f]">
-                                <Mail className="w-3 h-3" />
-                                <span>{s.customer_email}</span>
-                              </div>
-                            )}
-                            {s.customer_city && (
-                              <div className="flex items-center gap-1 text-[10px] text-[#8f8f8f]">
-                                <MapPin className="w-3 h-3" />
-                                <span>{s.customer_city}</span>
-                              </div>
-                            )}
                           </div>
                         ) : hasLead ? (
-                          <div className="space-y-0.5">
-                            {s.customer_email && (
-                              <div className="flex items-center gap-1 text-[11px] text-[#8f8f8f]">
-                                <Mail className="w-3 h-3" />
-                                <span>{s.customer_email}</span>
-                              </div>
-                            )}
-                            {s.customer_city && (
-                              <div className="flex items-center gap-1 text-[10px] text-[#8f8f8f]">
-                                <MapPin className="w-3 h-3" />
-                                <span>{s.customer_city}</span>
-                              </div>
-                            )}
-                          </div>
+                          <span className="text-[#4d4d4d] text-[11px] font-medium">Lead Captured</span>
                         ) : (
                           <span className="text-[#8f8f8f] text-[11px] italic">Anonymous Visitor</span>
                         )}
@@ -1140,13 +1095,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       {/* 4. Time Used */}
                       <td className="py-3 px-4 font-mono">
                         <span className="font-bold text-[#171717]">
-                          {formatDuration(s.total_duration_seconds || 0)}
+                          {getSessionTimeLabel(s)}
                         </span>
-                        {s.active_dwell_seconds > 0 && s.active_dwell_seconds !== s.total_duration_seconds && (
-                          <span className="text-[10px] text-[#8f8f8f] block">
-                            Active: {formatDuration(s.active_dwell_seconds)}
-                          </span>
-                        )}
                       </td>
 
                       {/* Primary Segment */}
@@ -1179,21 +1129,6 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         ) : (
                           <span className="text-[#8f8f8f] text-[11px]">—</span>
                         )}
-                      </td>
-
-                      {/* Device */}
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#4d4d4d]">
-                          {s.device_type === 'mobile' ? (
-                            <Smartphone className="w-3.5 h-3.5 text-[#8f8f8f]" />
-                          ) : (
-                            <Laptop className="w-3.5 h-3.5 text-[#8f8f8f]" />
-                          )}
-                          <span className="capitalize">{s.device_type || 'Desktop'}</span>
-                        </div>
-                        <span className="text-[10px] text-[#8f8f8f] block">
-                          {s.browser} • {s.os}
-                        </span>
                       </td>
 
                       {/* Date & Time (Last Active) */}
@@ -1332,7 +1267,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         <span className="text-[#8f8f8f]">•</span>
                         <span className="flex items-center gap-1 font-mono text-[11px]">
                           <Clock className="w-3 h-3 text-[#8f8f8f]" />
-                          <span>Attended Time: {formatDuration(s.total_duration_seconds || 0)}</span>
+                          <span>Attended Time: {getSessionTimeLabel(s)}</span>
                         </span>
                       </div>
                     </div>
@@ -1371,23 +1306,6 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       </a>
                     )}
                   </div>
-
-                  {(s.customer_email || s.customer_city) && (
-                    <div className="pt-2 border-t border-[#f2f2f2] flex items-center gap-4 text-xs text-[#8f8f8f]">
-                      {s.customer_email && (
-                        <span className="flex items-center gap-1">
-                          <Mail className="w-3.5 h-3.5" />
-                          <span>{s.customer_email}</span>
-                        </span>
-                      )}
-                      {s.customer_city && (
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5" />
-                          <span>{s.customer_city}</span>
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
 
                 {/* Section 3: Furniture & Studio Activity */}
@@ -1412,7 +1330,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                     <div className="bg-white p-2 rounded-lg border border-[#ebebeb]">
                       <span className="text-[10px] text-[#8f8f8f] block">Time Spent</span>
                       <span className="text-xs font-bold text-[#171717] font-mono">
-                        {formatDuration(s.total_duration_seconds || 0)}
+                        {getSessionTimeLabel(s)}
                       </span>
                     </div>
                   </div>
@@ -1436,26 +1354,39 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                   )}
                 </div>
 
-                {/* Section 4: Device & Technical Details */}
+                {/* Section 4: Session Reference Details */}
                 <div className="p-3 bg-white rounded-lg border border-[#ebebeb] text-[11px] text-[#8f8f8f] space-y-1.5 font-mono">
-                  <div className="flex items-center justify-between">
-                    <span>Device & OS:</span>
-                    <span className="text-[#171717] font-sans font-medium">{s.device_type} • {s.browser} ({s.os})</span>
-                  </div>
                   <div className="flex items-center justify-between">
                     <span>Visitor ID:</span>
                     <span className="truncate max-w-[200px] text-[#171717]">{s.visitor_id}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Date &amp; Time:</span>
+                    <span>Date:</span>
                     <span className="text-[#171717] font-sans font-semibold flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-[#502880]" />
                       <span>
                         {s.last_active_at || s.created_at ? (
                           (() => {
                             const d = new Date(s.last_active_at || s.created_at!);
-                            if (isNaN(d.getTime())) return 'Just now';
-                            return `${d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} at ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+                            return isNaN(d.getTime())
+                              ? 'Just now'
+                              : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                          })()
+                        ) : 'Just now'}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Time:</span>
+                    <span className="text-[#171717] font-sans font-semibold flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#502880]" />
+                      <span>
+                        {s.last_active_at || s.created_at ? (
+                          (() => {
+                            const d = new Date(s.last_active_at || s.created_at!);
+                            return isNaN(d.getTime())
+                              ? 'Just now'
+                              : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
                           })()
                         ) : 'Just now'}
                       </span>
