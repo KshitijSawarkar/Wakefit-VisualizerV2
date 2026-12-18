@@ -225,13 +225,13 @@ export class AnalyticsTracker {
   }
 
   /**
-   * Tracks customer viewing or selecting a furniture model.
+   * Tracks customer viewing or selecting a furniture model for dwell timing.
+   * Only models actually visualized are added to `models_viewed` inside trackVisualizationGenerated.
    */
   public setModel(modelName: string) {
     if (!modelName) return;
     this._tick();
     this._activeModel = modelName;
-    this._modelsViewed.add(modelName);
     this._addSegmentDuration('model', modelName, 0, 1);
     this.trackEvent('view_model', 'model', modelName);
   }
@@ -263,12 +263,16 @@ export class AnalyticsTracker {
   }
 
   /**
-   * Tracks visualization generation event — triggers event-based Supabase persistence.
+   * Tracks visualization generation event — records the visualized model and persists to Supabase.
    */
   public trackVisualizationGenerated(modelName?: string) {
     this._tick();
     this._visualizationsCount += 1;
-    this.trackEvent('generate_visualization', 'model', modelName || this._activeModel, {
+    const visualizedModel = (modelName || this._activeModel || '').trim();
+    if (visualizedModel) {
+      this._modelsViewed.add(visualizedModel);
+    }
+    this.trackEvent('generate_visualization', 'model', visualizedModel, {
       category: this._activeCategory,
       visualizationsCount: this._visualizationsCount
     });

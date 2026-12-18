@@ -242,7 +242,7 @@ export async function onRequestGet(context) {
     let supabaseTableReady = false;
 
     try {
-      const [segmentsRes, sessionsRes, staffEventsRes] = await Promise.all([
+      const [segmentsRes, sessionsRes, staffEventsRes, visEventsRes] = await Promise.all([
         fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?select=*&order=duration_seconds.desc&limit=50`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
@@ -250,6 +250,9 @@ export async function onRequestGet(context) {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
         fetch(`${supabaseUrl}/rest/v1/customer_events?event_name=eq.auth_employee_verified&order=created_at.desc&limit=200`, {
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+        }),
+        fetch(`${supabaseUrl}/rest/v1/customer_events?event_name=eq.generate_visualization&order=created_at.desc&limit=500`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         })
       ]);
@@ -302,8 +305,30 @@ export async function onRequestGet(context) {
         }
       }
 
-      // Attach employee code to each session with multi-layer fallback
+      // Map strictly visualized models per session from generate_visualization events
+      let visEvents = [];
+      if (visEventsRes && visEventsRes.ok) {
+        visEvents = await visEventsRes.json();
+      }
+      const sessionVisualizedMap = new Map();
+      for (const ev of visEvents) {
+        const model = String(ev.segment_name || ev.metadata?.active_model || '').trim();
+        if (ev.session_id && model) {
+          if (!sessionVisualizedMap.has(ev.session_id)) {
+            sessionVisualizedMap.set(ev.session_id, new Set());
+          }
+          sessionVisualizedMap.get(ev.session_id).add(model);
+        }
+      }
+
+      // Attach employee code and strictly visualized models to each session
       for (const s of sessions) {
+        if (!s.visualizations_count || s.visualizations_count < 1) {
+          s.models_viewed = [];
+        } else if (sessionVisualizedMap.has(s.session_id)) {
+          s.models_viewed = Array.from(sessionVisualizedMap.get(s.session_id));
+        }
+
         const staff = sessionStaffMap.get(s.session_id) || (s.customer_phone ? phoneStaffMap.get(s.customer_phone) : null);
         if (staff) {
           if (!s.employee_code && staff.employee_code) s.employee_code = staff.employee_code;

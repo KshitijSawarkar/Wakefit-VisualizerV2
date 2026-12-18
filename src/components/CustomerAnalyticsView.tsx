@@ -95,6 +95,16 @@ export const CustomerAnalyticsView: React.FC = () => {
     try {
       let combinedSessions: SessionRow[] = [];
       let mappedSegments: SegmentStat[] = [];
+      const visualizedModelsMap = new Map<string, Set<string>>();
+
+      const addVisualizedModel = (sessionId?: string, model?: string) => {
+        const cleanModel = (model || '').trim();
+        if (!sessionId || !cleanModel) return;
+        if (!visualizedModelsMap.has(sessionId)) {
+          visualizedModelsMap.set(sessionId, new Set());
+        }
+        visualizedModelsMap.get(sessionId)!.add(cleanModel);
+      };
 
       // 1. Fetch from Server Persistence API (/api/analytics)
       try {
@@ -127,7 +137,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       // 2. Fetch from Supabase if configured (and merge if present)
       if (isSupabaseConfigured && supabase) {
         try {
-          const [sessRes, segRes, staffEvtRes] = await Promise.all([
+          const [sessRes, segRes, staffEvtRes, visEvtRes] = await Promise.all([
             supabase
               .from('customer_sessions')
               .select('*')
@@ -143,8 +153,19 @@ export const CustomerAnalyticsView: React.FC = () => {
               .select('*')
               .eq('event_name', 'auth_employee_verified')
               .order('created_at', { ascending: false })
-              .limit(200)
+              .limit(200),
+            supabase
+              .from('customer_events')
+              .select('session_id, segment_name, metadata')
+              .eq('event_name', 'generate_visualization')
+              .order('created_at', { ascending: false })
+              .limit(500)
           ]);
+
+          // Map strictly visualized models per session
+          for (const ev of (visEvtRes?.data || []) as any[]) {
+            addVisualizedModel(ev.session_id, ev.segment_name || ev.metadata?.active_model);
+          }
 
           // Map employee codes from auth_employee_verified events
           const staffEvents = (staffEvtRes?.data || []) as any[];
@@ -285,6 +306,17 @@ export const CustomerAnalyticsView: React.FC = () => {
         mappedSegments = summary.topModels;
       }
 
+      // Also incorporate local generate_visualization events
+      try {
+        const rawLocalEvents = typeof window !== 'undefined' ? localStorage.getItem('wakefit_analytics_events') : null;
+        const localEvents: any[] = rawLocalEvents ? JSON.parse(rawLocalEvents) : [];
+        for (const ev of localEvents) {
+          if (ev?.event_name === 'generate_visualization') {
+            addVisualizedModel(ev.session_id, ev.segment_name || ev.metadata?.active_model);
+          }
+        }
+      } catch { }
+
       // 4. Universal Final Resolution: extract from referrer / landing_page or active storage
       const activeStoredPhone = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') : null;
       const activeStoredEmpCode = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_code') : null;
@@ -292,6 +324,11 @@ export const CustomerAnalyticsView: React.FC = () => {
       const activeStoredEmpLoc = typeof window !== 'undefined' ? localStorage.getItem('wakefit_auth_emp_location') : null;
 
       for (const s of combinedSessions) {
+        if (!s.visualizations_count || s.visualizations_count < 1) {
+          s.models_viewed = [];
+        } else if (visualizedModelsMap.has(s.session_id)) {
+          s.models_viewed = Array.from(visualizedModelsMap.get(s.session_id)!);
+        }
         if (!s.employee_code) {
           if (s.landing_page && s.landing_page.includes('wf_emp=')) {
             const m = s.landing_page.match(/wf_emp=([a-zA-Z0-9_-]+)/);
