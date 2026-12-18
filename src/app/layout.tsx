@@ -4,6 +4,14 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Wakefit Home Visualizer — Shop & Preview Sofas and Beds in Your Room | wakefit.co',
   description: 'An official interactive extension of wakefit.co. Upload your room photo, customize Wakefit sofas or beds by fabric, color & size, and preview true-to-scale 3D AI placement before ordering.',
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: 'any' }
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/icon.svg'
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
