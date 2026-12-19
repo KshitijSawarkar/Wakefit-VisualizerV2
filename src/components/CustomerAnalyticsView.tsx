@@ -47,11 +47,13 @@ interface FeedbackRow {
   satisfied?: boolean | null;
   image_rating?: number | null;
   experience_rating?: number | null;
+  liked_tags?: string[];
   issue_tags?: string[];
   problem_description?: string | null;
   expected_features?: string[];
   feature_request_note?: string | null;
   helped_decision?: 'yes' | 'somewhat' | 'no' | null;
+  staff_assisted?: boolean | null;
   review_text?: string | null;
   created_at?: string;
 }
@@ -519,6 +521,16 @@ export const CustomerAnalyticsView: React.FC = () => {
               const m = bestEv.metadata || {};
               return {
                 ...fb,
+                liked_tags:
+                  Array.isArray(fb.liked_tags) && fb.liked_tags.length > 0
+                    ? fb.liked_tags
+                    : m.liked_tags || [],
+                staff_assisted:
+                  typeof fb.staff_assisted === 'boolean'
+                    ? fb.staff_assisted
+                    : typeof m.staff_assisted === 'boolean'
+                      ? m.staff_assisted
+                      : null,
                 expected_features:
                   Array.isArray(fb.expected_features) && fb.expected_features.length > 0
                     ? fb.expected_features
@@ -569,6 +581,16 @@ export const CustomerAnalyticsView: React.FC = () => {
               const rf = collectedFeedback[matchIdx];
               collectedFeedback[matchIdx] = {
                 ...rf,
+                liked_tags:
+                  Array.isArray(rf.liked_tags) && rf.liked_tags.length > 0
+                    ? rf.liked_tags
+                    : lf.liked_tags || [],
+                staff_assisted:
+                  typeof rf.staff_assisted === 'boolean'
+                    ? rf.staff_assisted
+                    : typeof lf.staff_assisted === 'boolean'
+                      ? lf.staff_assisted
+                      : null,
                 expected_features:
                   Array.isArray(rf.expected_features) && rf.expected_features.length > 0
                     ? rf.expected_features
@@ -733,7 +755,7 @@ export const CustomerAnalyticsView: React.FC = () => {
     });
   }, [sessions, searchQuery, segmentFilter, selectedStaffCode]);
 
-  // Map feedback by session_id + aggregate average ratings & top issues
+  // Map feedback by session_id + aggregate ratings, liked/disliked factors, and staff assistance
   const { feedbackBySession, feedbackStats } = useMemo(() => {
     const bySession = new Map<string, FeedbackRow[]>();
     let imgSum = 0;
@@ -742,9 +764,12 @@ export const CustomerAnalyticsView: React.FC = () => {
     let expCount = 0;
     let likedYes = 0;
     let likedNo = 0;
+    let staffAssistedYes = 0;
+    let staffAssistedNo = 0;
     let decisionYes = 0;
     let decisionSomewhat = 0;
     let decisionNo = 0;
+    const likedFactorMap = new Map<string, number>();
     const issueMap = new Map<string, number>();
     const featureMap = new Map<string, number>();
 
@@ -754,8 +779,11 @@ export const CustomerAnalyticsView: React.FC = () => {
         list.push(f);
         bySession.set(f.session_id, list);
       }
-      if (f.satisfied === true) likedYes++;
-      else if (f.satisfied === false) likedNo++;
+      if (f.satisfied === true || (typeof f.image_rating === 'number' && f.image_rating >= 4)) likedYes++;
+      else if (f.satisfied === false || (typeof f.image_rating === 'number' && f.image_rating <= 3 && f.image_rating >= 1)) likedNo++;
+
+      if (f.staff_assisted === true) staffAssistedYes++;
+      else if (f.staff_assisted === false) staffAssistedNo++;
 
       if (f.helped_decision === 'yes') decisionYes++;
       else if (f.helped_decision === 'somewhat') decisionSomewhat++;
@@ -768,6 +796,12 @@ export const CustomerAnalyticsView: React.FC = () => {
       if (typeof f.experience_rating === 'number' && f.experience_rating >= 1) {
         expSum += f.experience_rating;
         expCount++;
+      }
+      if (Array.isArray(f.liked_tags)) {
+        for (const t of f.liked_tags) {
+          const clean = String(t).trim();
+          if (clean) likedFactorMap.set(clean, (likedFactorMap.get(clean) || 0) + 1);
+        }
       }
       if (Array.isArray(f.issue_tags)) {
         for (const t of f.issue_tags) {
@@ -783,6 +817,10 @@ export const CustomerAnalyticsView: React.FC = () => {
       }
     }
 
+    const topLikedFactors = Array.from(likedFactorMap.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count);
+
     const topIssues = Array.from(issueMap.entries())
       .map(([tag, count]) => ({ tag, count }))
       .sort((a, b) => b.count - a.count);
@@ -792,6 +830,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       .sort((a, b) => b.count - a.count);
 
     const totalLikedVotes = likedYes + likedNo;
+    const totalStaffVotes = staffAssistedYes + staffAssistedNo;
     const totalDecisionVotes = decisionYes + decisionSomewhat + decisionNo;
 
     return {
@@ -805,10 +844,14 @@ export const CustomerAnalyticsView: React.FC = () => {
         likedYes,
         likedNo,
         likedPct: totalLikedVotes > 0 ? `${Math.round((likedYes / totalLikedVotes) * 100)}%` : '—',
+        staffAssistedYes,
+        staffAssistedNo,
+        staffAssistedPct: totalStaffVotes > 0 ? `${Math.round((staffAssistedYes / totalStaffVotes) * 100)}%` : '—',
         decisionYes,
         decisionSomewhat,
         decisionNo,
         decisionYesPct: totalDecisionVotes > 0 ? `${Math.round((decisionYes / totalDecisionVotes) * 100)}%` : '—',
+        topLikedFactors,
         topIssues,
         topExpectedFeatures
       }
@@ -834,13 +877,11 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Models Explored',
       'Visualizations',
       'Downloads',
-      'Liked Visualization',
-      'Image Rating (1-5)',
-      'Application Helpfulness (1-5)',
-      'Problems Noticed',
-      'Features Expected',
-      'Helped Furniture Decision',
-      'Customer Review'
+      'Rating (1-5)',
+      'What They Liked (4-5★)',
+      'What They Didn\'t Like (1-3★)',
+      'Staff Assisted Well?',
+      'Suggestions / Review'
     ];
 
     const rows = sessions.map((s) => {
@@ -855,8 +896,11 @@ export const CustomerAnalyticsView: React.FC = () => {
         return String(f.customer_phone).replace(/\D/g, '').slice(-10) === sessPhone;
       });
       const latestFb = sessFb[0];
-      const likedLabel =
-        latestFb?.satisfied === true ? 'Yes' : latestFb?.satisfied === false ? 'No' : '';
+      const likedCombined = Array.from(
+        new Set(
+          sessFb.flatMap((f) => (Array.isArray(f.liked_tags) ? f.liked_tags : []))
+        )
+      ).join(' | ').replace(/"/g, '""');
       const issuesCombined = Array.from(
         new Set(
           sessFb.flatMap((f) => [
@@ -865,14 +909,12 @@ export const CustomerAnalyticsView: React.FC = () => {
           ])
         )
       ).join(' | ').replace(/"/g, '""');
-      const featuresCombined = Array.from(
-        new Set(
-          sessFb.flatMap((f) => [
-            ...(Array.isArray(f.expected_features) ? f.expected_features : []),
-            ...(f.feature_request_note ? [f.feature_request_note] : [])
-          ])
-        )
-      ).join(' | ').replace(/"/g, '""');
+      const staffAssistedLabel =
+        typeof latestFb?.staff_assisted === 'boolean'
+          ? latestFb.staff_assisted
+            ? 'Yes'
+            : 'No'
+          : '';
       const reviewsCombined = sessFb
         .map((f) => f.review_text)
         .filter(Boolean)
@@ -894,12 +936,10 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${(s.models_viewed || []).join(', ')}"`,
         s.visualizations_count || 0,
         s.downloads_count || 0,
-        `"${likedLabel}"`,
         latestFb?.image_rating ?? '',
-        latestFb?.experience_rating ?? '',
+        `"${likedCombined}"`,
         `"${issuesCombined}"`,
-        `"${featuresCombined}"`,
-        `"${latestFb?.helped_decision || ''}"`,
+        `"${staffAssistedLabel}"`,
         `"${reviewsCombined}"`
       ];
     });
@@ -1198,33 +1238,46 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 inline-flex items-center gap-1.5">
-              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Liked: {feedbackStats.likedPct}</span>
-              <span className="text-[10px] font-mono opacity-75">({feedbackStats.likedYes}✓/{feedbackStats.likedNo}✕)</span>
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-900 inline-flex items-center gap-1.5">
-              <span>Helped Decide: {feedbackStats.decisionYesPct}</span>
-              <span className="text-[10px] font-mono opacity-75">({feedbackStats.decisionYes}Y/{feedbackStats.decisionSomewhat}S/{feedbackStats.decisionNo}N)</span>
-            </span>
             <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 inline-flex items-center gap-1.5">
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-              <span>Image: {feedbackStats.avgImageRating} / 5</span>
+              <span>Avg Rating: {feedbackStats.avgImageRating} / 5</span>
               <span className="text-[10px] font-mono opacity-75">({feedbackStats.imageRatingsCount})</span>
             </span>
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 inline-flex items-center gap-1.5">
+              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>4–5★ Positive: {feedbackStats.likedPct}</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.likedYes}↑/{feedbackStats.likedNo}↓)</span>
+            </span>
             <span className="px-2.5 py-1 rounded-lg bg-[#F5F1FA] border border-[#DCD2EE] text-xs font-semibold text-[#433487] inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#433487]" />
-              <span>Helpful: {feedbackStats.avgExperienceRating} / 5</span>
-              <span className="text-[10px] font-mono opacity-75">({feedbackStats.experienceRatingsCount})</span>
+              <UserCheck className="w-3.5 h-3.5 text-[#433487]" />
+              <span>Staff Assisted Well: {feedbackStats.staffAssistedPct}</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.staffAssistedYes}Y/{feedbackStats.staffAssistedNo}N)</span>
             </span>
           </div>
         </div>
+
+        {feedbackStats.topLikedFactors.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2">
+            <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider inline-flex items-center gap-1">
+              <CheckCircle className="w-3 h-3" />
+              What Customers Liked (4–5★):
+            </span>
+            {feedbackStats.topLikedFactors.map((it) => (
+              <span
+                key={it.tag}
+                className="text-[11px] bg-white border border-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full font-medium"
+              >
+                {it.tag} <strong className="font-mono">({it.count})</strong>
+              </span>
+            ))}
+          </div>
+        )}
 
         {feedbackStats.topIssues.length > 0 && (
           <div className="flex items-center gap-2 flex-wrap bg-[#FFF8F6] border border-[#F8CEC6] rounded-lg px-3 py-2">
             <span className="text-[10px] font-bold text-[#B93D2D] uppercase tracking-wider inline-flex items-center gap-1">
               <AlertTriangle className="w-3 h-3" />
-              Problems Noticed:
+              What Customers Didn&apos;t Like (1–3★):
             </span>
             {feedbackStats.topIssues.map((it) => (
               <span
@@ -1283,13 +1336,22 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                           {fb.product_name}
                         </span>
                       )}
-                      {typeof fb.satisfied === 'boolean' && (
+                      {fb.image_rating ? (
                         <span className={`px-1.5 py-0.5 rounded font-mono font-bold border ${
-                          fb.satisfied
+                          fb.image_rating >= 4
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : 'bg-amber-50 border-amber-200 text-amber-900'
+                        }`}>
+                          {fb.image_rating}★ / 5
+                        </span>
+                      ) : null}
+                      {typeof fb.staff_assisted === 'boolean' && (
+                        <span className={`px-1.5 py-0.5 rounded font-mono font-bold border ${
+                          fb.staff_assisted
+                            ? 'bg-[#F5F1FA] border-[#DCD2EE] text-[#433487]'
                             : 'bg-rose-50 border-rose-200 text-rose-800'
                         }`}>
-                          {fb.satisfied ? 'Liked: Yes' : 'Liked: No'}
+                          Staff Assisted: {fb.staff_assisted ? 'Yes' : 'No'}
                         </span>
                       )}
                       {fb.helped_decision && (
@@ -1297,17 +1359,22 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                           Decision: {fb.helped_decision}
                         </span>
                       )}
-                      {fb.image_rating ? (
-                        <span className="bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-mono font-bold">
-                          Img: {fb.image_rating}★
-                        </span>
-                      ) : null}
                       {fb.experience_rating ? (
                         <span className="bg-[#F5F1FA] border border-[#DCD2EE] text-[#433487] px-1.5 py-0.5 rounded font-mono font-bold">
                           Helpful: {fb.experience_rating}★
                         </span>
                       ) : null}
                     </div>
+
+                    {Array.isArray(fb.liked_tags) && fb.liked_tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {fb.liked_tags.map((t) => (
+                          <span key={t} className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.2 rounded">
+                            ✓ {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {Array.isArray(fb.issue_tags) && fb.issue_tags.length > 0 && (
                       <div className="flex flex-wrap gap-1">
@@ -1996,13 +2063,22 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       {sessFeedback.map((fb, idx) => (
                         <div key={fb.id || idx} className="bg-white rounded-lg border border-amber-200/80 p-2.5 space-y-1.5 text-xs">
                           <div className="flex items-center gap-2 flex-wrap">
-                            {typeof fb.satisfied === 'boolean' && (
+                            {fb.image_rating ? (
                               <span className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold border ${
-                                fb.satisfied
+                                fb.image_rating >= 4
                                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                              }`}>
+                                Rating: {fb.image_rating}★ / 5
+                              </span>
+                            ) : null}
+                            {typeof fb.staff_assisted === 'boolean' && (
+                              <span className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold border ${
+                                fb.staff_assisted
+                                  ? 'bg-[#F5F1FA] border-[#DCD2EE] text-[#433487]'
                                   : 'bg-rose-50 border-rose-200 text-rose-800'
                               }`}>
-                                Liked: {fb.satisfied ? 'Yes' : 'No'}
+                                Staff Assisted: {fb.staff_assisted ? 'Yes' : 'No'}
                               </span>
                             )}
                             {fb.helped_decision && (
@@ -2010,17 +2086,21 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                                 Helped Decide: {fb.helped_decision}
                               </span>
                             )}
-                            {fb.image_rating ? (
-                              <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold">
-                                Image: {fb.image_rating}★ / 5
-                              </span>
-                            ) : null}
                             {fb.experience_rating ? (
                               <span className="px-2 py-0.5 rounded bg-[#F5F1FA] border border-[#DCD2EE] text-[#433487] font-mono text-[11px] font-bold">
                                 Helpful: {fb.experience_rating}★ / 5
                               </span>
                             ) : null}
                           </div>
+                          {Array.isArray(fb.liked_tags) && fb.liked_tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {fb.liked_tags.map((t) => (
+                                <span key={t} className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                  ✓ {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                           {Array.isArray(fb.issue_tags) && fb.issue_tags.length > 0 && (
                             <div className="flex flex-wrap gap-1">
                               {fb.issue_tags.map((t) => (

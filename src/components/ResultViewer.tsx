@@ -67,17 +67,15 @@ export const ResultViewer: React.FC = () => {
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [whatsAppSuccessMessage, setWhatsAppSuccessMessage] = useState<string | null>(null);
 
-  // Customer Feedback State (4 Core Questions + Ratings)
+  // Customer Feedback State (Direct 1-5 Rating + Conditional Follow-up + Staff Assistance + Suggestions)
   const [satisfactionStatus, setSatisfactionStatus] = useState<'unanswered' | 'yes' | 'no' | 'submitted'>('unanswered');
   const [customerRequirement, setCustomerRequirement] = useState('');
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [imageRating, setImageRating] = useState<number>(0);
-  const [experienceRating, setExperienceRating] = useState<number>(0);
+  const [selectedLikedTags, setSelectedLikedTags] = useState<string[]>([]);
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
   const [problemDescription, setProblemDescription] = useState('');
-  const [selectedExpectedFeatures, setSelectedExpectedFeatures] = useState<string[]>([]);
-  const [featureRequestNote, setFeatureRequestNote] = useState('');
-  const [helpedDecision, setHelpedDecision] = useState<'yes' | 'somewhat' | 'no' | null>(null);
+  const [staffAssisted, setStaffAssisted] = useState<boolean | null>(null);
   const [reviewText, setReviewText] = useState('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -86,34 +84,43 @@ export const ResultViewer: React.FC = () => {
   useEffect(() => {
     setSatisfactionStatus('unanswered');
     setImageRating(0);
-    setExperienceRating(0);
+    setSelectedLikedTags([]);
     setSelectedIssues([]);
     setProblemDescription('');
-    setSelectedExpectedFeatures([]);
-    setFeatureRequestNote('');
-    setHelpedDecision(null);
+    setStaffAssisted(null);
     setReviewText('');
     setFeedbackError(null);
   }, [result?.resultImageUrl]);
 
-  const ISSUE_TAG_OPTIONS = [
-    'Wrong size / scale',
-    'Color / fabric mismatch',
-    'Room altered too much',
-    'Wrong placement',
-    'Unrealistic lighting / shadows',
-    'Slow generation',
-    'Photo upload friction'
+  const LIKED_TAG_OPTIONS = [
+    'Color Accuracy',
+    'Fabric Texture',
+    'Room Preservation',
+    'Sofa Placement',
+    'Dimension Accuracy',
+    'Added Accessories',
+    'Choice & Speed'
   ];
 
-  const EXPECTED_FEATURE_OPTIONS = [
-    'Place multiple items together',
-    'Compare 2 options side-by-side',
-    'Flip / rotate L-shape',
-    'QR upload from customer phone',
-    'Live price, EMI & delivery',
-    'Change wall / floor color'
+  const DISLIKED_TAG_OPTIONS = [
+    'Color accuracy',
+    'Color recommendation',
+    'Fabric texture',
+    'Variant accuracy',
+    'Room changed',
+    'Sofa placement',
+    'Dimension accuracy',
+    'Added accessories',
+    'Missing choices',
+    "Staff didn't assist properly",
+    'Slow image processing'
   ];
+
+  const toggleLikedTag = (tag: string) => {
+    setSelectedLikedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
 
   const toggleIssueTag = (tag: string) => {
     setSelectedIssues((prev) =>
@@ -121,35 +128,36 @@ export const ResultViewer: React.FC = () => {
     );
   };
 
-  const toggleExpectedFeature = (feat: string) => {
-    setSelectedExpectedFeatures((prev) =>
-      prev.includes(feat) ? prev.filter((f) => f !== feat) : [...prev, feat]
-    );
+  const handleSelectRating = (star: number) => {
+    setImageRating(star);
+    setFeedbackError(null);
+    setSatisfactionStatus(star >= 4 ? 'yes' : 'no');
+    analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', star >= 4 ? 'yes' : 'no', {
+      image_rating: star
+    });
   };
 
   const handleSubmitRatingsAndReview = async (explicitSatisfied?: boolean) => {
+    const activeLikedTags = imageRating >= 4 ? selectedLikedTags : [];
+    const activeIssueTags = imageRating >= 1 && imageRating <= 3 ? selectedIssues : [];
+
     const resolvedSatisfied =
       typeof explicitSatisfied === 'boolean'
         ? explicitSatisfied
-        : satisfactionStatus === 'yes'
-          ? true
-          : satisfactionStatus === 'no'
-            ? false
-            : null;
+        : imageRating > 0
+          ? imageRating >= 4
+          : null;
 
     const hasAnyInput =
-      resolvedSatisfied !== null ||
       imageRating > 0 ||
-      experienceRating > 0 ||
-      selectedIssues.length > 0 ||
+      activeLikedTags.length > 0 ||
+      activeIssueTags.length > 0 ||
       problemDescription.trim().length > 0 ||
-      selectedExpectedFeatures.length > 0 ||
-      featureRequestNote.trim().length > 0 ||
-      helpedDecision !== null ||
+      staffAssisted !== null ||
       reviewText.trim().length > 0;
 
     if (!hasAnyInput) {
-      setFeedbackError('Please answer at least one feedback question or rating before submitting.');
+      setFeedbackError('Please select a rating from 1 to 5 before submitting.');
       return;
     }
 
@@ -167,12 +175,10 @@ export const ResultViewer: React.FC = () => {
       productSku: selectedSofa?.selectedVariant?.sku || selectedSofa?.sku,
       satisfied: resolvedSatisfied,
       imageRating: imageRating > 0 ? imageRating : undefined,
-      experienceRating: experienceRating > 0 ? experienceRating : undefined,
-      issueTags: selectedIssues,
+      likedTags: activeLikedTags,
+      issueTags: activeIssueTags,
       problemDescription: (problemDescription.trim() || customerRequirement.trim()) || undefined,
-      expectedFeatures: selectedExpectedFeatures,
-      featureRequestNote: featureRequestNote.trim() || undefined,
-      helpedDecision: helpedDecision || undefined,
+      staffAssisted: staffAssisted !== null ? staffAssisted : undefined,
       reviewText: reviewText.trim() || undefined,
       isMock: Boolean(result?.isMock)
     };
@@ -192,12 +198,10 @@ export const ResultViewer: React.FC = () => {
           product_name: payload.productName,
           product_sku: payload.productSku,
           image_rating: payload.imageRating ?? null,
-          experience_rating: payload.experienceRating ?? null,
+          liked_tags: payload.likedTags,
           issue_tags: payload.issueTags,
           problem_description: payload.problemDescription ?? null,
-          expected_features: payload.expectedFeatures,
-          feature_request_note: payload.featureRequestNote ?? null,
-          helped_decision: payload.helpedDecision ?? null,
+          staff_assisted: typeof payload.staffAssisted === 'boolean' ? payload.staffAssisted : null,
           review_text: payload.reviewText ?? null,
           created_at: new Date().toISOString()
         });
@@ -221,12 +225,10 @@ export const ResultViewer: React.FC = () => {
         analyticsTracker.trackEvent('customer_review_submitted', 'feedback', selectedSofa?.name || mode, {
           satisfied: resolvedSatisfied,
           image_rating: imageRating || null,
-          experience_rating: experienceRating || null,
-          issue_tags: selectedIssues,
+          liked_tags: activeLikedTags,
+          issue_tags: activeIssueTags,
           problem_description: payload.problemDescription || null,
-          expected_features: selectedExpectedFeatures,
-          feature_request_note: payload.featureRequestNote || null,
-          helped_decision: helpedDecision || null,
+          staff_assisted: typeof staffAssisted === 'boolean' ? staffAssisted : null,
           review_text: reviewText.trim() || null
         });
       } catch { }
@@ -726,307 +728,198 @@ export const ResultViewer: React.FC = () => {
             aria-label="Customer Feedback Questions"
             className="w-full"
           >
-            {satisfactionStatus === 'unanswered' && (
-              <div className="w-full rounded-xl border border-[#E6DFF2] bg-[#FAF8F5] px-3.5 py-2.5 shadow-2xs transition-all animate-in fade-in duration-200">
+            {satisfactionStatus !== 'submitted' && (
+              <div className={`w-full rounded-xl border p-3.5 sm:p-4 shadow-2xs transition-all space-y-3 animate-in fade-in duration-200 ${imageRating >= 1 && imageRating <= 3
+                  ? 'border-amber-300 bg-gradient-to-b from-amber-50/60 via-white to-amber-50/20'
+                  : 'border-[#E6DFF2] bg-gradient-to-b from-[#FAF8F5] to-white'
+                }`}>
+                {/* Direct 1-5 Star Rating Header */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-[#FFF1E5] border border-[#f6cfc6] flex items-center justify-center text-[#D24B39] shrink-0">
-                      <Sparkles className="w-4 h-4" />
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
                     </div>
                     <div>
                       <h4 className="text-xs sm:text-sm font-bold text-[#241B4C]">
-                        1. Did the customer like this visualization?
+                        Rate this visualization (1–5)
                       </h4>
                       <p className="text-[11px] text-[#6B6287]">
-                        Share quick feedback on quality, issues noticed, expected features &amp; buying decision.
+                        Select a star rating to share quick feedback on what worked or needs improvement.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSatisfactionStatus('yes');
-                        analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'yes');
-                      }}
-                      className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 touch-manipulation"
-                      title="Yes — customer liked the visualization"
-                    >
-                      <ThumbsUp className="w-3.5 h-3.5" />
-                      <span>Yes</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSatisfactionStatus('no');
-                        analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'no');
-                      }}
-                      className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-[#F5F1FA] border border-[#DCD2EE] text-[#241B4C] flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 touch-manipulation"
-                      title="No — report issues or regenerate"
-                    >
-                      <ThumbsDown className="w-3.5 h-3.5 text-[#6B6287]" />
-                      <span>No</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {(satisfactionStatus === 'yes' || satisfactionStatus === 'no') && (
-              <div className={`w-full rounded-xl border p-3.5 sm:p-4 shadow-2xs transition-all space-y-3 animate-in fade-in duration-200 ${satisfactionStatus === 'no'
-                  ? 'border-amber-300 bg-gradient-to-b from-amber-50/70 via-white to-amber-50/20'
-                  : 'border-[#DCD2EE] bg-gradient-to-b from-[#FAF8F5] to-white'
-                }`}>
-                <div className="flex items-start justify-between gap-2 border-b border-[#EFEAF7] pb-2.5">
-                  <div className="flex items-center gap-2.5">
-                    {satisfactionStatus === 'yes' ? (
-                      <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-                    ) : (
-                      <RefreshCw className="w-5 h-5 text-amber-600 shrink-0" />
+                  <div className="flex items-center gap-1 bg-white rounded-lg border border-[#E6DFF2] px-2.5 py-1.5 shrink-0">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => handleSelectRating(star)}
+                        aria-label={`Rate visualization ${star} out of 5`}
+                        className="p-0.5 transition-transform hover:scale-110 cursor-pointer touch-manipulation"
+                      >
+                        <Star className={`w-5 h-5 ${star <= imageRating ? 'text-amber-400 fill-amber-400' : 'text-[#D6CEE6]'}`} />
+                      </button>
+                    ))}
+                    {imageRating > 0 && (
+                      <span className="ml-1.5 text-xs font-mono font-bold text-[#433487]">{imageRating}/5</span>
                     )}
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-bold text-[#241B4C]">
-                        {satisfactionStatus === 'yes'
-                          ? 'Liked the visualization! Quick 4-question feedback'
-                          : 'Needs adjustment — report problems or regenerate'}
-                      </h4>
-                      <p className="text-[11px] text-[#6B6287]">
-                        Helps Wakefit upgrade the visualizer based on real customer sessions.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setSatisfactionStatus(satisfactionStatus === 'yes' ? 'no' : 'yes')}
-                      className="text-[11px] font-semibold text-[#433487] hover:underline cursor-pointer"
-                    >
-                      Switch to {satisfactionStatus === 'yes' ? 'No' : 'Yes'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSatisfactionStatus('unanswered')}
-                      className="p-1 text-[#6B6287] hover:text-[#241B4C] rounded cursor-pointer"
-                      aria-label="Close feedback form"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
 
-                {/* Star Ratings */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[#241B4C]">
-                      Rate Visualized Image
-                    </span>
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => { setImageRating(star); setFeedbackError(null); }}
-                          aria-label={`Rate visualized image ${star} out of 5`}
-                          className="p-0.5 transition-transform hover:scale-110 cursor-pointer"
-                        >
-                          <Star className={`w-4 h-4 ${star <= imageRating ? 'text-amber-400 fill-amber-400' : 'text-[#D6CEE6]'}`} />
-                        </button>
-                      ))}
-                      {imageRating > 0 && (
-                        <span className="ml-1 text-[10px] font-mono font-bold text-[#433487]">{imageRating}/5</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[#241B4C]">
-                      How helpful was the application?
-                    </span>
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => { setExperienceRating(star); setFeedbackError(null); }}
-                          aria-label={`Rate how helpful the application was ${star} out of 5`}
-                          className="p-0.5 transition-transform hover:scale-110 cursor-pointer"
-                        >
-                          <Star className={`w-4 h-4 ${star <= experienceRating ? 'text-amber-400 fill-amber-400' : 'text-[#D6CEE6]'}`} />
-                        </button>
-                      ))}
-                      {experienceRating > 0 && (
-                        <span className="ml-1 text-[10px] font-mono font-bold text-[#433487]">{experienceRating}/5</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Q2: What problems did they notice? */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-[#241B4C] block">
-                    2. What problems did they notice? <span className="text-[#8E84AD] font-normal">(Optional)</span>
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ISSUE_TAG_OPTIONS.map((tag) => {
-                      const active = selectedIssues.includes(tag);
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => {
-                            toggleIssueTag(tag);
-                            if (satisfactionStatus === 'no' && !active && !customerRequirement.includes(tag)) {
-                              setCustomerRequirement((prev) => (prev ? `${prev}, ${tag}` : tag));
-                            }
+                {/* Conditional Follow-up once user selects 1-5 */}
+                {imageRating > 0 && (
+                  <div className="space-y-3 pt-2.5 border-t border-[#EFEAF7]">
+                    {imageRating >= 4 ? (
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-bold text-[#241B4C] block">
+                          What did you like?
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {LIKED_TAG_OPTIONS.map((tag) => {
+                            const active = selectedLikedTags.includes(tag);
+                            return (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => toggleLikedTag(tag)}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${active
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                    : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-emerald-500'
+                                  }`}
+                              >
+                                {tag}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <span className="text-[11px] font-bold text-[#241B4C] block">
+                          What didn&apos;t you like?
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {DISLIKED_TAG_OPTIONS.map((tag) => {
+                            const active = selectedIssues.includes(tag);
+                            return (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => {
+                                  toggleIssueTag(tag);
+                                  if (!active && !customerRequirement.includes(tag)) {
+                                    setCustomerRequirement((prev) => (prev ? `${prev}, ${tag}` : tag));
+                                  }
+                                }}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${active
+                                    ? 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
+                                    : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
+                                  }`}
+                              >
+                                {tag}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <input
+                          type="text"
+                          value={customerRequirement}
+                          onChange={(e) => {
+                            setCustomerRequirement(e.target.value);
+                            setProblemDescription(e.target.value);
                           }}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${active
-                              ? 'bg-[#D24B39] text-white border-[#D24B39]'
+                          placeholder="Optional: Describe adjustments needed (required only if clicking Regenerate Image)..."
+                          className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
+                        />
+                      </div>
+                    )}
+
+                    {/* Staff Assistance Question */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white rounded-lg border border-[#E6DFF2] p-2.5">
+                      <span className="text-[11px] font-bold text-[#241B4C]">
+                        Staff was able to assist you well?
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => { setStaffAssisted(true); setFeedbackError(null); }}
+                          className={`px-3 py-1 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-all cursor-pointer ${staffAssisted === true
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-emerald-500'
+                            }`}
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                          <span>Yes</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setStaffAssisted(false); setFeedbackError(null); }}
+                          className={`px-3 py-1 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-all cursor-pointer ${staffAssisted === false
+                              ? 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
                               : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
                             }`}
                         >
-                          {tag}
+                          <ThumbsDown className="w-3.5 h-3.5" />
+                          <span>No</span>
                         </button>
-                      );
-                    })}
-                  </div>
-                  <input
-                    type="text"
-                    value={satisfactionStatus === 'no' ? customerRequirement : problemDescription}
-                    onChange={(e) => {
-                      setProblemDescription(e.target.value);
-                      if (satisfactionStatus === 'no') setCustomerRequirement(e.target.value);
-                    }}
-                    placeholder={
-                      satisfactionStatus === 'no'
-                        ? 'Describe the problem or adjustments needed (required to regenerate)...'
-                        : 'Optional: Describe any problem noticed...'
-                    }
-                    className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
-                  />
-                </div>
+                      </div>
+                    </div>
 
-                {/* Q3: What features are they expecting? */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-[#241B4C] block">
-                    3. What features are they expecting? <span className="text-[#8E84AD] font-normal">(Optional)</span>
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EXPECTED_FEATURE_OPTIONS.map((feat) => {
-                      const active = selectedExpectedFeatures.includes(feat);
-                      return (
+                    {/* Suggestions (Optional) */}
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#4A4266] flex items-center gap-1">
+                        <MessageSquare className="w-3 h-3 text-[#433487]" />
+                        <span>Any suggestions?</span>
+                        <span className="text-[#8E84AD] font-normal">(Optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={reviewText}
+                        onChange={(e) => setReviewText(e.target.value)}
+                        placeholder="Optional: If you have any suggestions, please let us know..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
+                      />
+                    </div>
+
+                    {feedbackError && (
+                      <p className="text-[11px] text-[#D24B39] font-medium">{feedbackError}</p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                      {imageRating <= 3 && (
                         <button
-                          key={feat}
                           type="button"
-                          onClick={() => toggleExpectedFeature(feat)}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${active
-                              ? 'bg-[#433487] text-white border-[#433487]'
-                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
-                            }`}
+                          disabled={!customerRequirement.trim() || isRegenerating}
+                          onClick={async () => {
+                            if (
+                              imageRating > 0 ||
+                              selectedIssues.length > 0 ||
+                              staffAssisted !== null ||
+                              reviewText.trim()
+                            ) {
+                              handleSubmitRatingsAndReview(false).catch(() => { });
+                            }
+                            await handleRegenerateWithRequirement();
+                          }}
+                          className="px-4 py-1.5 rounded-full text-xs font-bold text-[#433487] bg-white hover:bg-[#F5F1FA] border border-[#DCD2EE] flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          {feat}
+                          <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
+                          <span>{isRegenerating ? 'Regenerating...' : 'Regenerate Image'}</span>
                         </button>
-                      );
-                    })}
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isSubmittingFeedback}
+                        onClick={() => handleSubmitRatingsAndReview(imageRating >= 4)}
+                        className="px-4 py-1.5 rounded-full text-xs font-bold text-white bg-[#433487] hover:bg-[#332163] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                      >
+                        {isSubmittingFeedback ? 'Saving...' : 'Submit Feedback'}
+                      </button>
+                    </div>
                   </div>
-                  <input
-                    type="text"
-                    value={featureRequestNote}
-                    onChange={(e) => setFeatureRequestNote(e.target.value)}
-                    placeholder="Optional: Any specific feature the customer asked for..."
-                    className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
-                  />
-                </div>
-
-                {/* Q4: Did the application help them make a furniture decision? */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-[#241B4C] block">
-                    4. Did the application help make a furniture decision?
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'yes' as const, label: 'Yes, helped decide' },
-                      { id: 'somewhat' as const, label: 'Somewhat' },
-                      { id: 'no' as const, label: "No, didn't help" }
-                    ].map((opt) => {
-                      const active = helpedDecision === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => { setHelpedDecision(opt.id); setFeedbackError(null); }}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer text-center ${active
-                              ? opt.id === 'yes'
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                                : opt.id === 'somewhat'
-                                  ? 'bg-[#433487] text-white border-[#433487] shadow-2xs'
-                                  : 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
-                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
-                            }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Optional Customer Review */}
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-[#4A4266] flex items-center gap-1">
-                    <MessageSquare className="w-3 h-3 text-[#433487]" />
-                    <span>Additional Review</span>
-                    <span className="text-[#8E84AD] font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={reviewText}
-                    onChange={(e) => setReviewText(e.target.value)}
-                    placeholder="Optional: Any extra review or customer remark..."
-                    className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
-                  />
-                </div>
-
-                {feedbackError && (
-                  <p className="text-[11px] text-[#D24B39] font-medium">{feedbackError}</p>
                 )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-                  {satisfactionStatus === 'no' && (
-                    <button
-                      type="button"
-                      disabled={!customerRequirement.trim() || isRegenerating}
-                      onClick={async () => {
-                        if (
-                          imageRating > 0 ||
-                          experienceRating > 0 ||
-                          selectedIssues.length > 0 ||
-                          selectedExpectedFeatures.length > 0 ||
-                          featureRequestNote.trim() ||
-                          helpedDecision !== null ||
-                          reviewText.trim()
-                        ) {
-                          handleSubmitRatingsAndReview(false).catch(() => { });
-                        }
-                        await handleRegenerateWithRequirement();
-                      }}
-                      className="px-4 py-1.5 rounded-full text-xs font-bold text-[#433487] bg-white hover:bg-[#F5F1FA] border border-[#DCD2EE] flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
-                      <span>{isRegenerating ? 'Regenerating...' : 'Regenerate Image'}</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={isSubmittingFeedback}
-                    onClick={() => handleSubmitRatingsAndReview(satisfactionStatus === 'yes')}
-                    className="px-4 py-1.5 rounded-full text-xs font-bold text-white bg-[#433487] hover:bg-[#332163] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    {isSubmittingFeedback ? 'Saving...' : 'Submit Feedback'}
-                  </button>
-                </div>
               </div>
             )}
 
@@ -1040,17 +933,12 @@ export const ResultViewer: React.FC = () => {
                         <span>Thank you for your feedback!</span>
                         {imageRating > 0 && (
                           <span className="text-[10px] font-mono bg-white/80 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">
-                            Image: {imageRating}★
+                            Rating: {imageRating}★ / 5
                           </span>
                         )}
-                        {experienceRating > 0 && (
-                          <span className="text-[10px] font-mono bg-white/80 text-[#433487] border border-[#DCD2EE] px-1.5 py-0.5 rounded">
-                            Helpful: {experienceRating}★
-                          </span>
-                        )}
-                        {helpedDecision && (
-                          <span className="text-[10px] font-mono bg-white/80 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded capitalize">
-                            Decision: {helpedDecision}
+                        {typeof staffAssisted === 'boolean' && (
+                          <span className={`text-[10px] font-mono bg-white/80 px-1.5 py-0.5 rounded border ${staffAssisted ? 'text-emerald-800 border-emerald-200' : 'text-rose-800 border-rose-200'}`}>
+                            Staff Assisted: {staffAssisted ? 'Yes' : 'No'}
                           </span>
                         )}
                       </h4>
@@ -1062,7 +950,7 @@ export const ResultViewer: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setSatisfactionStatus('yes')}
+                    onClick={() => setSatisfactionStatus(imageRating >= 4 ? 'yes' : 'no')}
                     className="text-[11px] font-medium text-emerald-700 hover:text-emerald-950 underline self-end sm:self-auto cursor-pointer shrink-0"
                   >
                     Edit

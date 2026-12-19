@@ -54,8 +54,11 @@ export async function onRequestPost(context) {
 
     const imageRating = normalizeRating(body.imageRating);
     const experienceRating = normalizeRating(body.experienceRating);
+    const likedTags = Array.isArray(body.likedTags)
+      ? body.likedTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 12)
+      : [];
     const issueTags = Array.isArray(body.issueTags)
-      ? body.issueTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 10)
+      ? body.issueTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 15)
       : [];
     const problemDescription = body.problemDescription ? String(body.problemDescription).trim().slice(0, 1500) : null;
     const expectedFeatures = Array.isArray(body.expectedFeatures)
@@ -63,17 +66,26 @@ export async function onRequestPost(context) {
       : [];
     const featureRequestNote = body.featureRequestNote ? String(body.featureRequestNote).trim().slice(0, 1500) : null;
     const helpedDecision = normalizeHelpedDecision(body.helpedDecision);
-    const reviewText = body.reviewText ? String(body.reviewText).trim().slice(0, 1500) : null;
-    const satisfied = typeof body.satisfied === 'boolean' ? body.satisfied : null;
+    const staffAssisted = typeof body.staffAssisted === 'boolean' ? body.staffAssisted : null;
+    const rawReview = body.reviewText ?? body.suggestions;
+    const reviewText = rawReview ? String(rawReview).trim().slice(0, 1500) : null;
+    const satisfied =
+      typeof body.satisfied === 'boolean'
+        ? body.satisfied
+        : imageRating !== null
+          ? imageRating >= 4
+          : null;
 
     if (
       imageRating === null &&
       experienceRating === null &&
+      likedTags.length === 0 &&
       issueTags.length === 0 &&
       !problemDescription &&
       expectedFeatures.length === 0 &&
       !featureRequestNote &&
       !helpedDecision &&
+      staffAssisted === null &&
       !reviewText &&
       satisfied === null
     ) {
@@ -92,11 +104,13 @@ export async function onRequestPost(context) {
       satisfied,
       image_rating: imageRating,
       experience_rating: experienceRating,
+      liked_tags: likedTags,
       issue_tags: issueTags,
       problem_description: problemDescription,
       expected_features: expectedFeatures,
       feature_request_note: featureRequestNote,
       helped_decision: helpedDecision,
+      staff_assisted: staffAssisted,
       review_text: reviewText,
       is_mock: Boolean(body.isMock)
     };
@@ -105,7 +119,7 @@ export async function onRequestPost(context) {
     let strippedColumns = false;
     try {
       let currentRow = { ...feedbackRow };
-      for (let attempt = 0; attempt < 6; attempt++) {
+      for (let attempt = 0; attempt < 10; attempt++) {
         const insertRes = await fetch(`${supabaseUrl}/rest/v1/customer_feedback`, {
           method: 'POST',
           headers: {
@@ -256,6 +270,12 @@ export async function onRequestGet(context) {
             const m = bestEv.metadata || {};
             return {
               ...fb,
+              liked_tags: (Array.isArray(fb.liked_tags) && fb.liked_tags.length > 0)
+                ? fb.liked_tags
+                : (m.liked_tags || []),
+              staff_assisted: typeof fb.staff_assisted === 'boolean'
+                ? fb.staff_assisted
+                : (typeof m.staff_assisted === 'boolean' ? m.staff_assisted : null),
               expected_features: (Array.isArray(fb.expected_features) && fb.expected_features.length > 0)
                 ? fb.expected_features
                 : (m.expected_features || []),
@@ -267,22 +287,28 @@ export async function onRequestGet(context) {
       }
     }
 
-    // Compute aggregate summary across all 4 questions + star scores
+    // Compute aggregate summary across ratings, liked/disliked factors, and staff assistance
     let imgSum = 0;
     let imgCount = 0;
     let expSum = 0;
     let expCount = 0;
     let likedYes = 0;
     let likedNo = 0;
+    let staffAssistedYes = 0;
+    let staffAssistedNo = 0;
     let decisionYes = 0;
     let decisionSomewhat = 0;
     let decisionNo = 0;
+    const likedFactorCounts = {};
     const issueCounts = {};
     const featureCounts = {};
 
     for (const f of feedbackList) {
       if (f.satisfied === true) likedYes++;
       else if (f.satisfied === false) likedNo++;
+
+      if (f.staff_assisted === true) staffAssistedYes++;
+      else if (f.staff_assisted === false) staffAssistedNo++;
 
       if (f.helped_decision === 'yes') decisionYes++;
       else if (f.helped_decision === 'somewhat') decisionSomewhat++;
@@ -295,6 +321,12 @@ export async function onRequestGet(context) {
       if (typeof f.experience_rating === 'number' && f.experience_rating >= 1) {
         expSum += f.experience_rating;
         expCount++;
+      }
+      if (Array.isArray(f.liked_tags)) {
+        for (const tag of f.liked_tags) {
+          const clean = String(tag).trim();
+          if (clean) likedFactorCounts[clean] = (likedFactorCounts[clean] || 0) + 1;
+        }
       }
       if (Array.isArray(f.issue_tags)) {
         for (const tag of f.issue_tags) {
@@ -309,6 +341,10 @@ export async function onRequestGet(context) {
         }
       }
     }
+
+    const topLikedFactors = Object.entries(likedFactorCounts)
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count);
 
     const topIssues = Object.entries(issueCounts)
       .map(([tag, count]) => ({ tag, count }))
@@ -330,9 +366,12 @@ export async function onRequestGet(context) {
         experienceRatingsCount: expCount,
         likedYes,
         likedNo,
+        staffAssistedYes,
+        staffAssistedNo,
         decisionYes,
         decisionSomewhat,
         decisionNo,
+        topLikedFactors,
         topIssues,
         topExpectedFeatures
       }
