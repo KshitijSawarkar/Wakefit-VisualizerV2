@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Cloudflare Pages Function: Customer Visualization Ratings, Problems & Reviews API
+// Cloudflare Pages Function: Customer Visualization Feedback API (4 Core Questions + Ratings)
 // Endpoint: /api/feedback (GET, POST, OPTIONS)
 
 const DEFAULT_SUPABASE_URL = 'https://azdbeijixoihiswcjozq.supabase.co';
@@ -29,6 +29,12 @@ function normalizeRating(val) {
   return Math.round(n);
 }
 
+function normalizeHelpedDecision(val) {
+  const v = String(val || '').toLowerCase().trim();
+  if (v === 'yes' || v === 'somewhat' || v === 'no') return v;
+  return null;
+}
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: corsHeaders() });
 }
@@ -52,6 +58,11 @@ export async function onRequestPost(context) {
       ? body.issueTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 10)
       : [];
     const problemDescription = body.problemDescription ? String(body.problemDescription).trim().slice(0, 1500) : null;
+    const expectedFeatures = Array.isArray(body.expectedFeatures)
+      ? body.expectedFeatures.map((t) => String(t).trim()).filter(Boolean).slice(0, 10)
+      : [];
+    const featureRequestNote = body.featureRequestNote ? String(body.featureRequestNote).trim().slice(0, 1500) : null;
+    const helpedDecision = normalizeHelpedDecision(body.helpedDecision);
     const reviewText = body.reviewText ? String(body.reviewText).trim().slice(0, 1500) : null;
     const satisfied = typeof body.satisfied === 'boolean' ? body.satisfied : null;
 
@@ -60,6 +71,9 @@ export async function onRequestPost(context) {
       experienceRating === null &&
       issueTags.length === 0 &&
       !problemDescription &&
+      expectedFeatures.length === 0 &&
+      !featureRequestNote &&
+      !helpedDecision &&
       !reviewText &&
       satisfied === null
     ) {
@@ -80,32 +94,51 @@ export async function onRequestPost(context) {
       experience_rating: experienceRating,
       issue_tags: issueTags,
       problem_description: problemDescription,
+      expected_features: expectedFeatures,
+      feature_request_note: featureRequestNote,
+      helped_decision: helpedDecision,
       review_text: reviewText,
       is_mock: Boolean(body.isMock)
     };
 
     let storedInTable = false;
+    let strippedColumns = false;
     try {
-      const insertRes = await fetch(`${supabaseUrl}/rest/v1/customer_feedback`, {
-        method: 'POST',
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=representation'
-        },
-        body: JSON.stringify(feedbackRow)
-      });
+      let currentRow = { ...feedbackRow };
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const insertRes = await fetch(`${supabaseUrl}/rest/v1/customer_feedback`, {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify(currentRow)
+        });
 
-      if (insertRes.ok) {
-        storedInTable = true;
+        if (insertRes.ok) {
+          storedInTable = true;
+          break;
+        }
+
+        if (insertRes.status === 400) {
+          const errText = await insertRes.text().catch(() => '');
+          const match = errText.match(/Could not find the '([^']+)' column/i);
+          if (match && match[1] && (match[1] in currentRow)) {
+            delete currentRow[match[1]];
+            strippedColumns = true;
+            continue;
+          }
+        }
+        break;
       }
     } catch (err) {
       console.warn('[Feedback API] customer_feedback insert note:', err);
     }
 
-    // Fallback: if customer_feedback table isn't created yet, persist in customer_events so zero feedback is lost
-    if (!storedInTable) {
+    // Store event mirror if table doesn't exist yet OR if newer v2 columns weren't added to SQL yet
+    if (!storedInTable || strippedColumns) {
       try {
         await fetch(`${supabaseUrl}/rest/v1/customer_events`, {
           method: 'POST',
@@ -150,62 +183,87 @@ export async function onRequestGet(context) {
     let feedbackList = [];
     let tableReady = false;
 
-    try {
-      const query = sessionId
-        ? `${supabaseUrl}/rest/v1/customer_feedback?session_id=eq.${encodeURIComponent(sessionId)}&order=created_at.desc&limit=${limit}`
-        : `${supabaseUrl}/rest/v1/customer_feedback?order=created_at.desc&limit=${limit}`;
+    const query = sessionId
+      ? `${supabaseUrl}/rest/v1/customer_feedback?session_id=eq.${encodeURIComponent(sessionId)}&order=created_at.desc&limit=${limit}`
+      : `${supabaseUrl}/rest/v1/customer_feedback?order=created_at.desc&limit=${limit}`;
 
-      const res = await fetch(query, {
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`
-        }
-      });
+    const evQuery = sessionId
+      ? `${supabaseUrl}/rest/v1/customer_events?event_name=eq.customer_review_submitted&session_id=eq.${encodeURIComponent(sessionId)}&order=created_at.desc&limit=${limit}`
+      : `${supabaseUrl}/rest/v1/customer_events?event_name=eq.customer_review_submitted&order=created_at.desc&limit=${limit}`;
 
-      if (res.ok) {
-        tableReady = true;
-        const rows = await res.json();
-        if (Array.isArray(rows)) feedbackList = rows;
-      }
-    } catch {}
+    const [res, evRes] = await Promise.all([
+      fetch(query, {
+        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+      }).catch(() => null),
+      fetch(evQuery, {
+        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+      }).catch(() => null)
+    ]);
 
-    // Also pull fallback review events if table doesn't exist yet or to catch early submissions
-    if (!tableReady || feedbackList.length === 0) {
-      try {
-        const evQuery = sessionId
-          ? `${supabaseUrl}/rest/v1/customer_events?event_name=eq.customer_review_submitted&session_id=eq.${encodeURIComponent(sessionId)}&order=created_at.desc&limit=${limit}`
-          : `${supabaseUrl}/rest/v1/customer_events?event_name=eq.customer_review_submitted&order=created_at.desc&limit=${limit}`;
-
-        const evRes = await fetch(evQuery, {
-          headers: {
-            'apikey': supabaseKey,
-            'Authorization': `Bearer ${supabaseKey}`
-          }
-        });
-
-        if (evRes.ok) {
-          const evRows = await evRes.json();
-          if (Array.isArray(evRows) && evRows.length > 0 && feedbackList.length === 0) {
-            feedbackList = evRows.map((ev) => ({
-              id: ev.id,
-              created_at: ev.created_at,
-              ...(ev.metadata || {}),
-              session_id: ev.session_id,
-              visitor_id: ev.visitor_id
-            }));
-          }
-        }
-      } catch {}
+    if (res && res.ok) {
+      tableReady = true;
+      const rows = await res.json();
+      if (Array.isArray(rows)) feedbackList = rows;
     }
 
-    // Compute aggregate summary
+    // Merge v2 metadata from customer_events in case older customer_feedback rows lacked v2 columns
+    if (evRes && evRes.ok) {
+      const evRows = await evRes.json();
+      if (Array.isArray(evRows) && evRows.length > 0) {
+        if (feedbackList.length === 0) {
+          feedbackList = evRows.map((ev) => ({
+            id: ev.id,
+            created_at: ev.created_at,
+            ...(ev.metadata || {}),
+            session_id: ev.session_id,
+            visitor_id: ev.visitor_id
+          }));
+        } else {
+          // Enrich matching session feedback rows that don't yet have helped_decision / expected_features
+          const evBySession = new Map();
+          for (const ev of evRows) {
+            const m = ev.metadata || {};
+            if (ev.session_id && !evBySession.has(ev.session_id)) {
+              evBySession.set(ev.session_id, m);
+            }
+          }
+          feedbackList = feedbackList.map((fb) => {
+            const m = evBySession.get(fb.session_id);
+            if (!m) return fb;
+            return {
+              ...fb,
+              expected_features: (Array.isArray(fb.expected_features) && fb.expected_features.length > 0)
+                ? fb.expected_features
+                : (m.expected_features || []),
+              feature_request_note: fb.feature_request_note || m.feature_request_note || null,
+              helped_decision: fb.helped_decision || m.helped_decision || null
+            };
+          });
+        }
+      }
+    }
+
+    // Compute aggregate summary across all 4 questions + star scores
     let imgSum = 0;
     let imgCount = 0;
     let expSum = 0;
     let expCount = 0;
+    let likedYes = 0;
+    let likedNo = 0;
+    let decisionYes = 0;
+    let decisionSomewhat = 0;
+    let decisionNo = 0;
     const issueCounts = {};
+    const featureCounts = {};
 
     for (const f of feedbackList) {
+      if (f.satisfied === true) likedYes++;
+      else if (f.satisfied === false) likedNo++;
+
+      if (f.helped_decision === 'yes') decisionYes++;
+      else if (f.helped_decision === 'somewhat') decisionSomewhat++;
+      else if (f.helped_decision === 'no') decisionNo++;
+
       if (typeof f.image_rating === 'number' && f.image_rating >= 1) {
         imgSum += f.image_rating;
         imgCount++;
@@ -220,10 +278,20 @@ export async function onRequestGet(context) {
           if (clean) issueCounts[clean] = (issueCounts[clean] || 0) + 1;
         }
       }
+      if (Array.isArray(f.expected_features)) {
+        for (const feat of f.expected_features) {
+          const clean = String(feat).trim();
+          if (clean) featureCounts[clean] = (featureCounts[clean] || 0) + 1;
+        }
+      }
     }
 
     const topIssues = Object.entries(issueCounts)
       .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count);
+
+    const topExpectedFeatures = Object.entries(featureCounts)
+      .map(([feature, count]) => ({ feature, count }))
       .sort((a, b) => b.count - a.count);
 
     return json({
@@ -236,7 +304,13 @@ export async function onRequestGet(context) {
         avgExperienceRating: expCount > 0 ? Number((expSum / expCount).toFixed(2)) : null,
         imageRatingsCount: imgCount,
         experienceRatingsCount: expCount,
-        topIssues
+        likedYes,
+        likedNo,
+        decisionYes,
+        decisionSomewhat,
+        decisionNo,
+        topIssues,
+        topExpectedFeatures
       }
     });
   } catch (err) {

@@ -49,6 +49,9 @@ interface FeedbackRow {
   experience_rating?: number | null;
   issue_tags?: string[];
   problem_description?: string | null;
+  expected_features?: string[];
+  feature_request_note?: string | null;
+  helped_decision?: 'yes' | 'somewhat' | 'no' | null;
   review_text?: string | null;
   created_at?: string;
 }
@@ -651,7 +654,13 @@ export const CustomerAnalyticsView: React.FC = () => {
     let imgCount = 0;
     let expSum = 0;
     let expCount = 0;
+    let likedYes = 0;
+    let likedNo = 0;
+    let decisionYes = 0;
+    let decisionSomewhat = 0;
+    let decisionNo = 0;
     const issueMap = new Map<string, number>();
+    const featureMap = new Map<string, number>();
 
     for (const f of feedbackRows) {
       if (f.session_id) {
@@ -659,6 +668,13 @@ export const CustomerAnalyticsView: React.FC = () => {
         list.push(f);
         bySession.set(f.session_id, list);
       }
+      if (f.satisfied === true) likedYes++;
+      else if (f.satisfied === false) likedNo++;
+
+      if (f.helped_decision === 'yes') decisionYes++;
+      else if (f.helped_decision === 'somewhat') decisionSomewhat++;
+      else if (f.helped_decision === 'no') decisionNo++;
+
       if (typeof f.image_rating === 'number' && f.image_rating >= 1) {
         imgSum += f.image_rating;
         imgCount++;
@@ -673,11 +689,24 @@ export const CustomerAnalyticsView: React.FC = () => {
           if (clean) issueMap.set(clean, (issueMap.get(clean) || 0) + 1);
         }
       }
+      if (Array.isArray(f.expected_features)) {
+        for (const feat of f.expected_features) {
+          const clean = String(feat).trim();
+          if (clean) featureMap.set(clean, (featureMap.get(clean) || 0) + 1);
+        }
+      }
     }
 
     const topIssues = Array.from(issueMap.entries())
       .map(([tag, count]) => ({ tag, count }))
       .sort((a, b) => b.count - a.count);
+
+    const topExpectedFeatures = Array.from(featureMap.entries())
+      .map(([feature, count]) => ({ feature, count }))
+      .sort((a, b) => b.count - a.count);
+
+    const totalLikedVotes = likedYes + likedNo;
+    const totalDecisionVotes = decisionYes + decisionSomewhat + decisionNo;
 
     return {
       feedbackBySession: bySession,
@@ -687,7 +716,15 @@ export const CustomerAnalyticsView: React.FC = () => {
         avgExperienceRating: expCount > 0 ? (expSum / expCount).toFixed(1) : '—',
         imageRatingsCount: imgCount,
         experienceRatingsCount: expCount,
-        topIssues
+        likedYes,
+        likedNo,
+        likedPct: totalLikedVotes > 0 ? `${Math.round((likedYes / totalLikedVotes) * 100)}%` : '—',
+        decisionYes,
+        decisionSomewhat,
+        decisionNo,
+        decisionYesPct: totalDecisionVotes > 0 ? `${Math.round((decisionYes / totalDecisionVotes) * 100)}%` : '—',
+        topIssues,
+        topExpectedFeatures
       }
     };
   }, [feedbackRows]);
@@ -711,9 +748,12 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Models Explored',
       'Visualizations',
       'Downloads',
+      'Liked Visualization',
       'Image Rating (1-5)',
       'Experience Rating (1-5)',
-      'Problems Reported',
+      'Problems Noticed',
+      'Features Expected',
+      'Helped Furniture Decision',
       'Customer Review'
     ];
 
@@ -723,13 +763,27 @@ export const CustomerAnalyticsView: React.FC = () => {
       const empName = s.employee_name || resolved?.name || (empCode ? `Staff #${empCode}` : '');
       const empLoc = s.employee_location || resolved?.location || '';
       const { dateStr, timeStr } = formatSessionDateTime(s.last_active_at || s.created_at);
-      const sessFb = feedbackBySession.get(s.session_id) || [];
+      const sessPhone = s.customer_phone ? String(s.customer_phone).replace(/\D/g, '').slice(-10) : '';
+      const sessFb = (feedbackBySession.get(s.session_id) || []).filter((f) => {
+        if (!sessPhone || !f.customer_phone) return true;
+        return String(f.customer_phone).replace(/\D/g, '').slice(-10) === sessPhone;
+      });
       const latestFb = sessFb[0];
+      const likedLabel =
+        latestFb?.satisfied === true ? 'Yes' : latestFb?.satisfied === false ? 'No' : '';
       const issuesCombined = Array.from(
         new Set(
           sessFb.flatMap((f) => [
             ...(Array.isArray(f.issue_tags) ? f.issue_tags : []),
             ...(f.problem_description ? [f.problem_description] : [])
+          ])
+        )
+      ).join(' | ').replace(/"/g, '""');
+      const featuresCombined = Array.from(
+        new Set(
+          sessFb.flatMap((f) => [
+            ...(Array.isArray(f.expected_features) ? f.expected_features : []),
+            ...(f.feature_request_note ? [f.feature_request_note] : [])
           ])
         )
       ).join(' | ').replace(/"/g, '""');
@@ -754,9 +808,12 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${(s.models_viewed || []).join(', ')}"`,
         s.visualizations_count || 0,
         s.downloads_count || 0,
+        `"${likedLabel}"`,
         latestFb?.image_rating ?? '',
         latestFb?.experience_rating ?? '',
         `"${issuesCombined}"`,
+        `"${featuresCombined}"`,
+        `"${latestFb?.helped_decision || ''}"`,
         `"${reviewsCombined}"`
       ];
     });
@@ -1055,14 +1112,23 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 inline-flex items-center gap-1.5">
+              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Liked: {feedbackStats.likedPct}</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.likedYes}✓/{feedbackStats.likedNo}✕)</span>
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-900 inline-flex items-center gap-1.5">
+              <span>Helped Decide: {feedbackStats.decisionYesPct}</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.decisionYes}Y/{feedbackStats.decisionSomewhat}S/{feedbackStats.decisionNo}N)</span>
+            </span>
             <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 inline-flex items-center gap-1.5">
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-              <span>Image Avg: {feedbackStats.avgImageRating} / 5</span>
+              <span>Image: {feedbackStats.avgImageRating} / 5</span>
               <span className="text-[10px] font-mono opacity-75">({feedbackStats.imageRatingsCount})</span>
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-[#F5F1FA] border border-[#DCD2EE] text-xs font-semibold text-[#433487] inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#433487]" />
-              <span>Experience Avg: {feedbackStats.avgExperienceRating} / 5</span>
+              <span>Exp: {feedbackStats.avgExperienceRating} / 5</span>
               <span className="text-[10px] font-mono opacity-75">({feedbackStats.experienceRatingsCount})</span>
             </span>
           </div>
@@ -1072,7 +1138,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
           <div className="flex items-center gap-2 flex-wrap bg-[#FFF8F6] border border-[#F8CEC6] rounded-lg px-3 py-2">
             <span className="text-[10px] font-bold text-[#B93D2D] uppercase tracking-wider inline-flex items-center gap-1">
               <AlertTriangle className="w-3 h-3" />
-              Top Problems Reported:
+              Problems Noticed:
             </span>
             {feedbackStats.topIssues.map((it) => (
               <span
@@ -1080,6 +1146,23 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                 className="text-[11px] bg-white border border-[#F8CEC6] text-[#8F1D2C] px-2 py-0.5 rounded-full font-medium"
               >
                 {it.tag} <strong className="font-mono">({it.count})</strong>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {feedbackStats.topExpectedFeatures.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap bg-[#F5F1FA] border border-[#DCD2EE] rounded-lg px-3 py-2">
+            <span className="text-[10px] font-bold text-[#433487] uppercase tracking-wider inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3" />
+              Features Customers Expect:
+            </span>
+            {feedbackStats.topExpectedFeatures.map((ft) => (
+              <span
+                key={ft.feature}
+                className="text-[11px] bg-white border border-[#DCD2EE] text-[#241B4C] px-2 py-0.5 rounded-full font-medium"
+              >
+                {ft.feature} <strong className="font-mono">({ft.count})</strong>
               </span>
             ))}
           </div>
@@ -1108,10 +1191,24 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                    <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                       {fb.product_name && (
                         <span className="bg-white border border-[#E6DFF2] px-1.5 py-0.5 rounded text-[#433487] font-medium">
                           {fb.product_name}
+                        </span>
+                      )}
+                      {typeof fb.satisfied === 'boolean' && (
+                        <span className={`px-1.5 py-0.5 rounded font-mono font-bold border ${
+                          fb.satisfied
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                        }`}>
+                          {fb.satisfied ? 'Liked: Yes' : 'Liked: No'}
+                        </span>
+                      )}
+                      {fb.helped_decision && (
+                        <span className="bg-blue-50 border border-blue-200 text-blue-800 px-1.5 py-0.5 rounded font-mono font-bold capitalize">
+                          Decision: {fb.helped_decision}
                         </span>
                       )}
                       {fb.image_rating ? (
@@ -1139,6 +1236,22 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                     {fb.problem_description && (
                       <p className="text-[11px] text-[#8F1D2C] bg-white/80 border border-rose-100 rounded p-1.5">
                         <strong>Problem:</strong> {fb.problem_description}
+                      </p>
+                    )}
+
+                    {Array.isArray(fb.expected_features) && fb.expected_features.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {fb.expected_features.map((feat) => (
+                          <span key={feat} className="text-[10px] bg-[#F5F1FA] text-[#433487] border border-[#DCD2EE] px-1.5 py-0.2 rounded">
+                            + {feat}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {fb.feature_request_note && (
+                      <p className="text-[11px] text-[#433487] bg-white/80 border border-[#DCD2EE] rounded p-1.5">
+                        <strong>Expected Feature:</strong> {fb.feature_request_note}
                       </p>
                     )}
 
@@ -1780,19 +1893,37 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                   )}
                 </div>
 
-                {/* Section 3C: Customer Ratings, Problems & Reviews for this Session */}
+                {/* Section 3C: Customer Feedback (4 Core Questions & Ratings) for this Session */}
                 {(() => {
-                  const sessFeedback = feedbackBySession.get(s.session_id) || [];
+                  const sessPhone = s.customer_phone ? String(s.customer_phone).replace(/\D/g, '').slice(-10) : '';
+                  const sessFeedback = (feedbackBySession.get(s.session_id) || []).filter((fb) => {
+                    if (!sessPhone || !fb.customer_phone) return true;
+                    return String(fb.customer_phone).replace(/\D/g, '').slice(-10) === sessPhone;
+                  });
                   if (sessFeedback.length === 0) return null;
                   return (
                     <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2.5">
                       <span className="text-[10px] font-bold text-amber-900 uppercase tracking-wider font-mono flex items-center gap-1">
                         <MessageSquare className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Customer Ratings &amp; Review ({sessFeedback.length})</span>
+                        <span>Customer Feedback &amp; Ratings ({sessFeedback.length})</span>
                       </span>
                       {sessFeedback.map((fb, idx) => (
                         <div key={fb.id || idx} className="bg-white rounded-lg border border-amber-200/80 p-2.5 space-y-1.5 text-xs">
                           <div className="flex items-center gap-2 flex-wrap">
+                            {typeof fb.satisfied === 'boolean' && (
+                              <span className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold border ${
+                                fb.satisfied
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  : 'bg-rose-50 border-rose-200 text-rose-800'
+                              }`}>
+                                Liked: {fb.satisfied ? 'Yes' : 'No'}
+                              </span>
+                            )}
+                            {fb.helped_decision && (
+                              <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-800 font-mono text-[11px] font-bold capitalize">
+                                Helped Decide: {fb.helped_decision}
+                              </span>
+                            )}
                             {fb.image_rating ? (
                               <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold">
                                 Image: {fb.image_rating}★ / 5
@@ -1815,7 +1946,21 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                           )}
                           {fb.problem_description && (
                             <p className="text-[11px] text-[#8F1D2C]">
-                              <strong>Issue:</strong> {fb.problem_description}
+                              <strong>Problem Noticed:</strong> {fb.problem_description}
+                            </p>
+                          )}
+                          {Array.isArray(fb.expected_features) && fb.expected_features.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {fb.expected_features.map((feat) => (
+                                <span key={feat} className="text-[10px] bg-[#F5F1FA] text-[#433487] border border-[#DCD2EE] px-1.5 py-0.5 rounded">
+                                  + {feat}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {fb.feature_request_note && (
+                            <p className="text-[11px] text-[#433487]">
+                              <strong>Expected Feature:</strong> {fb.feature_request_note}
                             </p>
                           )}
                           {fb.review_text && (

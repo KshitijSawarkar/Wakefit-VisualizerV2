@@ -67,7 +67,7 @@ export const ResultViewer: React.FC = () => {
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [whatsAppSuccessMessage, setWhatsAppSuccessMessage] = useState<string | null>(null);
 
-  // Customer Satisfaction, Ratings & Review State
+  // Customer Feedback State (4 Core Questions + Ratings)
   const [satisfactionStatus, setSatisfactionStatus] = useState<'unanswered' | 'yes' | 'no' | 'submitted'>('unanswered');
   const [customerRequirement, setCustomerRequirement] = useState('');
   const [isRegenerating, setIsRegenerating] = useState(false);
@@ -75,6 +75,9 @@ export const ResultViewer: React.FC = () => {
   const [experienceRating, setExperienceRating] = useState<number>(0);
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
   const [problemDescription, setProblemDescription] = useState('');
+  const [selectedExpectedFeatures, setSelectedExpectedFeatures] = useState<string[]>([]);
+  const [featureRequestNote, setFeatureRequestNote] = useState('');
+  const [helpedDecision, setHelpedDecision] = useState<'yes' | 'somewhat' | 'no' | null>(null);
   const [reviewText, setReviewText] = useState('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -86,6 +89,9 @@ export const ResultViewer: React.FC = () => {
     setExperienceRating(0);
     setSelectedIssues([]);
     setProblemDescription('');
+    setSelectedExpectedFeatures([]);
+    setFeatureRequestNote('');
+    setHelpedDecision(null);
     setReviewText('');
     setFeedbackError(null);
   }, [result?.resultImageUrl]);
@@ -96,7 +102,17 @@ export const ResultViewer: React.FC = () => {
     'Room altered too much',
     'Wrong placement',
     'Unrealistic lighting / shadows',
-    'Slow generation'
+    'Slow generation',
+    'Photo upload friction'
+  ];
+
+  const EXPECTED_FEATURE_OPTIONS = [
+    'Place multiple items together',
+    'Compare 2 options side-by-side',
+    'Flip / rotate L-shape',
+    'QR upload from customer phone',
+    'Live price, EMI & delivery',
+    'Change wall / floor color'
   ];
 
   const toggleIssueTag = (tag: string) => {
@@ -105,23 +121,14 @@ export const ResultViewer: React.FC = () => {
     );
   };
 
+  const toggleExpectedFeature = (feat: string) => {
+    setSelectedExpectedFeatures((prev) =>
+      prev.includes(feat) ? prev.filter((f) => f !== feat) : [...prev, feat]
+    );
+  };
+
   const handleSubmitRatingsAndReview = async (explicitSatisfied?: boolean) => {
-    const hasAnyInput =
-      imageRating > 0 ||
-      experienceRating > 0 ||
-      selectedIssues.length > 0 ||
-      problemDescription.trim().length > 0 ||
-      reviewText.trim().length > 0;
-
-    if (!hasAnyInput) {
-      setFeedbackError('Please select a star rating or add feedback before submitting.');
-      return;
-    }
-
-    setIsSubmittingFeedback(true);
-    setFeedbackError(null);
-
-    const satisfiedVal =
+    const resolvedSatisfied =
       typeof explicitSatisfied === 'boolean'
         ? explicitSatisfied
         : satisfactionStatus === 'yes'
@@ -129,6 +136,25 @@ export const ResultViewer: React.FC = () => {
           : satisfactionStatus === 'no'
             ? false
             : null;
+
+    const hasAnyInput =
+      resolvedSatisfied !== null ||
+      imageRating > 0 ||
+      experienceRating > 0 ||
+      selectedIssues.length > 0 ||
+      problemDescription.trim().length > 0 ||
+      selectedExpectedFeatures.length > 0 ||
+      featureRequestNote.trim().length > 0 ||
+      helpedDecision !== null ||
+      reviewText.trim().length > 0;
+
+    if (!hasAnyInput) {
+      setFeedbackError('Please answer at least one feedback question or rating before submitting.');
+      return;
+    }
+
+    setIsSubmittingFeedback(true);
+    setFeedbackError(null);
 
     const payload = {
       sessionId: analyticsTracker.getSessionId(),
@@ -139,11 +165,14 @@ export const ResultViewer: React.FC = () => {
       mode,
       productName: selectedSofa?.name,
       productSku: selectedSofa?.selectedVariant?.sku || selectedSofa?.sku,
-      satisfied: satisfiedVal,
+      satisfied: resolvedSatisfied,
       imageRating: imageRating > 0 ? imageRating : undefined,
       experienceRating: experienceRating > 0 ? experienceRating : undefined,
       issueTags: selectedIssues,
-      problemDescription: problemDescription.trim() || undefined,
+      problemDescription: (problemDescription.trim() || customerRequirement.trim()) || undefined,
+      expectedFeatures: selectedExpectedFeatures,
+      featureRequestNote: featureRequestNote.trim() || undefined,
+      helpedDecision: helpedDecision || undefined,
       reviewText: reviewText.trim() || undefined,
       isMock: Boolean(result?.isMock)
     };
@@ -166,6 +195,9 @@ export const ResultViewer: React.FC = () => {
           experience_rating: payload.experienceRating ?? null,
           issue_tags: payload.issueTags,
           problem_description: payload.problemDescription ?? null,
+          expected_features: payload.expectedFeatures,
+          feature_request_note: payload.featureRequestNote ?? null,
+          helped_decision: payload.helpedDecision ?? null,
           review_text: payload.reviewText ?? null,
           created_at: new Date().toISOString()
         });
@@ -183,10 +215,14 @@ export const ResultViewer: React.FC = () => {
 
     try {
       analyticsTracker.trackEvent('customer_review_submitted', 'feedback', selectedSofa?.name || mode, {
+        satisfied: resolvedSatisfied,
         image_rating: imageRating || null,
         experience_rating: experienceRating || null,
         issue_tags: selectedIssues,
-        problem_description: problemDescription.trim() || null,
+        problem_description: payload.problemDescription || null,
+        expected_features: selectedExpectedFeatures,
+        feature_request_note: payload.featureRequestNote || null,
+        helped_decision: helpedDecision || null,
         review_text: reviewText.trim() || null
       });
     } catch { }
@@ -680,9 +716,9 @@ export const ResultViewer: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
         {/* LEFT COLUMN (7 cols): Satisfaction Feedback + Spatial Fit & Dimensions */}
         <div className="lg:col-span-7 flex flex-col gap-3">
-          {/* SATISFACTION, RATINGS & REVIEW CARD */}
+          {/* CUSTOMER FEEDBACK CARD (4 Core Questions + Star Ratings) */}
           <section
-            aria-label="Customer Satisfaction and Ratings Feedback"
+            aria-label="Customer Feedback Questions"
             className="w-full"
           >
             {satisfactionStatus === 'unanswered' && (
@@ -694,10 +730,10 @@ export const ResultViewer: React.FC = () => {
                     </div>
                     <div>
                       <h4 className="text-xs sm:text-sm font-bold text-[#241B4C]">
-                        Are you satisfied with this room visualization?
+                        1. Did the customer like this visualization?
                       </h4>
                       <p className="text-[11px] text-[#6B6287]">
-                        Rate the generated image, your experience, or tell us what to adjust.
+                        Share quick feedback on quality, issues noticed, expected features &amp; buying decision.
                       </p>
                     </div>
                   </div>
@@ -710,7 +746,7 @@ export const ResultViewer: React.FC = () => {
                         analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'yes');
                       }}
                       className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 touch-manipulation"
-                      title="Yes, I am satisfied — rate image & experience"
+                      title="Yes — customer liked the visualization"
                     >
                       <ThumbsUp className="w-3.5 h-3.5" />
                       <span>Yes</span>
@@ -723,7 +759,7 @@ export const ResultViewer: React.FC = () => {
                         analyticsTracker.trackEvent('satisfaction_feedback', 'feedback', 'no');
                       }}
                       className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-[#F5F1FA] border border-[#DCD2EE] text-[#241B4C] flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 touch-manipulation"
-                      title="No, I had an issue or want to regenerate"
+                      title="No — report issues or regenerate"
                     >
                       <ThumbsDown className="w-3.5 h-3.5 text-[#6B6287]" />
                       <span>No</span>
@@ -733,36 +769,56 @@ export const ResultViewer: React.FC = () => {
               </div>
             )}
 
-            {satisfactionStatus === 'yes' && (
-              <div className="w-full rounded-xl border border-[#DCD2EE] bg-gradient-to-b from-[#FAF8F5] to-white p-3.5 sm:p-4 shadow-2xs transition-all space-y-3 animate-in fade-in duration-200">
+            {(satisfactionStatus === 'yes' || satisfactionStatus === 'no') && (
+              <div className={`w-full rounded-xl border p-3.5 sm:p-4 shadow-2xs transition-all space-y-3 animate-in fade-in duration-200 ${
+                satisfactionStatus === 'no'
+                  ? 'border-amber-300 bg-gradient-to-b from-amber-50/70 via-white to-amber-50/20'
+                  : 'border-[#DCD2EE] bg-gradient-to-b from-[#FAF8F5] to-white'
+              }`}>
                 <div className="flex items-start justify-between gap-2 border-b border-[#EFEAF7] pb-2.5">
                   <div className="flex items-center gap-2.5">
-                    <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                    {satisfactionStatus === 'yes' ? (
+                      <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <RefreshCw className="w-5 h-5 text-amber-600 shrink-0" />
+                    )}
                     <div>
                       <h4 className="text-xs sm:text-sm font-bold text-[#241B4C]">
-                        Glad you liked it! Quick rating &amp; review
+                        {satisfactionStatus === 'yes'
+                          ? 'Liked the visualization! Quick 4-question feedback'
+                          : 'Needs adjustment — report problems or regenerate'}
                       </h4>
                       <p className="text-[11px] text-[#6B6287]">
-                        Helps Wakefit improve realism — takes 5 seconds (review is optional).
+                        Helps Wakefit upgrade the visualizer based on real customer sessions.
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSatisfactionStatus('unanswered')}
-                    className="text-[11px] font-medium text-[#6B6287] hover:text-[#433487] underline cursor-pointer shrink-0"
-                  >
-                    Back
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSatisfactionStatus(satisfactionStatus === 'yes' ? 'no' : 'yes')}
+                      className="text-[11px] font-semibold text-[#433487] hover:underline cursor-pointer"
+                    >
+                      Switch to {satisfactionStatus === 'yes' ? 'No' : 'Yes'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSatisfactionStatus('unanswered')}
+                      className="p-1 text-[#6B6287] hover:text-[#241B4C] rounded cursor-pointer"
+                      aria-label="Close feedback form"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
-                {/* Dual 5-Star Ratings */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex flex-col gap-1.5">
+                {/* Star Ratings */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[#241B4C]">
-                      Rate the Visualized Image
+                      Rate Visualized Image
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
                           key={star}
@@ -771,28 +827,20 @@ export const ResultViewer: React.FC = () => {
                           aria-label={`Rate visualized image ${star} out of 5`}
                           className="p-0.5 transition-transform hover:scale-110 cursor-pointer"
                         >
-                          <Star
-                            className={`w-5 h-5 ${
-                              star <= imageRating
-                                ? 'text-amber-400 fill-amber-400'
-                                : 'text-[#D6CEE6] hover:text-amber-300'
-                            }`}
-                          />
+                          <Star className={`w-4 h-4 ${star <= imageRating ? 'text-amber-400 fill-amber-400' : 'text-[#D6CEE6]'}`} />
                         </button>
                       ))}
                       {imageRating > 0 && (
-                        <span className="ml-1.5 text-[11px] font-mono font-bold text-[#433487]">
-                          {imageRating}/5
-                        </span>
+                        <span className="ml-1 text-[10px] font-mono font-bold text-[#433487]">{imageRating}/5</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex flex-col gap-1.5">
+                  <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[#241B4C]">
-                      Rate the Experience
+                      Rate Experience
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
                           key={star}
@@ -801,28 +849,20 @@ export const ResultViewer: React.FC = () => {
                           aria-label={`Rate experience ${star} out of 5`}
                           className="p-0.5 transition-transform hover:scale-110 cursor-pointer"
                         >
-                          <Star
-                            className={`w-5 h-5 ${
-                              star <= experienceRating
-                                ? 'text-amber-400 fill-amber-400'
-                                : 'text-[#D6CEE6] hover:text-amber-300'
-                            }`}
-                          />
+                          <Star className={`w-4 h-4 ${star <= experienceRating ? 'text-amber-400 fill-amber-400' : 'text-[#D6CEE6]'}`} />
                         </button>
                       ))}
                       {experienceRating > 0 && (
-                        <span className="ml-1.5 text-[11px] font-mono font-bold text-[#433487]">
-                          {experienceRating}/5
-                        </span>
+                        <span className="ml-1 text-[10px] font-mono font-bold text-[#433487]">{experienceRating}/5</span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Optional Problem Tags & Description */}
+                {/* Q2: What problems did they notice? */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-[#4A4266] block">
-                    Faced any issue? <span className="text-[#8E84AD] font-normal">(Optional)</span>
+                  <span className="text-[11px] font-bold text-[#241B4C] block">
+                    2. What problems did they notice? <span className="text-[#8E84AD] font-normal">(Optional)</span>
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {ISSUE_TAG_OPTIONS.map((tag) => {
@@ -831,11 +871,16 @@ export const ResultViewer: React.FC = () => {
                         <button
                           key={tag}
                           type="button"
-                          onClick={() => toggleIssueTag(tag)}
+                          onClick={() => {
+                            toggleIssueTag(tag);
+                            if (satisfactionStatus === 'no' && !active && !customerRequirement.includes(tag)) {
+                              setCustomerRequirement((prev) => (prev ? `${prev}, ${tag}` : tag));
+                            }
+                          }}
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${
                             active
-                              ? 'bg-[#433487] text-white border-[#433487]'
-                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
+                              ? 'bg-[#D24B39] text-white border-[#D24B39]'
+                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
                           }`}
                         >
                           {tag}
@@ -845,26 +890,100 @@ export const ResultViewer: React.FC = () => {
                   </div>
                   <input
                     type="text"
-                    value={problemDescription}
-                    onChange={(e) => setProblemDescription(e.target.value)}
-                    placeholder="Optional: Briefly describe any problem you faced..."
+                    value={satisfactionStatus === 'no' ? customerRequirement : problemDescription}
+                    onChange={(e) => {
+                      setProblemDescription(e.target.value);
+                      if (satisfactionStatus === 'no') setCustomerRequirement(e.target.value);
+                    }}
+                    placeholder={
+                      satisfactionStatus === 'no'
+                        ? 'Describe the problem or adjustments needed (required to regenerate)...'
+                        : 'Optional: Describe any problem noticed...'
+                    }
                     className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
                   />
+                </div>
+
+                {/* Q3: What features are they expecting? */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-[#241B4C] block">
+                    3. What features are they expecting? <span className="text-[#8E84AD] font-normal">(Optional)</span>
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EXPECTED_FEATURE_OPTIONS.map((feat) => {
+                      const active = selectedExpectedFeatures.includes(feat);
+                      return (
+                        <button
+                          key={feat}
+                          type="button"
+                          onClick={() => toggleExpectedFeature(feat)}
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#433487] text-white border-[#433487]'
+                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
+                          }`}
+                        >
+                          {feat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={featureRequestNote}
+                    onChange={(e) => setFeatureRequestNote(e.target.value)}
+                    placeholder="Optional: Any specific feature the customer asked for..."
+                    className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
+                  />
+                </div>
+
+                {/* Q4: Did the application help them make a furniture decision? */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-[#241B4C] block">
+                    4. Did the application help make a furniture decision?
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'yes' as const, label: 'Yes, helped decide' },
+                      { id: 'somewhat' as const, label: 'Somewhat' },
+                      { id: 'no' as const, label: "No, didn't help" }
+                    ].map((opt) => {
+                      const active = helpedDecision === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => { setHelpedDecision(opt.id); setFeedbackError(null); }}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer text-center ${
+                            active
+                              ? opt.id === 'yes'
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                : opt.id === 'somewhat'
+                                  ? 'bg-[#433487] text-white border-[#433487] shadow-2xs'
+                                  : 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
+                              : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Optional Customer Review */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-[#4A4266] flex items-center gap-1">
                     <MessageSquare className="w-3 h-3 text-[#433487]" />
-                    <span>Add a Review</span>
+                    <span>Additional Review</span>
                     <span className="text-[#8E84AD] font-normal">(Optional)</span>
                   </label>
-                  <textarea
-                    rows={2}
+                  <input
+                    type="text"
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
-                    placeholder="Optional: Share how realistic the furniture looked or how the preview helped you..."
-                    className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487] resize-y"
+                    placeholder="Optional: Any extra review or customer remark..."
+                    className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
                   />
                 </div>
 
@@ -872,11 +991,36 @@ export const ResultViewer: React.FC = () => {
                   <p className="text-[11px] text-[#D24B39] font-medium">{feedbackError}</p>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-0.5">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                  {satisfactionStatus === 'no' && (
+                    <button
+                      type="button"
+                      disabled={!customerRequirement.trim() || isRegenerating}
+                      onClick={async () => {
+                        if (
+                          imageRating > 0 ||
+                          experienceRating > 0 ||
+                          selectedIssues.length > 0 ||
+                          selectedExpectedFeatures.length > 0 ||
+                          featureRequestNote.trim() ||
+                          helpedDecision !== null ||
+                          reviewText.trim()
+                        ) {
+                          handleSubmitRatingsAndReview(false).catch(() => {});
+                        }
+                        await handleRegenerateWithRequirement();
+                      }}
+                      className="px-4 py-1.5 rounded-full text-xs font-bold text-[#433487] bg-white hover:bg-[#F5F1FA] border border-[#DCD2EE] flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
+                      <span>{isRegenerating ? 'Regenerating...' : 'Regenerate Image'}</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     disabled={isSubmittingFeedback}
-                    onClick={() => handleSubmitRatingsAndReview(true)}
+                    onClick={() => handleSubmitRatingsAndReview(satisfactionStatus === 'yes')}
                     className="px-4 py-1.5 rounded-full text-xs font-bold text-white bg-[#433487] hover:bg-[#332163] transition-all cursor-pointer shadow-xs disabled:opacity-50"
                   >
                     {isSubmittingFeedback ? 'Saving...' : 'Submit Feedback'}
@@ -903,9 +1047,14 @@ export const ResultViewer: React.FC = () => {
                             Experience: {experienceRating}★
                           </span>
                         )}
+                        {helpedDecision && (
+                          <span className="text-[10px] font-mono bg-white/80 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded capitalize">
+                            Decision: {helpedDecision}
+                          </span>
+                        )}
                       </h4>
                       <p className="text-[11px] text-emerald-800">
-                        Your rating and feedback have been saved. You can download or share your design anytime.
+                        All responses have been saved to Wakefit Analytics.
                       </p>
                     </div>
                   </div>
@@ -917,162 +1066,6 @@ export const ResultViewer: React.FC = () => {
                   >
                     Edit
                   </button>
-                </div>
-              </div>
-            )}
-
-            {satisfactionStatus === 'no' && (
-              <div className="w-full rounded-xl border border-amber-300 bg-gradient-to-b from-amber-50/80 via-white to-amber-50/30 p-3.5 sm:p-4 shadow-sm transition-all space-y-3 animate-in fade-in zoom-in-98 duration-200">
-                <div className="flex items-start justify-between gap-2 border-b border-amber-200/80 pb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-700 shrink-0">
-                      <RefreshCw className="w-4 h-4 text-amber-600" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-bold text-amber-950">
-                        Tell us what went wrong or how to regenerate
-                      </h4>
-                      <p className="text-[11px] text-amber-800">
-                        Rate what happened or describe adjustments to regenerate your room.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setSatisfactionStatus('unanswered')}
-                    className="text-amber-700 hover:text-amber-950 p-1 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
-                    title="Cancel and close form"
-                    aria-label="Close feedback form"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Quick Ratings even when reporting an issue */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="bg-white rounded-lg border border-amber-200 p-2 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#241B4C]">Image Rating:</span>
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => setImageRating(star)}
-                          aria-label={`Rate image ${star} stars`}
-                          className="p-0.5 cursor-pointer"
-                        >
-                          <Star className={`w-4 h-4 ${star <= imageRating ? 'text-amber-400 fill-amber-400' : 'text-neutral-300'}`} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="bg-white rounded-lg border border-amber-200 p-2 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#241B4C]">Experience Rating:</span>
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => setExperienceRating(star)}
-                          aria-label={`Rate experience ${star} stars`}
-                          className="p-0.5 cursor-pointer"
-                        >
-                          <Star className={`w-4 h-4 ${star <= experienceRating ? 'text-amber-400 fill-amber-400' : 'text-neutral-300'}`} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {ISSUE_TAG_OPTIONS.map((tag) => {
-                    const active = selectedIssues.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => {
-                          toggleIssueTag(tag);
-                          if (!active && !customerRequirement.includes(tag)) {
-                            setCustomerRequirement((prev) => (prev ? `${prev}, ${tag}` : tag));
-                          }
-                        }}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-amber-700 text-white border-amber-700'
-                            : 'bg-white hover:bg-amber-100 border-amber-200 text-amber-950'
-                        }`}
-                      >
-                        {tag}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <textarea
-                  id="customer-requirement-input"
-                  rows={2}
-                  value={customerRequirement}
-                  onChange={(e) => {
-                    setCustomerRequirement(e.target.value);
-                    setProblemDescription(e.target.value);
-                  }}
-                  placeholder="Optional: Describe the issue or adjustments needed (e.g. Shift sofa slightly left, match fabric shade...)"
-                  className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs text-[#171717] placeholder:text-[#8f8f8f] focus:outline-none focus:ring-2 focus:ring-[#433487] resize-y"
-                />
-
-                <input
-                  type="text"
-                  value={reviewText}
-                  onChange={(e) => setReviewText(e.target.value)}
-                  placeholder="Optional: Additional review or overall feedback..."
-                  className="w-full px-3 py-1.5 rounded-lg border border-amber-200 bg-white text-xs text-[#171717] placeholder:text-[#8f8f8f] focus:outline-none focus:border-[#433487]"
-                />
-
-                {feedbackError && (
-                  <p className="text-[11px] text-[#D24B39] font-medium">{feedbackError}</p>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSatisfactionStatus('unanswered')}
-                    className="text-xs text-[#8f8f8f] hover:text-[#171717] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isSubmittingFeedback}
-                      onClick={() => {
-                        if (!problemDescription.trim() && customerRequirement.trim()) {
-                          setProblemDescription(customerRequirement.trim());
-                        }
-                        handleSubmitRatingsAndReview(false);
-                      }}
-                      className="px-3 py-1.5 rounded-full text-xs font-semibold text-[#433487] bg-white hover:bg-[#F5F1FA] border border-[#DCD2EE] transition-all cursor-pointer"
-                    >
-                      Save Feedback Only
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={!customerRequirement.trim() || isRegenerating}
-                      onClick={async () => {
-                        if (imageRating > 0 || experienceRating > 0 || selectedIssues.length > 0 || reviewText.trim()) {
-                          handleSubmitRatingsAndReview(false).catch(() => {});
-                        }
-                        await handleRegenerateWithRequirement();
-                      }}
-                      className="px-4 py-1.5 rounded-full text-xs font-bold text-white flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-[#433487] hover:bg-[#332163]"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
-                      <span>{isRegenerating ? 'Regenerating...' : 'Regenerate Image'}</span>
-                    </button>
-                  </div>
                 </div>
               </div>
             )}

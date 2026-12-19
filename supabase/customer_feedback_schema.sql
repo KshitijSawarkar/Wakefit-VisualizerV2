@@ -1,9 +1,9 @@
 -- =========================================================================
--- WAKEFIT CUSTOMER VISUALIZER RATINGS, PROBLEM REPORTS & REVIEWS
--- Stores Image Rating (1-5), Experience Rating (1-5), Problem Tags/Description,
--- and Optional Customer Review per visualization session.
--- Run once in your Supabase SQL Editor:
--- https://supabase.com/dashboard/project/azdbeijixoihiswcjozq/sql/new
+-- WAKEFIT CUSTOMER VISUALIZER FEEDBACK SCHEMA (4 CORE QUESTIONS + RATINGS)
+-- 1. Did the customer like the visualization? (satisfied + image_rating)
+-- 2. What problems did they notice? (issue_tags + problem_description)
+-- 3. What features are they expecting? (expected_features + feature_request_note)
+-- 4. Did the application help them make a furniture decision? (helped_decision)
 -- =========================================================================
 
 CREATE TABLE IF NOT EXISTS customer_feedback (
@@ -21,10 +21,18 @@ CREATE TABLE IF NOT EXISTS customer_feedback (
     experience_rating SMALLINT CHECK (experience_rating BETWEEN 1 AND 5),
     issue_tags JSONB DEFAULT '[]'::jsonb,
     problem_description TEXT,
+    expected_features JSONB DEFAULT '[]'::jsonb,
+    feature_request_note TEXT,
+    helped_decision VARCHAR(30),
     review_text TEXT,
     is_mock BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE customer_feedback
+  ADD COLUMN IF NOT EXISTS expected_features JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS feature_request_note TEXT,
+  ADD COLUMN IF NOT EXISTS helped_decision VARCHAR(30);
 
 CREATE INDEX IF NOT EXISTS idx_customer_feedback_session
     ON customer_feedback(session_id, created_at DESC);
