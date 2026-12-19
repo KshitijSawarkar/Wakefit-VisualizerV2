@@ -750,7 +750,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Downloads',
       'Liked Visualization',
       'Image Rating (1-5)',
-      'Experience Rating (1-5)',
+      'Application Helpfulness (1-5)',
       'Problems Noticed',
       'Features Expected',
       'Helped Furniture Decision',
@@ -1107,7 +1107,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
               <span>Customer Ratings, Problems &amp; Reviews</span>
             </h3>
             <p className="text-[11px] text-[#6B6287]">
-              Direct customer scores on Visualized Image Realism, Overall Experience, and reported issues
+              Direct customer scores on Visualized Image Realism, Application Helpfulness, and reported issues
             </p>
           </div>
 
@@ -1128,7 +1128,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-[#F5F1FA] border border-[#DCD2EE] text-xs font-semibold text-[#433487] inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#433487]" />
-              <span>Exp: {feedbackStats.avgExperienceRating} / 5</span>
+              <span>Helpful: {feedbackStats.avgExperienceRating} / 5</span>
               <span className="text-[10px] font-mono opacity-75">({feedbackStats.experienceRatingsCount})</span>
             </span>
           </div>
@@ -1218,7 +1218,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       ) : null}
                       {fb.experience_rating ? (
                         <span className="bg-[#F5F1FA] border border-[#DCD2EE] text-[#433487] px-1.5 py-0.5 rounded font-mono font-bold">
-                          Exp: {fb.experience_rating}★
+                          Helpful: {fb.experience_rating}★
                         </span>
                       ) : null}
                     </div>
@@ -1931,7 +1931,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                             ) : null}
                             {fb.experience_rating ? (
                               <span className="px-2 py-0.5 rounded bg-[#F5F1FA] border border-[#DCD2EE] text-[#433487] font-mono text-[11px] font-bold">
-                                Experience: {fb.experience_rating}★ / 5
+                                Helpful: {fb.experience_rating}★ / 5
                               </span>
                             ) : null}
                           </div>

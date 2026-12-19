@@ -770,11 +770,10 @@ export const ResultViewer: React.FC = () => {
             )}
 
             {(satisfactionStatus === 'yes' || satisfactionStatus === 'no') && (
-              <div className={`w-full rounded-xl border p-3.5 sm:p-4 shadow-2xs transition-all space-y-3 animate-in fade-in duration-200 ${
-                satisfactionStatus === 'no'
+              <div className={`w-full rounded-xl border p-3.5 sm:p-4 shadow-2xs transition-all space-y-3 animate-in fade-in duration-200 ${satisfactionStatus === 'no'
                   ? 'border-amber-300 bg-gradient-to-b from-amber-50/70 via-white to-amber-50/20'
                   : 'border-[#DCD2EE] bg-gradient-to-b from-[#FAF8F5] to-white'
-              }`}>
+                }`}>
                 <div className="flex items-start justify-between gap-2 border-b border-[#EFEAF7] pb-2.5">
                   <div className="flex items-center gap-2.5">
                     {satisfactionStatus === 'yes' ? (
@@ -838,7 +837,7 @@ export const ResultViewer: React.FC = () => {
 
                   <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[#241B4C]">
-                      Rate Experience
+                      How helpful was the application?
                     </span>
                     <div className="flex items-center gap-0.5">
                       {[1, 2, 3, 4, 5].map((star) => (
@@ -846,7 +845,7 @@ export const ResultViewer: React.FC = () => {
                           key={star}
                           type="button"
                           onClick={() => { setExperienceRating(star); setFeedbackError(null); }}
-                          aria-label={`Rate experience ${star} out of 5`}
+                          aria-label={`Rate how helpful the application was ${star} out of 5`}
                           className="p-0.5 transition-transform hover:scale-110 cursor-pointer"
                         >
                           <Star className={`w-4 h-4 ${star <= experienceRating ? 'text-amber-400 fill-amber-400' : 'text-[#D6CEE6]'}`} />
@@ -877,11 +876,10 @@ export const ResultViewer: React.FC = () => {
                               setCustomerRequirement((prev) => (prev ? `${prev}, ${tag}` : tag));
                             }
                           }}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${
-                            active
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${active
                               ? 'bg-[#D24B39] text-white border-[#D24B39]'
                               : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
-                          }`}
+                            }`}
                         >
                           {tag}
                         </button>
@@ -917,11 +915,10 @@ export const ResultViewer: React.FC = () => {
                           key={feat}
                           type="button"
                           onClick={() => toggleExpectedFeature(feat)}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${
-                            active
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${active
                               ? 'bg-[#433487] text-white border-[#433487]'
                               : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
-                          }`}
+                            }`}
                         >
                           {feat}
                         </button>
@@ -954,15 +951,14 @@ export const ResultViewer: React.FC = () => {
                           key={opt.id}
                           type="button"
                           onClick={() => { setHelpedDecision(opt.id); setFeedbackError(null); }}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer text-center ${
-                            active
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer text-center ${active
                               ? opt.id === 'yes'
                                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
                                 : opt.id === 'somewhat'
                                   ? 'bg-[#433487] text-white border-[#433487] shadow-2xs'
                                   : 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
                               : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
-                          }`}
+                            }`}
                         >
                           {opt.label}
                         </button>
@@ -1006,7 +1002,7 @@ export const ResultViewer: React.FC = () => {
                           helpedDecision !== null ||
                           reviewText.trim()
                         ) {
-                          handleSubmitRatingsAndReview(false).catch(() => {});
+                          handleSubmitRatingsAndReview(false).catch(() => { });
                         }
                         await handleRegenerateWithRequirement();
                       }}
@@ -1044,7 +1040,7 @@ export const ResultViewer: React.FC = () => {
                         )}
                         {experienceRating > 0 && (
                           <span className="text-[10px] font-mono bg-white/80 text-[#433487] border border-[#DCD2EE] px-1.5 py-0.5 rounded">
-                            Experience: {experienceRating}★
+                            Helpful: {experienceRating}★
                           </span>
                         )}
                         {helpedDecision && (
