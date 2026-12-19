@@ -52,22 +52,34 @@ export async function onRequestPost(context) {
       return json({ success: false, error: 'sessionId is required' }, 400);
     }
 
+    const colorRating = normalizeRating(body.colorRating);
+    const fitRating = normalizeRating(body.fitRating);
     const imageRating = normalizeRating(body.imageRating);
-    const experienceRating = normalizeRating(body.experienceRating);
-    const likedTags = Array.isArray(body.likedTags)
-      ? body.likedTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 12)
-      : [];
-    const issueTags = Array.isArray(body.issueTags)
-      ? body.issueTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 15)
-      : [];
+    const staffRating = normalizeRating(body.staffRating);
+    const experienceRating = normalizeRating(body.experienceRating) ?? staffRating;
+
+    const cleanTagArray = (arr, max = 12) =>
+      Array.isArray(arr) ? arr.map((t) => String(t).trim()).filter(Boolean).slice(0, max) : [];
+
+    const colorLikedTags = cleanTagArray(body.colorLikedTags);
+    const colorDislikedTags = cleanTagArray(body.colorDislikedTags);
+    const fitLikedTags = cleanTagArray(body.fitLikedTags);
+    const fitDislikedTags = cleanTagArray(body.fitDislikedTags);
+
+    const likedTags = Array.from(new Set([...cleanTagArray(body.likedTags), ...colorLikedTags, ...fitLikedTags])).slice(0, 15);
+    const issueTags = Array.from(new Set([...cleanTagArray(body.issueTags, 15), ...colorDislikedTags, ...fitDislikedTags])).slice(0, 15);
     const problemDescription = body.problemDescription ? String(body.problemDescription).trim().slice(0, 1500) : null;
-    const expectedFeatures = Array.isArray(body.expectedFeatures)
-      ? body.expectedFeatures.map((t) => String(t).trim()).filter(Boolean).slice(0, 10)
-      : [];
-    const featureRequestNote = body.featureRequestNote ? String(body.featureRequestNote).trim().slice(0, 1500) : null;
+    const expectedFeatures = cleanTagArray(body.expectedFeatures, 10);
+    const rawExpectation = body.featureRequestNote ?? body.expectationIssues;
+    const featureRequestNote = rawExpectation ? String(rawExpectation).trim().slice(0, 1500) : null;
     const helpedDecision = normalizeHelpedDecision(body.helpedDecision);
-    const staffAssisted = typeof body.staffAssisted === 'boolean' ? body.staffAssisted : null;
-    const rawReview = body.reviewText ?? body.suggestions;
+    const staffAssisted =
+      typeof body.staffAssisted === 'boolean'
+        ? body.staffAssisted
+        : staffRating !== null
+          ? staffRating >= 4
+          : null;
+    const rawReview = body.reviewText ?? body.suggestions ?? rawExpectation;
     const reviewText = rawReview ? String(rawReview).trim().slice(0, 1500) : null;
     const satisfied =
       typeof body.satisfied === 'boolean'
@@ -77,7 +89,10 @@ export async function onRequestPost(context) {
           : null;
 
     if (
+      colorRating === null &&
+      fitRating === null &&
       imageRating === null &&
+      staffRating === null &&
       experienceRating === null &&
       likedTags.length === 0 &&
       issueTags.length === 0 &&
@@ -102,8 +117,15 @@ export async function onRequestPost(context) {
       product_name: body.productName ? String(body.productName).trim().slice(0, 150) : null,
       product_sku: body.productSku ? String(body.productSku).trim().slice(0, 100) : null,
       satisfied,
+      color_rating: colorRating,
+      fit_rating: fitRating,
       image_rating: imageRating,
+      staff_rating: staffRating,
       experience_rating: experienceRating,
+      color_liked_tags: colorLikedTags,
+      color_disliked_tags: colorDislikedTags,
+      fit_liked_tags: fitLikedTags,
+      fit_disliked_tags: fitDislikedTags,
       liked_tags: likedTags,
       issue_tags: issueTags,
       problem_description: problemDescription,
@@ -119,7 +141,7 @@ export async function onRequestPost(context) {
     let strippedColumns = false;
     try {
       let currentRow = { ...feedbackRow };
-      for (let attempt = 0; attempt < 10; attempt++) {
+      for (let attempt = 0; attempt < 18; attempt++) {
         const insertRes = await fetch(`${supabaseUrl}/rest/v1/customer_feedback`, {
           method: 'POST',
           headers: {
@@ -270,6 +292,13 @@ export async function onRequestGet(context) {
             const m = bestEv.metadata || {};
             return {
               ...fb,
+              color_rating: fb.color_rating ?? m.color_rating ?? null,
+              fit_rating: fb.fit_rating ?? m.fit_rating ?? null,
+              staff_rating: fb.staff_rating ?? m.staff_rating ?? null,
+              color_liked_tags: (Array.isArray(fb.color_liked_tags) && fb.color_liked_tags.length > 0) ? fb.color_liked_tags : (m.color_liked_tags || []),
+              color_disliked_tags: (Array.isArray(fb.color_disliked_tags) && fb.color_disliked_tags.length > 0) ? fb.color_disliked_tags : (m.color_disliked_tags || []),
+              fit_liked_tags: (Array.isArray(fb.fit_liked_tags) && fb.fit_liked_tags.length > 0) ? fb.fit_liked_tags : (m.fit_liked_tags || []),
+              fit_disliked_tags: (Array.isArray(fb.fit_disliked_tags) && fb.fit_disliked_tags.length > 0) ? fb.fit_disliked_tags : (m.fit_disliked_tags || []),
               liked_tags: (Array.isArray(fb.liked_tags) && fb.liked_tags.length > 0)
                 ? fb.liked_tags
                 : (m.liked_tags || []),
@@ -287,9 +316,15 @@ export async function onRequestGet(context) {
       }
     }
 
-    // Compute aggregate summary across ratings, liked/disliked factors, and staff assistance
+    // Compute aggregate summary across the 5 rating & feedback metrics
+    let colorSum = 0;
+    let colorCount = 0;
+    let fitSum = 0;
+    let fitCount = 0;
     let imgSum = 0;
     let imgCount = 0;
+    let staffSum = 0;
+    let staffCount = 0;
     let expSum = 0;
     let expCount = 0;
     let likedYes = 0;
@@ -314,9 +349,21 @@ export async function onRequestGet(context) {
       else if (f.helped_decision === 'somewhat' || f.helped_decision === 'somewhere') decisionSomewhat++;
       else if (f.helped_decision === 'no') decisionNo++;
 
+      if (typeof f.color_rating === 'number' && f.color_rating >= 1) {
+        colorSum += f.color_rating;
+        colorCount++;
+      }
+      if (typeof f.fit_rating === 'number' && f.fit_rating >= 1) {
+        fitSum += f.fit_rating;
+        fitCount++;
+      }
       if (typeof f.image_rating === 'number' && f.image_rating >= 1) {
         imgSum += f.image_rating;
         imgCount++;
+      }
+      if (typeof f.staff_rating === 'number' && f.staff_rating >= 1) {
+        staffSum += f.staff_rating;
+        staffCount++;
       }
       if (typeof f.experience_rating === 'number' && f.experience_rating >= 1) {
         expSum += f.experience_rating;
@@ -360,9 +407,15 @@ export async function onRequestGet(context) {
       feedback: feedbackList,
       summary: {
         totalReviews: feedbackList.length,
+        avgColorRating: colorCount > 0 ? Number((colorSum / colorCount).toFixed(2)) : null,
+        avgFitRating: fitCount > 0 ? Number((fitSum / fitCount).toFixed(2)) : null,
         avgImageRating: imgCount > 0 ? Number((imgSum / imgCount).toFixed(2)) : null,
+        avgStaffRating: staffCount > 0 ? Number((staffSum / staffCount).toFixed(2)) : null,
         avgExperienceRating: expCount > 0 ? Number((expSum / expCount).toFixed(2)) : null,
+        colorRatingsCount: colorCount,
+        fitRatingsCount: fitCount,
         imageRatingsCount: imgCount,
+        staffRatingsCount: staffCount,
         experienceRatingsCount: expCount,
         likedYes,
         likedNo,
