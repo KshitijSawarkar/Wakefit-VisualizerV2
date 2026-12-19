@@ -89,17 +89,37 @@ export class AnalyticsTracker {
       }
       this._visitorId = vid;
 
-      // 2. Get or generate Session ID (fresh for each browser tab/session)
+      // 2. Get or generate Session ID (v2 ensures old multi-customer tabs rotate cleanly)
       let sid = sessionStorage.getItem('wakefit_session_id');
-      if (!sid) {
-        sid = 'wf_sess_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36);
-        sessionStorage.setItem('wakefit_session_id', sid);
+      const sessionVersion = sessionStorage.getItem('wakefit_session_v');
+      const ownerPhone = sessionStorage.getItem('wakefit_session_owner_phone') || '';
+      const savedPhone = (localStorage.getItem('wakefit_auth_phone') || '').replace(/\D/g, '').slice(-10);
+
+      let needsFreshSession = !sid || sessionVersion !== '2';
+      if (!needsFreshSession && ownerPhone && savedPhone && ownerPhone !== savedPhone) {
+        needsFreshSession = true;
       }
-      this._sessionId = sid;
+      if (!needsFreshSession && ownerPhone && !savedPhone) {
+        // Previous customer signed out without rotating sessionStorage
+        needsFreshSession = true;
+      }
+
+      if (needsFreshSession) {
+        sid = 'wf_sess2_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36);
+        sessionStorage.setItem('wakefit_session_id', sid);
+        sessionStorage.setItem('wakefit_session_v', '2');
+        if (savedPhone) {
+          sessionStorage.setItem('wakefit_session_owner_phone', savedPhone);
+        } else {
+          sessionStorage.removeItem('wakefit_session_owner_phone');
+        }
+      } else if (savedPhone && !ownerPhone) {
+        sessionStorage.setItem('wakefit_session_owner_phone', savedPhone);
+      }
+      this._sessionId = sid || ('wf_sess2_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36));
 
       // Load existing saved customer lead info if previously captured
       const savedLead = localStorage.getItem('wakefit_customer_lead');
-      const savedPhone = localStorage.getItem('wakefit_auth_phone');
       const savedName = localStorage.getItem('wakefit_auth_name');
       const savedEmpCode = localStorage.getItem('wakefit_auth_emp_code');
       const savedEmpName = localStorage.getItem('wakefit_auth_emp_name');
@@ -304,14 +324,43 @@ export class AnalyticsTracker {
     this._hasSyncedAuthEvent = false;
 
     try {
-      const sid = 'wf_sess_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36);
+      const sid = 'wf_sess2_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36);
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem('wakefit_session_id', sid);
+        sessionStorage.setItem('wakefit_session_v', '2');
+        sessionStorage.removeItem('wakefit_session_owner_phone');
       }
-      this._sessionId = sid;
+      this._sessionId = sid || ('wf_sess2_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36));
     } catch {
-      this._sessionId = 'wf_sess_temp_' + Date.now();
+      this._sessionId = 'wf_sess2_temp_' + Date.now();
     }
+  }
+
+  /**
+   * Ensures a brand-new session_id is active whenever the incoming mobile number
+   * belongs to a different customer than the active session's owner.
+   */
+  public ensureCustomerSession(phone?: string) {
+    const normalizePhone = (p?: string | null) => (p ? String(p).replace(/\D/g, '').slice(-10) : '');
+    const incomingPhone = normalizePhone(phone);
+    if (!incomingPhone) return;
+
+    const ownerPhone = normalizePhone(
+      (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('wakefit_session_owner_phone') : '') ||
+      this._customerInfo.phone ||
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') : '')
+    );
+
+    if (ownerPhone && ownerPhone !== incomingPhone) {
+      this._startFreshSession();
+      this._customerInfo = {};
+    }
+
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('wakefit_session_owner_phone', incomingPhone);
+      }
+    } catch { }
   }
 
   /**
@@ -320,17 +369,7 @@ export class AnalyticsTracker {
    * so two customers on the same device/tab are never merged into one analytics row.
    */
   public identifyCustomer(lead: CustomerLeadInfo) {
-    const normalizePhone = (p?: string) => (p ? String(p).replace(/\D/g, '').slice(-10) : '');
-    const currentPhone = normalizePhone(
-      this._customerInfo.phone ||
-      (typeof localStorage !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') || '' : '')
-    );
-    const incomingPhone = normalizePhone(lead.phone);
-
-    if (currentPhone && incomingPhone && currentPhone !== incomingPhone) {
-      this._startFreshSession();
-      this._customerInfo = {};
-    }
+    this.ensureCustomerSession(lead.phone);
 
     this._customerInfo = {
       ...this._customerInfo,

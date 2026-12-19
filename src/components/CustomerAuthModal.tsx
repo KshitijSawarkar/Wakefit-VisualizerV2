@@ -129,6 +129,7 @@ export const CustomerAuthModal: React.FC = () => {
     setTimeout(() => {
       setIsSubmitting(false);
       setStep('employee');
+      analyticsTracker.ensureCustomerSession(clean);
       analyticsTracker.trackEvent('auth_phone_entered', 'auth', clean, {
         name: customerName.trim() || undefined
       });

@@ -251,8 +251,10 @@ export async function onRequestGet(context) {
       return new Response(obj.body, { headers });
     }
 
-    // Mode 2: List saved visualization pairs for a session (?session_id=...)
+    // Mode 2: List saved visualization pairs for a session (?session_id=...&customer_phone=...)
     const sessionId = url.searchParams.get('session_id');
+    const rawCustomerPhone = url.searchParams.get('customer_phone');
+    const filterPhone = rawCustomerPhone ? String(rawCustomerPhone).replace(/\D/g, '').slice(-10) : '';
     const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
     const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_KEY;
 
@@ -275,8 +277,13 @@ export async function onRequestGet(context) {
       return json({ success: true, r2Configured, tableReady: false, visualizations: [] });
     }
 
-    const rows = await res.json();
-    const visualizations = (Array.isArray(rows) ? rows : []).map((row) => ({
+    const rawRows = await res.json();
+    const rows = (Array.isArray(rawRows) ? rawRows : []).filter((row) => {
+      if (!filterPhone || !row.customer_phone) return true;
+      const rowPhone = String(row.customer_phone).replace(/\D/g, '').slice(-10);
+      return !rowPhone || rowPhone === filterPhone;
+    });
+    const visualizations = rows.map((row) => ({
       ...row,
       roomImageUrl: r2Configured && row.room_image_key
         ? `/api/visualizations?key=${encodeURIComponent(row.room_image_key)}`

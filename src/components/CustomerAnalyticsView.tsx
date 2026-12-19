@@ -79,6 +79,7 @@ interface SessionRow {
   visualizations_count?: number;
   downloads_count?: number;
   r2_images_count?: number;
+  split_by_phone?: boolean;
   created_at?: string;
   last_active_at?: string;
   segments?: { type: string; name: string; seconds: number; interactions: number }[];
@@ -123,7 +124,10 @@ export const CustomerAnalyticsView: React.FC = () => {
     }
     let cancelled = false;
     setLoadingVisualizations(true);
-    fetch(`/api/visualizations?session_id=${encodeURIComponent(selectedSessionForDetail.session_id)}`)
+    const phoneParam = selectedSessionForDetail.customer_phone
+      ? `&customer_phone=${encodeURIComponent(selectedSessionForDetail.customer_phone)}`
+      : '';
+    fetch(`/api/visualizations?session_id=${encodeURIComponent(selectedSessionForDetail.session_id)}${phoneParam}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled || !json) return;
@@ -139,7 +143,7 @@ export const CustomerAnalyticsView: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedSessionForDetail?.session_id]);
+  }, [selectedSessionForDetail?.session_id, selectedSessionForDetail?.customer_phone]);
 
   // Fetch analytics from Server API, Supabase, with automatic fallback to client local cache
   const fetchAnalytics = async () => {
@@ -262,34 +266,56 @@ export const CustomerAnalyticsView: React.FC = () => {
           } else if (sessRes.data) {
             setSupabaseTableReady(true);
             if (sessRes.data.length > 0) {
+              const splitSessionIds = new Set(
+                combinedSessions.filter((x) => x.split_by_phone).map((x) => x.session_id)
+              );
+              const rowMapKey = (row: SessionRow) =>
+                splitSessionIds.has(row.session_id) && row.customer_phone
+                  ? `${row.session_id}__${String(row.customer_phone).replace(/\D/g, '').slice(-10)}`
+                  : row.session_id;
+
               const sessionMap = new Map<string, SessionRow>();
               for (const s of combinedSessions) {
-                sessionMap.set(s.session_id, s);
+                sessionMap.set(rowMapKey(s), s);
               }
               for (const s of sessRes.data) {
-                const existing = sessionMap.get(s.session_id);
-                sessionMap.set(s.session_id, {
-                  ...existing,
-                  ...s,
-                  r2_images_count: s.r2_images_count ?? existing?.r2_images_count,
-                  employee_code: s.employee_code || existing?.employee_code,
-                  employee_name: s.employee_name || existing?.employee_name,
-                  employee_location: s.employee_location || existing?.employee_location,
-                  customer_phone: s.customer_phone || existing?.customer_phone,
-                  customer_name: s.customer_name || existing?.customer_name
-                });
+                const k = rowMapKey(s);
+                const existing = sessionMap.get(k);
+                if (existing?.split_by_phone) {
+                  // Preserve split per-phone visualization counts, models, and R2 count from /api/analytics
+                  sessionMap.set(k, {
+                    ...s,
+                    ...existing,
+                    customer_name: existing.customer_name || s.customer_name
+                  });
+                } else {
+                  sessionMap.set(k, {
+                    ...existing,
+                    ...s,
+                    r2_images_count: s.r2_images_count ?? existing?.r2_images_count,
+                    employee_code: s.employee_code || existing?.employee_code,
+                    employee_name: s.employee_name || existing?.employee_name,
+                    employee_location: s.employee_location || existing?.employee_location,
+                    customer_phone: s.customer_phone || existing?.customer_phone,
+                    customer_name: s.customer_name || existing?.customer_name
+                  });
+                }
               }
 
               // Apply staff events map to all sessions
-              for (const [sid, row] of sessionMap.entries()) {
+              for (const row of sessionMap.values()) {
                 const cleanPhone = row.customer_phone ? String(row.customer_phone).replace(/\D/g, '').slice(-10) : '';
-                const staff = sessionStaffMap.get(sid) || (cleanPhone ? phoneStaffMap.get(cleanPhone) : null);
+                const staff = cleanPhone
+                  ? (phoneStaffMap.get(cleanPhone) || (!row.split_by_phone ? sessionStaffMap.get(row.session_id) : null))
+                  : sessionStaffMap.get(row.session_id);
                 if (staff) {
                   if (!row.employee_code && staff.code) row.employee_code = staff.code;
                   if (!row.employee_name && staff.name) row.employee_name = staff.name;
                   if (!row.employee_location && staff.location) row.employee_location = staff.location;
                   if (!row.customer_phone && staff.phone) row.customer_phone = staff.phone;
-                  if (!row.customer_name && staff.customer_name) row.customer_name = staff.customer_name;
+                  if (!row.customer_name && staff.customer_name && (!staff.phone || staff.phone === cleanPhone)) {
+                    row.customer_name = staff.customer_name;
+                  }
                 }
               }
 
@@ -330,16 +356,27 @@ export const CustomerAnalyticsView: React.FC = () => {
       // 3. Fallback / Merge with client localStorage analytics
       const summary = AnalyticsTracker.getLocalAnalyticsSummary();
       if (summary.recentSessions && summary.recentSessions.length > 0) {
+        const splitSessionIds = new Set(
+          combinedSessions.filter((x) => x.split_by_phone).map((x) => x.session_id)
+        );
+        const rowMapKey = (row: SessionRow) =>
+          splitSessionIds.has(row.session_id) && row.customer_phone
+            ? `${row.session_id}__${String(row.customer_phone).replace(/\D/g, '').slice(-10)}`
+            : row.session_id;
+
         const sessionMap = new Map<string, SessionRow>();
         for (const s of combinedSessions) {
-          sessionMap.set(s.session_id, s);
+          sessionMap.set(rowMapKey(s), s);
         }
         for (const s of summary.recentSessions) {
-          const existing = sessionMap.get(s.session_id);
+          const k = rowMapKey(s);
+          const existing = sessionMap.get(k);
           if (!existing) {
-            sessionMap.set(s.session_id, s);
+            if (!splitSessionIds.has(s.session_id)) {
+              sessionMap.set(k, s);
+            }
           } else {
-            sessionMap.set(s.session_id, {
+            sessionMap.set(k, {
               ...existing,
               employee_code: existing.employee_code || s.employee_code,
               employee_name: existing.employee_name || s.employee_name,
@@ -380,7 +417,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       for (const s of combinedSessions) {
         if (!s.visualizations_count || s.visualizations_count < 1) {
           s.models_viewed = [];
-        } else if (visualizedModelsMap.has(s.session_id)) {
+        } else if (!s.split_by_phone && visualizedModelsMap.has(s.session_id)) {
           s.models_viewed = Array.from(visualizedModelsMap.get(s.session_id)!);
         }
         if (!s.employee_code) {
@@ -1228,8 +1265,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                 type="button"
                 onClick={() => { setSelectedStaffCode('all'); setSegmentFilter('all'); }}
                 className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${selectedStaffCode === 'all' && segmentFilter !== 'staff'
-                    ? 'bg-[#502880] text-white shadow-2xs'
-                    : 'bg-white text-[#502880] border border-purple-200 hover:bg-purple-50'
+                  ? 'bg-[#502880] text-white shadow-2xs'
+                  : 'bg-white text-[#502880] border border-purple-200 hover:bg-purple-50'
                   }`}
               >
                 All Staff ({sessions.length})
@@ -1240,8 +1277,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                   type="button"
                   onClick={() => { setSelectedStaffCode(st.code); }}
                   className={`px-2.5 py-1 rounded text-xs transition-all cursor-pointer flex items-center gap-1.5 ${selectedStaffCode === st.code
-                      ? 'bg-[#502880] text-white font-bold shadow-2xs ring-2 ring-purple-400/40'
-                      : 'bg-white text-[#4d4d4d] border border-purple-200 hover:text-[#502880] hover:bg-purple-50'
+                    ? 'bg-[#502880] text-white font-bold shadow-2xs ring-2 ring-purple-400/40'
+                    : 'bg-white text-[#4d4d4d] border border-purple-200 hover:text-[#502880] hover:bg-purple-50'
                     }`}
                   title={`Show sessions attended by ${st.name} (${st.location || 'Store'})`}
                 >
@@ -1294,7 +1331,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                   const { dateStr, timeStr } = formatSessionDateTime(s.last_active_at || s.created_at);
 
                   return (
-                    <tr key={s.session_id} className="hover:bg-[#fafafa] transition-colors">
+                    <tr key={`${s.session_id}__${s.customer_phone || ''}`} className="hover:bg-[#fafafa] transition-colors">
                       {/* 1. Date */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         {dateStr ? (
@@ -1448,8 +1485,8 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                       <td className="py-3 px-4">
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${s.primary_segment === 'bed'
-                              ? 'bg-purple-100 text-[#502880]'
-                              : 'bg-amber-100 text-amber-800'
+                            ? 'bg-purple-100 text-[#502880]'
+                            : 'bg-amber-100 text-amber-800'
                             }`}
                         >
                           <span>{s.primary_segment === 'bed' ? '🛏️' : '🛋️'}</span>

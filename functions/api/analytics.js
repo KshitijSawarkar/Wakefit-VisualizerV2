@@ -344,13 +344,15 @@ export async function onRequestGet(context) {
         }
       }
 
-      // Map R2 visualization rows by session_id
+      // Map R2 visualization rows by session_id AND by (session_id, phone) to untangle any historical mixed sessions
       let r2Rows = [];
       if (r2VizRes && r2VizRes.ok) {
         r2Rows = await r2VizRes.json();
       }
       const r2CountBySession = new Map();
       const r2MetaBySession = new Map();
+      const r2BySessionPhone = new Map(); // session_id -> Map<phoneKey, { rows, models, latest, empCode }>
+
       for (const r of (Array.isArray(r2Rows) ? r2Rows : [])) {
         if (!r.session_id) continue;
         r2CountBySession.set(r.session_id, (r2CountBySession.get(r.session_id) || 0) + 1);
@@ -362,6 +364,20 @@ export async function onRequestGet(context) {
             sessionVisualizedMap.set(r.session_id, new Set());
           }
           sessionVisualizedMap.get(r.session_id).add(String(r.product_name).trim());
+        }
+
+        const pKey = r.customer_phone ? String(r.customer_phone).replace(/\D/g, '').slice(-10) : '';
+        if (pKey) {
+          if (!r2BySessionPhone.has(r.session_id)) {
+            r2BySessionPhone.set(r.session_id, new Map());
+          }
+          const phoneMap = r2BySessionPhone.get(r.session_id);
+          const cur = phoneMap.get(pKey) || { rows: [], models: new Set(), latest: r.created_at, empCode: r.employee_code };
+          cur.rows.push(r);
+          if (r.product_name) cur.models.add(String(r.product_name).trim());
+          if (r.created_at && (!cur.latest || r.created_at > cur.latest)) cur.latest = r.created_at;
+          if (!cur.empCode && r.employee_code) cur.empCode = r.employee_code;
+          phoneMap.set(pKey, cur);
         }
       }
 
@@ -396,8 +412,30 @@ export async function onRequestGet(context) {
         });
       }
 
-      // Attach employee code, R2 photo count, and strictly visualized models to each session
+      // Attach employee code, R2 photo count, and strictly visualized models, AND split any historical multi-customer sessions
+      const finalSessions = [];
       for (const s of sessions) {
+        const phoneGroups = r2BySessionPhone.get(s.session_id);
+        if (phoneGroups && phoneGroups.size > 1) {
+          for (const [pKey, group] of phoneGroups.entries()) {
+            const pStaff = phoneStaffMap.get(pKey) || sessionStaffMap.get(s.session_id);
+            finalSessions.push({
+              ...s,
+              split_by_phone: true,
+              customer_phone: pKey,
+              customer_name: pStaff?.customer_name || (s.customer_phone === pKey ? s.customer_name : null),
+              employee_code: s.employee_code || group.empCode || pStaff?.employee_code || null,
+              employee_name: s.employee_name || pStaff?.employee_name || null,
+              employee_location: s.employee_location || pStaff?.employee_location || null,
+              models_viewed: Array.from(group.models),
+              visualizations_count: group.rows.length,
+              r2_images_count: group.rows.length,
+              last_active_at: group.latest || s.last_active_at
+            });
+          }
+          continue;
+        }
+
         s.r2_images_count = r2CountBySession.get(s.session_id) || s.r2_images_count || 0;
         if (!s.visualizations_count || s.visualizations_count < 1) {
           s.models_viewed = [];
@@ -432,7 +470,9 @@ export async function onRequestGet(context) {
             }
           }
         }
+        finalSessions.push(s);
       }
+      sessions = finalSessions;
     } catch (queryErr) {
       console.warn('[Analytics Function] Supabase query note:', queryErr);
     }
