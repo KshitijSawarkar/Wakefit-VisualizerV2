@@ -292,11 +292,46 @@ export class AnalyticsTracker {
     }
   }
 
+  private _startFreshSession() {
+    this._totalSeconds = 0;
+    this._sessionStartTime = Date.now();
+    this._lastActiveTick = Date.now();
+    this._visualizationsCount = 0;
+    this._downloadsCount = 0;
+    this._modelsViewed.clear();
+    this._segmentDurations.clear();
+    this._pendingEvents = [];
+    this._hasSyncedAuthEvent = false;
+
+    try {
+      const sid = 'wf_sess_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36);
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('wakefit_session_id', sid);
+      }
+      this._sessionId = sid;
+    } catch {
+      this._sessionId = 'wf_sess_temp_' + Date.now();
+    }
+  }
+
   /**
-   * Captures customer lead information (Name, WhatsApp/Phone, Email, City).
-   * Stored locally until visualization occurs (or persisted immediately if post-visualization quote form).
+   * Captures customer lead information (Name, WhatsApp/Phone).
+   * Rotates to a fresh session_id whenever switching to a different customer mobile number
+   * so two customers on the same device/tab are never merged into one analytics row.
    */
   public identifyCustomer(lead: CustomerLeadInfo) {
+    const normalizePhone = (p?: string) => (p ? String(p).replace(/\D/g, '').slice(-10) : '');
+    const currentPhone = normalizePhone(
+      this._customerInfo.phone ||
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('wakefit_auth_phone') || '' : '')
+    );
+    const incomingPhone = normalizePhone(lead.phone);
+
+    if (currentPhone && incomingPhone && currentPhone !== incomingPhone) {
+      this._startFreshSession();
+      this._customerInfo = {};
+    }
+
     this._customerInfo = {
       ...this._customerInfo,
       ...lead
@@ -336,7 +371,6 @@ export class AnalyticsTracker {
 
   public clearCustomerAuth() {
     this._customerInfo = {};
-    this._hasSyncedAuthEvent = false;
     try {
       localStorage.removeItem('wakefit_customer_lead');
       localStorage.removeItem('wakefit_auth_phone');
@@ -345,6 +379,8 @@ export class AnalyticsTracker {
       localStorage.removeItem('wakefit_auth_emp_name');
       localStorage.removeItem('wakefit_auth_emp_location');
     } catch { }
+    // Rotate session immediately so the next customer gets an isolated session_id
+    this._startFreshSession();
   }
 
   /**

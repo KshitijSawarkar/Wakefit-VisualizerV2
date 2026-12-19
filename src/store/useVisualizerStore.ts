@@ -294,6 +294,14 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
     const empName = employee?.name ? employee.name.trim() : null;
     const empLocation = employee?.location ? employee.location.trim() : null;
 
+    analyticsTracker.identifyCustomer({
+      phone: cleanPhone,
+      name: cleanName || undefined,
+      employee_code: empCode || undefined,
+      employee_name: empName || undefined,
+      employee_location: empLocation || undefined
+    });
+
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('wakefit_auth_phone', cleanPhone);
@@ -313,14 +321,6 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         }
       } catch { }
     }
-
-    analyticsTracker.identifyCustomer({
-      phone: cleanPhone,
-      name: cleanName || undefined,
-      employee_code: empCode || undefined,
-      employee_name: empName || undefined,
-      employee_location: empLocation || undefined
-    });
 
     set({
       customerPhone: cleanPhone,
@@ -350,7 +350,11 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       employeeName: null,
       employeeLocation: null,
       isAuthenticated: false,
-      isAuthModalOpen: false
+      isAuthModalOpen: false,
+      result: null,
+      viewResultDirectly: false,
+      stage: 'idle',
+      statusMessage: ''
     });
   },
   setAuthModalOpen: (open: boolean) => set({ isAuthModalOpen: open }),
@@ -795,7 +799,7 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
             roomImage: roomImage.dataUrl,
             generatedImage: data.resultImageUrl
           })
-        }).catch(() => {});
+        }).catch(() => { });
       }
       set({
         stage: 'success',
