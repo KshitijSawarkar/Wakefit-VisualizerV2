@@ -25,7 +25,10 @@ import {
   Smartphone,
   ChevronDown,
   ChevronUp,
-  Settings
+  Settings,
+  AlignLeft,
+  AlignCenter,
+  AlignRight
 } from 'lucide-react';
 
 export const VisualizerStudio: React.FC = () => {
@@ -38,6 +41,8 @@ export const VisualizerStudio: React.FC = () => {
     viewResultDirectly,
     activeStep,
     setActiveStep,
+    alignment,
+    setAlignment,
     runVisualizer,
     stage,
     statusMessage,
@@ -57,6 +62,44 @@ export const VisualizerStudio: React.FC = () => {
   const isBed = mode === 'bed';
   const itemLabel = isBed ? 'Bed' : 'Sofa';
   const isProcessing = stage !== 'idle' && stage !== 'success' && stage !== 'error';
+
+  const renderAlignmentSelector = (compact = false) => (
+    <div className={`w-full rounded-xl border border-[#ebebeb] bg-[#fafafa] ${compact ? 'p-2' : 'p-2.5'} space-y-1.5`}>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4d4d4d]">
+          Placement Alignment
+        </span>
+        <span className="text-[10px] font-mono font-semibold text-[#433487] capitalize">
+          {alignment || 'center'}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {([
+          { id: 'left' as const, label: 'Left', Icon: AlignLeft },
+          { id: 'center' as const, label: 'Center', Icon: AlignCenter },
+          { id: 'right' as const, label: 'Right', Icon: AlignRight }
+        ]).map(({ id, label, Icon }) => {
+          const isActive = (alignment || 'center') === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setAlignment(id)}
+              title={`Align ${itemLabel.toLowerCase()} to the ${label.toLowerCase()}`}
+              className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border inline-flex items-center justify-center gap-1 cursor-pointer touch-manipulation transition-all ${
+                isActive
+                  ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-2xs`
+                  : 'bg-white text-[#4d4d4d] border-[#e2e2e2] hover:border-[#433487] hover:text-[#433487]'
+              }`}
+            >
+              <Icon className="w-3 h-3" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   // Cohesive Wakefit Extended Website Theme (Dusk Royal Violet #433487 & Dawn Terracotta Coral #D24B39)
   const theme = isBed ? {
@@ -713,12 +756,14 @@ export const VisualizerStudio: React.FC = () => {
                             <>
                               <Sparkles className={`w-3.5 h-3.5 ${theme.sparkleColor}`} />
                               <span>Generate {itemLabel} Visualizer</span>
-                              {selectedSofa && (
+                            {selectedSofa && (
                                 <span className="font-mono text-[10px] opacity-90">• {selectedSofa.price}</span>
                               )}
                             </>
                           )}
                         </button>
+
+                        {renderAlignmentSelector(true)}
                       </div>
                     )}
                   </div>
@@ -817,24 +862,27 @@ export const VisualizerStudio: React.FC = () => {
                         )}
                       </div>
 
-                      {/* Prominent Instant Generate Button - Visible upfront without any scrolling */}
-                      <button
-                        onClick={handleGenerateClick}
-                        disabled={isProcessing || !roomImage || !selectedSofa}
-                        className={`btn-pill-primary w-full md:w-auto px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all flex items-center justify-center gap-2 min-h-[44px] ${theme.btnPrimary}`}
-                      >
-                        {isProcessing ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Rendering ({fakeProgress}%)...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className={`w-4 h-4 ${theme.sparkleColor}`} />
-                            <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
-                          </>
-                        )}
-                      </button>
+                      {/* Prominent Instant Generate Button + Alignment below */}
+                      <div className="w-full md:w-auto flex flex-col items-stretch gap-2 shrink-0">
+                        <button
+                          onClick={handleGenerateClick}
+                          disabled={isProcessing || !roomImage || !selectedSofa}
+                          className={`btn-pill-primary w-full md:w-auto px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all flex items-center justify-center gap-2 min-h-[44px] ${theme.btnPrimary}`}
+                        >
+                          {isProcessing ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Rendering ({fakeProgress}%)...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className={`w-4 h-4 ${theme.sparkleColor}`} />
+                              <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                            </>
+                          )}
+                        </button>
+                        {renderAlignmentSelector(true)}
+                      </div>
                     </div>
 
                     <SofaSelector />
@@ -889,25 +937,28 @@ export const VisualizerStudio: React.FC = () => {
                         <span>← Back to Room Selector</span>
                       </button>
 
-                      <button
-                        onClick={handleGenerateClick}
-                        disabled={isProcessing || !roomImage || !selectedSofa}
-                        className={`btn-pill-primary px-8 py-3 text-sm shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all ${theme.btnPrimary}`}
-                      >
-                        {isProcessing ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Rendering {itemLabel} ({fakeProgress}%)...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles
-                              className={`w-4 h-4 ${theme.sparkleColor}`}
-                            />
-                            <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex flex-col items-stretch gap-2 sm:min-w-[240px]">
+                        <button
+                          onClick={handleGenerateClick}
+                          disabled={isProcessing || !roomImage || !selectedSofa}
+                          className={`btn-pill-primary px-8 py-3 text-sm shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation transition-all ${theme.btnPrimary}`}
+                        >
+                          {isProcessing ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Rendering {itemLabel} ({fakeProgress}%)...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles
+                                className={`w-4 h-4 ${theme.sparkleColor}`}
+                              />
+                              <span>Generate {isBed ? 'Bedroom' : 'Sofa'} Visualizer</span>
+                            </>
+                          )}
+                        </button>
+                        {renderAlignmentSelector(true)}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1148,6 +1199,8 @@ export const VisualizerStudio: React.FC = () => {
                           )}
                         </button>
 
+                        {renderAlignmentSelector()}
+
                         {!roomImage && (
                           <p className="text-[10px] text-center text-[#8f8f8f]">
                             Choose a room on the left to enable AI staging
@@ -1174,6 +1227,8 @@ export const VisualizerStudio: React.FC = () => {
                             </>
                           )}
                         </button>
+
+                        {renderAlignmentSelector()}
 
                         <button
                           type="button"

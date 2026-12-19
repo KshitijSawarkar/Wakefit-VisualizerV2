@@ -12,9 +12,6 @@ import {
   Camera,
   RotateCcw,
   AlertCircle,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
   ExternalLink,
   SlidersHorizontal,
   Search,
@@ -49,7 +46,7 @@ const BED_CATEGORIES: { label: string; value: SofaCategory }[] = [
 ];
 
 export const SofaSelector: React.FC = () => {
-  const { mode, selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage, alignment, setAlignment } = useVisualizerStore();
+  const { mode, selectedSofa, setSelectedSofa, customSofaImage, setCustomSofaImage } = useVisualizerStore();
   const [activeCategory, setActiveCategory] = useState<SofaCategory>('all');
   
   // Fast cache-first initialization to prevent stale/old images jumping when visiting or switching
@@ -1082,7 +1079,7 @@ export const SofaSelector: React.FC = () => {
         </span>
       </div>
 
-      {/* If custom photo is active, show custom status bar with Alignment */}
+      {/* If custom photo is active, show custom status bar */}
       {customSofaImage && (
         <div className={`p-4 sm:p-5 rounded-2xl border ${theme.primaryBorder} ${theme.softBg} shadow-sm flex flex-wrap items-center justify-between gap-4 animate-in fade-in duration-300`}>
           <div className="flex items-center gap-3">
@@ -1099,55 +1096,6 @@ export const SofaSelector: React.FC = () => {
               <p className="text-[11px] text-[#8f8f8f]">
                 Using your uploaded/snapped photo as reference for AI generation
               </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-[11px] font-semibold text-[#4d4d4d] uppercase tracking-wider">
-              Alignment:
-            </span>
-            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setAlignment('left')}
-                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                  alignment === 'left'
-                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                    : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                }`}
-                title="Align the sofa or bed with respect to the left side"
-              >
-                <AlignLeft className="w-3.5 h-3.5" />
-                <span>Left</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAlignment('center')}
-                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                  alignment === 'center'
-                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                    : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                }`}
-                title="Align the sofa or bed with respect to center position"
-              >
-                <AlignCenter className="w-3.5 h-3.5" />
-                <span>Center</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAlignment('right')}
-                className={`flex-1 sm:flex-none justify-center min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border touch-manipulation active:scale-98 ${
-                  alignment === 'right'
-                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-xs font-semibold`
-                    : `bg-white text-[#4d4d4d] border-[#ebebeb] hover:${theme.primaryBorder} hover:${theme.primaryText}`
-                }`}
-                title="Align the sofa or bed with respect to right wall"
-              >
-                <AlignRight className="w-3.5 h-3.5" />
-                <span>Right</span>
-              </button>
             </div>
           </div>
         </div>
@@ -2153,30 +2101,6 @@ export const SofaSelector: React.FC = () => {
                             )}
                           </div>
                         ))}
-
-                        {/* Room Alignment */}
-                        <div className="space-y-1 pt-1.5 border-t border-[#f0f0f0]">
-                          <span className="text-[10px] font-semibold text-[#4d4d4d] block">Alignment:</span>
-                          <div className="flex items-center gap-1">
-                            {(['left', 'center', 'right'] as const).map((pos) => (
-                              <button
-                                key={pos}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setAlignment(pos);
-                                }}
-                                className={`flex-1 py-1 rounded-md text-[10px] font-medium border capitalize cursor-pointer transition-all ${
-                                  alignment === pos
-                                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
-                                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
-                                }`}
-                              >
-                                {pos}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
                       </div>
                     )}
 
@@ -2193,29 +2117,6 @@ export const SofaSelector: React.FC = () => {
                           <span className={`text-[10px] font-mono font-bold ${theme.primaryText}`}>
                             {selectedSofa.price}
                           </span>
-                        </div>
-                        {/* Room Alignment */}
-                        <div className="space-y-1 pt-1.5 border-t border-[#f0f0f0]">
-                          <span className="text-[10px] font-semibold text-[#4d4d4d] block">Alignment:</span>
-                          <div className="flex items-center gap-1">
-                            {(['left', 'center', 'right'] as const).map((pos) => (
-                              <button
-                                key={pos}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setAlignment(pos);
-                                }}
-                                className={`flex-1 py-1 rounded-md text-[10px] font-medium border capitalize cursor-pointer transition-all ${
-                                  alignment === pos
-                                    ? `${theme.primaryBg} text-white ${theme.primaryBorder} font-semibold shadow-2xs`
-                                    : 'bg-[#fafafa] text-[#4d4d4d] border-[#ebebeb] hover:border-[#171717]'
-                                }`}
-                              >
-                                {pos}
-                              </button>
-                            ))}
-                          </div>
                         </div>
                       </div>
                     )}
