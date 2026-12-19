@@ -28,8 +28,30 @@ import {
   X,
   ExternalLink,
   Copy,
-  Check
+  Check,
+  Star,
+  MessageSquare,
+  AlertTriangle
 } from 'lucide-react';
+
+interface FeedbackRow {
+  id?: string;
+  session_id: string;
+  visitor_id?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  employee_code?: string;
+  mode?: string;
+  product_name?: string;
+  product_sku?: string;
+  satisfied?: boolean | null;
+  image_rating?: number | null;
+  experience_rating?: number | null;
+  issue_tags?: string[];
+  problem_description?: string | null;
+  review_text?: string | null;
+  created_at?: string;
+}
 
 interface SegmentStat {
   name: string;
@@ -88,6 +110,7 @@ export const CustomerAnalyticsView: React.FC = () => {
   const [sessionVisualizations, setSessionVisualizations] = useState<any[]>([]);
   const [loadingVisualizations, setLoadingVisualizations] = useState(false);
   const [r2Configured, setR2Configured] = useState<boolean | null>(null);
+  const [feedbackRows, setFeedbackRows] = useState<FeedbackRow[]>([]);
   const [copiedSql, setCopiedSql] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [supabaseTableReady, setSupabaseTableReady] = useState<boolean | null>(null);
@@ -389,6 +412,48 @@ export const CustomerAnalyticsView: React.FC = () => {
       // Strictly retain only customers who generated at least 1 visualization
       combinedSessions = combinedSessions.filter((s) => (s?.visualizations_count || 0) >= 1);
 
+      // Load customer ratings, reported problems, and reviews
+      let collectedFeedback: FeedbackRow[] = [];
+      try {
+        const fbRes = await fetch('/api/feedback?limit=200');
+        if (fbRes.ok) {
+          const fbJson = await fbRes.json();
+          if (fbJson.success && Array.isArray(fbJson.feedback)) {
+            collectedFeedback = fbJson.feedback;
+          }
+        }
+      } catch { }
+
+      if (collectedFeedback.length === 0 && isSupabaseConfigured && supabase) {
+        try {
+          const { data: fbData, error: fbErr } = await supabase
+            .from('customer_feedback')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (!fbErr && Array.isArray(fbData)) {
+            collectedFeedback = fbData as FeedbackRow[];
+          }
+        } catch { }
+      }
+
+      try {
+        const rawLocalFb = typeof window !== 'undefined' ? localStorage.getItem('wakefit_customer_feedback') : null;
+        if (rawLocalFb) {
+          const localFb: FeedbackRow[] = JSON.parse(rawLocalFb);
+          const seenKeys = new Set(
+            collectedFeedback.map((f) => `${f.session_id}:${f.created_at || ''}:${f.review_text || ''}`)
+          );
+          for (const lf of localFb) {
+            const k = `${lf.session_id}:${lf.created_at || ''}:${lf.review_text || ''}`;
+            if (!seenKeys.has(k)) {
+              collectedFeedback.push(lf);
+            }
+          }
+        }
+      } catch { }
+
+      setFeedbackRows(collectedFeedback);
       setSessions(combinedSessions);
       setSegments(mappedSegments);
     } catch (err) {
@@ -540,6 +605,54 @@ export const CustomerAnalyticsView: React.FC = () => {
     });
   }, [sessions, searchQuery, segmentFilter, selectedStaffCode]);
 
+  // Map feedback by session_id + aggregate average ratings & top issues
+  const { feedbackBySession, feedbackStats } = useMemo(() => {
+    const bySession = new Map<string, FeedbackRow[]>();
+    let imgSum = 0;
+    let imgCount = 0;
+    let expSum = 0;
+    let expCount = 0;
+    const issueMap = new Map<string, number>();
+
+    for (const f of feedbackRows) {
+      if (f.session_id) {
+        const list = bySession.get(f.session_id) || [];
+        list.push(f);
+        bySession.set(f.session_id, list);
+      }
+      if (typeof f.image_rating === 'number' && f.image_rating >= 1) {
+        imgSum += f.image_rating;
+        imgCount++;
+      }
+      if (typeof f.experience_rating === 'number' && f.experience_rating >= 1) {
+        expSum += f.experience_rating;
+        expCount++;
+      }
+      if (Array.isArray(f.issue_tags)) {
+        for (const t of f.issue_tags) {
+          const clean = String(t).trim();
+          if (clean) issueMap.set(clean, (issueMap.get(clean) || 0) + 1);
+        }
+      }
+    }
+
+    const topIssues = Array.from(issueMap.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count);
+
+    return {
+      feedbackBySession: bySession,
+      feedbackStats: {
+        totalReviews: feedbackRows.length,
+        avgImageRating: imgCount > 0 ? (imgSum / imgCount).toFixed(1) : '—',
+        avgExperienceRating: expCount > 0 ? (expSum / expCount).toFixed(1) : '—',
+        imageRatingsCount: imgCount,
+        experienceRatingsCount: expCount,
+        topIssues
+      }
+    };
+  }, [feedbackRows]);
+
   // Export Analytics CSV
   const exportAnalyticsCsv = () => {
     if (sessions.length === 0) return;
@@ -558,7 +671,11 @@ export const CustomerAnalyticsView: React.FC = () => {
       'Primary Segment',
       'Models Explored',
       'Visualizations',
-      'Downloads'
+      'Downloads',
+      'Image Rating (1-5)',
+      'Experience Rating (1-5)',
+      'Problems Reported',
+      'Customer Review'
     ];
 
     const rows = sessions.map((s) => {
@@ -567,6 +684,21 @@ export const CustomerAnalyticsView: React.FC = () => {
       const empName = s.employee_name || resolved?.name || (empCode ? `Staff #${empCode}` : '');
       const empLoc = s.employee_location || resolved?.location || '';
       const { dateStr, timeStr } = formatSessionDateTime(s.last_active_at || s.created_at);
+      const sessFb = feedbackBySession.get(s.session_id) || [];
+      const latestFb = sessFb[0];
+      const issuesCombined = Array.from(
+        new Set(
+          sessFb.flatMap((f) => [
+            ...(Array.isArray(f.issue_tags) ? f.issue_tags : []),
+            ...(f.problem_description ? [f.problem_description] : [])
+          ])
+        )
+      ).join(' | ').replace(/"/g, '""');
+      const reviewsCombined = sessFb
+        .map((f) => f.review_text)
+        .filter(Boolean)
+        .join(' | ')
+        .replace(/"/g, '""');
 
       return [
         `"${dateStr}"`,
@@ -582,7 +714,11 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${s.primary_segment || 'sofa'}"`,
         `"${(s.models_viewed || []).join(', ')}"`,
         s.visualizations_count || 0,
-        s.downloads_count || 0
+        s.downloads_count || 0,
+        latestFb?.image_rating ?? '',
+        latestFb?.experience_rating ?? '',
+        `"${issuesCombined}"`,
+        `"${reviewsCombined}"`
       ];
     });
 
@@ -864,6 +1000,120 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
             )}
           </div>
         </div>
+      </div>
+
+      {/* 3B. CUSTOMER RATINGS, REPORTED PROBLEMS & REVIEWS */}
+      <div className="bg-white border border-[#E6DFF2] rounded-xl p-4 shadow-2xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#EFEAF7] pb-3">
+          <div>
+            <h3 className="text-xs font-bold text-[#241B4C] uppercase tracking-wider flex items-center gap-1.5">
+              <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+              <span>Customer Ratings, Problems &amp; Reviews</span>
+            </h3>
+            <p className="text-[11px] text-[#6B6287]">
+              Direct customer scores on Visualized Image Realism, Overall Experience, and reported issues
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 inline-flex items-center gap-1.5">
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+              <span>Image Avg: {feedbackStats.avgImageRating} / 5</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.imageRatingsCount})</span>
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-[#F5F1FA] border border-[#DCD2EE] text-xs font-semibold text-[#433487] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#433487]" />
+              <span>Experience Avg: {feedbackStats.avgExperienceRating} / 5</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.experienceRatingsCount})</span>
+            </span>
+          </div>
+        </div>
+
+        {feedbackStats.topIssues.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap bg-[#FFF8F6] border border-[#F8CEC6] rounded-lg px-3 py-2">
+            <span className="text-[10px] font-bold text-[#B93D2D] uppercase tracking-wider inline-flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" />
+              Top Problems Reported:
+            </span>
+            {feedbackStats.topIssues.map((it) => (
+              <span
+                key={it.tag}
+                className="text-[11px] bg-white border border-[#F8CEC6] text-[#8F1D2C] px-2 py-0.5 rounded-full font-medium"
+              >
+                {it.tag} <strong className="font-mono">({it.count})</strong>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {feedbackRows.length === 0 ? (
+          <div className="py-6 text-center text-xs text-[#6B6287]">
+            No customer ratings or reviews submitted yet. When customers rate their visualized image or experience, their ratings and feedback will appear here.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {feedbackRows.slice(0, 6).map((fb, idx) => {
+              const { dateStr, timeStr } = formatSessionDateTime(fb.created_at);
+              return (
+                <div
+                  key={fb.id || idx}
+                  className="bg-[#FAF8F5] border border-[#E6DFF2] rounded-xl p-3 space-y-2 flex flex-col justify-between"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-[#241B4C] truncate">
+                        {fb.customer_name || (fb.customer_phone ? `+91 ${fb.customer_phone}` : 'Wakefit Customer')}
+                      </span>
+                      <span className="text-[10px] font-mono text-[#6B6287] shrink-0">
+                        {dateStr}{timeStr ? ` • ${timeStr}` : ''}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                      {fb.product_name && (
+                        <span className="bg-white border border-[#E6DFF2] px-1.5 py-0.5 rounded text-[#433487] font-medium">
+                          {fb.product_name}
+                        </span>
+                      )}
+                      {fb.image_rating ? (
+                        <span className="bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-mono font-bold">
+                          Img: {fb.image_rating}★
+                        </span>
+                      ) : null}
+                      {fb.experience_rating ? (
+                        <span className="bg-[#F5F1FA] border border-[#DCD2EE] text-[#433487] px-1.5 py-0.5 rounded font-mono font-bold">
+                          Exp: {fb.experience_rating}★
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {Array.isArray(fb.issue_tags) && fb.issue_tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {fb.issue_tags.map((t) => (
+                          <span key={t} className="text-[10px] bg-rose-50 text-rose-800 border border-rose-200 px-1.5 py-0.2 rounded">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {fb.problem_description && (
+                      <p className="text-[11px] text-[#8F1D2C] bg-white/80 border border-rose-100 rounded p-1.5">
+                        <strong>Problem:</strong> {fb.problem_description}
+                      </p>
+                    )}
+
+                    {fb.review_text && (
+                      <p className="text-[11px] text-[#241B4C] italic bg-white border border-[#E6DFF2] rounded p-1.5">
+                        &ldquo;{fb.review_text}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* 4. CUSTOMER SESSIONS & LEADS LOG */}
@@ -1485,6 +1735,55 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                     </p>
                   )}
                 </div>
+
+                {/* Section 3C: Customer Ratings, Problems & Reviews for this Session */}
+                {(() => {
+                  const sessFeedback = feedbackBySession.get(s.session_id) || [];
+                  if (sessFeedback.length === 0) return null;
+                  return (
+                    <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2.5">
+                      <span className="text-[10px] font-bold text-amber-900 uppercase tracking-wider font-mono flex items-center gap-1">
+                        <MessageSquare className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Customer Ratings &amp; Review ({sessFeedback.length})</span>
+                      </span>
+                      {sessFeedback.map((fb, idx) => (
+                        <div key={fb.id || idx} className="bg-white rounded-lg border border-amber-200/80 p-2.5 space-y-1.5 text-xs">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {fb.image_rating ? (
+                              <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold">
+                                Image: {fb.image_rating}★ / 5
+                              </span>
+                            ) : null}
+                            {fb.experience_rating ? (
+                              <span className="px-2 py-0.5 rounded bg-[#F5F1FA] border border-[#DCD2EE] text-[#433487] font-mono text-[11px] font-bold">
+                                Experience: {fb.experience_rating}★ / 5
+                              </span>
+                            ) : null}
+                          </div>
+                          {Array.isArray(fb.issue_tags) && fb.issue_tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {fb.issue_tags.map((t) => (
+                                <span key={t} className="text-[10px] bg-rose-50 text-rose-800 border border-rose-200 px-1.5 py-0.5 rounded">
+                                  {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {fb.problem_description && (
+                            <p className="text-[11px] text-[#8F1D2C]">
+                              <strong>Issue:</strong> {fb.problem_description}
+                            </p>
+                          )}
+                          {fb.review_text && (
+                            <p className="text-[11px] text-[#241B4C] italic">
+                              &ldquo;{fb.review_text}&rdquo;
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Section 4: Session Reference Details */}
                 <div className="p-3 bg-white rounded-lg border border-[#ebebeb] text-[11px] text-[#8f8f8f] space-y-1.5 font-mono">
