@@ -1,6 +1,7 @@
 import { SofaItem, ProductOption, ProductVariant, SofaCategory } from '@/types/visualizer';
 import { supabase, isSupabaseConfigured, fetchAllRows } from '@/lib/supabase';
 import { SOFA_CATALOG, BED_CATALOG } from './defaultCatalogData';
+import { readCatalogFromIndexedDb, writeCatalogToIndexedDb, clearCatalogIndexedDb } from './catalogCache';
 export { SOFA_CATALOG, BED_CATALOG } from './defaultCatalogData';
 
 export function normalizeImageUrl(url: string | null | undefined): string {
@@ -100,7 +101,12 @@ export function getThumbnailUrl(url: string | null | undefined, width: number = 
   try {
     const parsed = new URL(trimmed);
 
-    // 3. Wakefit & ImageKit (?tr=w-480,q-75,f-auto)
+    // 3. Wakefit S3 -> ImageKit CDN (?tr=w-480,q-75,f-auto) for fast WebP/AVIF browsing thumbnails
+    if (parsed.hostname.includes('wakefit-co.s3') && parsed.pathname.startsWith('/img/')) {
+      return `https://images.wakefit.co${parsed.pathname}?tr=w-${width},q-75,f-auto`;
+    }
+
+    // 4. Wakefit & ImageKit (?tr=w-480,q-75,f-auto)
     const isImageKit = parsed.hostname.includes('wakefit.co') ||
       parsed.hostname.includes('imagekit.io') ||
       parsed.searchParams.has('tr');
@@ -236,11 +242,16 @@ export function resolveDimensions(
 }
 
 export class CatalogService {
-  private static readonly CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+  private static readonly CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
   private static _memoryCache: Record<'sofa' | 'bed', SofaItem[] | null> = {
     sofa: null,
     bed: null
+  };
+
+  private static _memoryIsLive: Record<'sofa' | 'bed', boolean> = {
+    sofa: false,
+    bed: false
   };
 
   private static _lastFetchedAt: Record<'sofa' | 'bed', number> = {
@@ -255,9 +266,16 @@ export class CatalogService {
     bed: null
   };
 
+  // Deduplicate shared `variants` table scan across concurrent sofa + bed loads
+  private static _sharedVariantsCache: { data: any[]; fetchedAt: number } | null = null;
+  private static _sharedVariantsInFlight: Promise<any[]> | null = null;
+  private static _dedicatedTablesChecked: Record<'sofa' | 'bed', boolean | null> = {
+    sofa: null,
+    bed: null
+  };
+
   /**
-   * Fast synchronous getter: checks in-memory cache -> localStorage -> master default list.
-   * Eliminates the delay, mismatch, and image jumping when opening the selector or switching modes.
+   * Fast synchronous getter: checks in-memory cache -> compact localStorage preview -> master default list.
    */
   static getCachedCatalog(mode: 'sofa' | 'bed' = 'sofa'): SofaItem[] {
     if (this._memoryCache[mode] && this._memoryCache[mode]!.length > 0) {
@@ -271,6 +289,7 @@ export class CatalogService {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
             this._memoryCache[mode] = parsed;
+            this._memoryIsLive[mode] = true;
             return parsed;
           }
         }
@@ -282,6 +301,38 @@ export class CatalogService {
     const fallback = mode === 'bed' ? BED_CATALOG : SOFA_CATALOG;
     this._memoryCache[mode] = fallback;
     return fallback;
+  }
+
+  /**
+   * Fast async IndexedDB hydration (~10ms) that supports full 4,489+ SKU catalogs without 5MB localStorage limits.
+   */
+  static async getPersistedCatalog(mode: 'sofa' | 'bed' = 'sofa'): Promise<SofaItem[] | null> {
+    if (this._memoryIsLive[mode] && this._memoryCache[mode] && this._memoryCache[mode]!.length > 0) {
+      return this._memoryCache[mode]!;
+    }
+    const entry = await readCatalogFromIndexedDb(mode);
+    if (entry && entry.items.length > 0) {
+      this._memoryCache[mode] = entry.items;
+      this._memoryIsLive[mode] = true;
+      this._lastFetchedAt[mode] = entry.updatedAt;
+      return entry.items;
+    }
+    return null;
+  }
+
+  static async invalidateCache(): Promise<void> {
+    this._memoryCache = { sofa: null, bed: null };
+    this._memoryIsLive = { sofa: false, bed: false };
+    this._lastFetchedAt = { sofa: 0, bed: 0 };
+    this._sharedVariantsCache = null;
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('wakefit_catalog_cache_sofa');
+        localStorage.removeItem('wakefit_catalog_cache_bed');
+      } catch { }
+      await clearCatalogIndexedDb().catch(() => { });
+      fetch('/api/catalog', { method: 'POST' }).catch(() => { });
+    }
   }
 
   static getSofaCatalog(category: string = 'all'): SofaItem[] {
@@ -328,26 +379,32 @@ export class CatalogService {
   }
 
   /**
-   * Preload both sofa and bed catalogs in background on app startup.
+   * Preload catalogs in background on app startup (prioritize active sofa first, then bed).
    */
   static preloadCatalogs(): void {
     if (typeof window === 'undefined') return;
-    this.fetchCatalogLive('sofa').catch(() => { });
+    this.fetchCatalogLive('sofa')
+      .then(() => this.prefetchTopThumbnails('sofa', 8))
+      .catch(() => { });
     this.fetchCatalogLive('bed').catch(() => { });
   }
 
   /**
-   * Fetches real-time catalog from Supabase Free Tier if configured,
-   * updates the cache (memory + localStorage), and falls back gracefully.
-   * Uses a 5-minute TTL to prevent redundant database roundtrips on tab switches.
+   * Multi-layer catalog loader:
+   * 1. Memory / IndexedDB cache (15m TTL) -> instant
+   * 2. Cloudflare Edge-cached `/api/catalog?mode=...` -> ~50ms global hit
+   * 3. Optimized Supabase fallback (O(N) variant map + shared variants fetch) for local `next dev`
    */
   static async fetchCatalogLive(mode: 'sofa' | 'bed' = 'sofa', force = false): Promise<SofaItem[]> {
-    if (!isSupabaseConfigured || !supabase) {
-      return this.getCachedCatalog(mode);
+    // Hydrate IndexedDB cache first if memory cache only has fallback data
+    if (!force && !this._memoryIsLive[mode]) {
+      const idbItems = await this.getPersistedCatalog(mode);
+      if (idbItems && idbItems.length > 0 && Date.now() - this._lastFetchedAt[mode] < this.CACHE_TTL_MS) {
+        return idbItems;
+      }
     }
 
-    const now = Date.now();
-    if (!force && this._lastFetchedAt[mode] > 0 && now - this._lastFetchedAt[mode] < this.CACHE_TTL_MS) {
+    if (!force && this._memoryIsLive[mode] && this._lastFetchedAt[mode] > 0 && Date.now() - this._lastFetchedAt[mode] < this.CACHE_TTL_MS) {
       return this.getCachedCatalog(mode);
     }
 
@@ -357,22 +414,49 @@ export class CatalogService {
 
     const fetchPromise = (async () => {
       try {
-        const items = await this._queryDatabaseCatalog(mode);
+        let items: SofaItem[] = [];
+
+        // 1. Try Cloudflare Edge-cached API endpoint first (single HTTP request!)
+        if (typeof window !== 'undefined') {
+          try {
+            const edgeUrl = force ? `/api/catalog?mode=${mode}&fresh=1` : `/api/catalog?mode=${mode}`;
+            const edgeRes = await fetch(edgeUrl);
+            if (edgeRes.ok) {
+              const json = await edgeRes.json();
+              if (json?.success && Array.isArray(json.items) && json.items.length > 0) {
+                items = json.items;
+              }
+            }
+          } catch {
+            // Edge endpoint unavailable locally (`next dev`); fall back to direct Supabase below
+          }
+        }
+
+        // 2. Fallback to direct Supabase query if needed
+        if (items.length === 0 && isSupabaseConfigured && supabase) {
+          items = await this._queryDatabaseCatalog(mode, force);
+        }
+
         if (items && items.length > 0) {
           this._memoryCache[mode] = items;
+          this._memoryIsLive[mode] = true;
           this._lastFetchedAt[mode] = Date.now();
           if (typeof window !== 'undefined') {
+            writeCatalogToIndexedDb(mode, items).catch(() => { });
             try {
-              localStorage.setItem(`wakefit_catalog_cache_${mode}`, JSON.stringify(items));
+              // Keep localStorage small to avoid 5MB QuotaExceededError for huge sofa catalogs
+              if (mode === 'bed') {
+                localStorage.setItem(`wakefit_catalog_cache_${mode}`, JSON.stringify(items));
+              }
             } catch {
-              // Ignore localStorage quota errors
+              // IndexedDB handles full persistence
             }
           }
           return items;
         }
         return this.getCachedCatalog(mode);
       } catch (err) {
-        console.warn(`[CatalogService] Error fetching ${mode} catalog from Supabase:`, err);
+        console.warn(`[CatalogService] Error fetching ${mode} catalog:`, err);
         return this.getCachedCatalog(mode);
       } finally {
         this._inFlight[mode] = null;
@@ -383,39 +467,73 @@ export class CatalogService {
     return fetchPromise;
   }
 
-  private static async _queryDatabaseCatalog(mode: 'sofa' | 'bed'): Promise<SofaItem[]> {
+  private static async _getAllVariantsShared(force = false): Promise<any[]> {
+    const client = supabase!;
+    if (!force && this._sharedVariantsCache && Date.now() - this._sharedVariantsCache.fetchedAt < this.CACHE_TTL_MS) {
+      return this._sharedVariantsCache.data;
+    }
+    if (!force && this._sharedVariantsInFlight) {
+      return this._sharedVariantsInFlight;
+    }
+    this._sharedVariantsInFlight = (async () => {
+      try {
+        const vData = await fetchAllRows(
+          (from, to) => client.from('variants').select('*').eq('is_available', true).range(from, to),
+          () => client.from('variants').select('*', { count: 'exact', head: true }).eq('is_available', true)
+        );
+        this._sharedVariantsCache = { data: vData || [], fetchedAt: Date.now() };
+        return vData || [];
+      } catch (vErr) {
+        console.warn('[CatalogService] fetchAllRows variants error, falling back:', vErr);
+        const fallbackRes = await client.from('variants').select('*').eq('is_available', true);
+        const vData = fallbackRes.data || [];
+        this._sharedVariantsCache = { data: vData, fetchedAt: Date.now() };
+        return vData;
+      } finally {
+        this._sharedVariantsInFlight = null;
+      }
+    })();
+    return this._sharedVariantsInFlight;
+  }
+
+  private static async _queryDatabaseCatalog(mode: 'sofa' | 'bed', force = false): Promise<SofaItem[]> {
     if (!supabase) return [];
     const categoryId = mode === 'bed' ? 'bed' : 'sofa';
 
     try {
-      // 0. Check for Dedicated Tables: "sofa_models"/"sofa_variants" or "bed_models"/"bed_variants"
+      // 0. Check for Dedicated Tables only if not previously ruled out
       const dedicatedModelsTable = mode === 'bed' ? 'bed_models' : 'sofa_models';
       const dedicatedVariantsTable = mode === 'bed' ? 'bed_variants' : 'sofa_variants';
 
       let modelsData: any[] | null = null;
       let variantsData: any[] | null = null;
 
-      try {
-        const { data: dModels, error: dErr } = await supabase
-          .from(dedicatedModelsTable)
-          .select('*')
-          .eq('is_active', true)
-          .order('sort_order', { ascending: true });
-
-        if (!dErr && dModels && dModels.length > 0) {
-          const { data: dVars } = await supabase
-            .from(dedicatedVariantsTable)
+      if (this._dedicatedTablesChecked[mode] !== false) {
+        try {
+          const { data: dModels, error: dErr } = await supabase
+            .from(dedicatedModelsTable)
             .select('*')
-            .eq('is_available', true);
+            .eq('is_active', true)
+            .order('sort_order', { ascending: true });
 
-          modelsData = dModels;
-          variantsData = dVars || [];
+          if (!dErr && dModels && dModels.length > 0) {
+            this._dedicatedTablesChecked[mode] = true;
+            const { data: dVars } = await supabase
+              .from(dedicatedVariantsTable)
+              .select('*')
+              .eq('is_available', true);
+
+            modelsData = dModels;
+            variantsData = dVars || [];
+          } else {
+            this._dedicatedTablesChecked[mode] = false;
+          }
+        } catch {
+          this._dedicatedTablesChecked[mode] = false;
         }
-      } catch {
-        // Dedicated tables not created yet; fallback to unified models/variants below
       }
 
-      // 1. Fallback to 2-Sheet Architecture: "models" + "variants" (or unified views)
+      // 1. Fallback to 2-Sheet Architecture: "models" + shared "variants"
       if (!modelsData || modelsData.length === 0) {
         let query = supabase
           .from('models')
@@ -429,19 +547,10 @@ export class CatalogService {
           query = query.or('category.eq.sofa,category.is.null').not('tag', 'ilike', '%bed%').not('style', 'ilike', '%bed%');
         }
 
-        const client = supabase!;
-        const { data: mData } = await query;
-        let vData: any[] = [];
-        try {
-          vData = await fetchAllRows(
-            (from, to) => client.from('variants').select('*').eq('is_available', true).range(from, to),
-            () => client.from('variants').select('*', { count: 'exact', head: true }).eq('is_available', true)
-          );
-        } catch (vErr) {
-          console.warn('[CatalogService] fetchAllRows variants error, falling back:', vErr);
-          const fallbackRes = await client.from('variants').select('*').eq('is_available', true);
-          vData = fallbackRes.data || [];
-        }
+        const [{ data: mData }, vData] = await Promise.all([
+          query,
+          this._getAllVariantsShared(force)
+        ]);
 
         modelsData = mData || [];
         variantsData = vData || [];
@@ -449,42 +558,52 @@ export class CatalogService {
 
       const allVariants = variantsData || [];
 
+      // Group variants in O(N) Map instead of O(models * variants) linear scans
+      const variantsByModel = new Map<string, any[]>();
+      for (const v of allVariants) {
+        if (!v.model_name) continue;
+        let list = variantsByModel.get(v.model_name);
+        if (!list) {
+          list = [];
+          variantsByModel.set(v.model_name, list);
+        }
+        list.push(v);
+      }
+
       // Auto-synthesize models for any variants whose model is not in modelsData
       const existingModelNames = new Set((modelsData || []).map((m: any) => m.model_name));
       const syntheticModels: any[] = [];
-      const seenModels = new Set<string>();
 
-      for (const v of allVariants) {
-        if (v.model_name && !existingModelNames.has(v.model_name) && !seenModels.has(v.model_name)) {
-          seenModels.add(v.model_name);
-          const isBed = ['queen', 'king', 'single', 'double'].includes((v.variant || '').toLowerCase()) ||
-            (v.model_name || '').toLowerCase().includes('bed');
+      variantsByModel.forEach((modelVars, modelName) => {
+        if (existingModelNames.has(modelName) || modelVars.length === 0) return;
+        const v = modelVars[0];
+        const isBed = ['queen', 'king', 'single', 'double'].includes((v.variant || '').toLowerCase()) ||
+          modelName.toLowerCase().includes('bed');
 
-          if ((mode === 'bed' && isBed) || (mode === 'sofa' && !isBed)) {
-            syntheticModels.push({
-              model_name: v.model_name,
-              category: isBed ? 'bed' : 'sofa',
-              style: 'Modern Minimalist',
-              hero_image: v.image_url,
-              tag: 'Best Seller',
-              description: `${v.model_name} with customizable configurations and premium comfort.`,
-              product_url: v.product_url || v.product_link,
-              product_link: v.product_link || v.product_url,
-              length: v.length,
-              width: v.width,
-              height: v.height,
-              is_active: true,
-              sort_order: 999
-            });
-          }
+        if ((mode === 'bed' && isBed) || (mode === 'sofa' && !isBed)) {
+          syntheticModels.push({
+            model_name: modelName,
+            category: isBed ? 'bed' : 'sofa',
+            style: 'Modern Minimalist',
+            hero_image: v.image_url,
+            tag: 'Best Seller',
+            description: `${modelName} with customizable configurations and premium comfort.`,
+            product_url: v.product_url || v.product_link,
+            product_link: v.product_link || v.product_url,
+            length: v.length,
+            width: v.width,
+            height: v.height,
+            is_active: true,
+            sort_order: 999
+          });
         }
-      }
+      });
 
       const effectiveModels = [...(modelsData || []), ...syntheticModels];
 
       if (effectiveModels.length > 0) {
         return effectiveModels.map((m: any) => {
-          const modelVariants = allVariants.filter((v: any) => v.model_name === m.model_name);
+          const modelVariants = variantsByModel.get(m.model_name) || [];
           const firstVar = modelVariants[0];
 
           // Unique variants (e.g. 1 Seater, 2 Seater, 3 Seater, Left Sectional, Right Sectional, Corner / King, Queen, Single)

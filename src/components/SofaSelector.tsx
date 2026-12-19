@@ -299,10 +299,27 @@ export const SofaSelector: React.FC = () => {
     applyCustomPhoto(sanitizedDataUrl, 'camera');
   };
 
-  // Synchronously sync cached items on mount or mode switch (zero delay / no stale images)
-  // then revalidate in background from Supabase
+  // Synchronously sync cached items, hydrate full IndexedDB catalog (~10ms), then revalidate from Edge Cache
   useEffect(() => {
-    // 1. Immediately display cached items without any wait
+    const applyCatalogItems = (items: SofaItem[]) => {
+      setCatalogItems((prev) => (prev === items ? prev : items));
+      const current = useVisualizerStore.getState().selectedSofa;
+      if (!current || !items.some((i) => i.id === current.id)) {
+        setSelectedSofa(items[0]);
+      } else {
+        const matched = items.find((i) => i.id === current.id);
+        if (matched) {
+          setSelectedSofa({
+            ...current,
+            imageUrl: matched.imageUrl,
+            price: matched.price,
+            variants: matched.variants
+          });
+        }
+      }
+    };
+
+    // 1. Immediately display synchronous in-memory items (0ms)
     const cached = CatalogService.getCachedCatalog(mode);
     setCatalogItems(cached);
 
@@ -312,25 +329,17 @@ export const SofaSelector: React.FC = () => {
       }
     }
 
-    // 2. Background revalidation from database
+    // 2. Hydrate full persistent IndexedDB cache (~10ms) + revalidate from Edge/DB
     let isMounted = true;
+    CatalogService.getPersistedCatalog(mode).then((persisted) => {
+      if (isMounted && persisted && persisted.length > 0) {
+        applyCatalogItems(persisted);
+      }
+    });
+
     CatalogService.fetchCatalogLive(mode).then((items) => {
       if (isMounted && items && items.length > 0) {
-        setCatalogItems(items);
-        const current = useVisualizerStore.getState().selectedSofa;
-        if (!current || !items.some((i) => i.id === current.id)) {
-          setSelectedSofa(items[0]);
-        } else {
-          const matched = items.find((i) => i.id === current.id);
-          if (matched) {
-            setSelectedSofa({
-              ...current,
-              imageUrl: matched.imageUrl,
-              price: matched.price,
-              variants: matched.variants
-            });
-          }
-        }
+        applyCatalogItems(items);
       }
     });
 
