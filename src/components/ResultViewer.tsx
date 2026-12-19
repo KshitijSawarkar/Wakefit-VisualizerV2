@@ -205,27 +205,32 @@ export const ResultViewer: React.FC = () => {
       }
     } catch { }
 
+    let apiSucceeded = false;
     try {
-      await fetch('/api/feedback', {
+      const fbRes = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
+      apiSucceeded = fbRes.ok;
     } catch { }
 
-    try {
-      analyticsTracker.trackEvent('customer_review_submitted', 'feedback', selectedSofa?.name || mode, {
-        satisfied: resolvedSatisfied,
-        image_rating: imageRating || null,
-        experience_rating: experienceRating || null,
-        issue_tags: selectedIssues,
-        problem_description: payload.problemDescription || null,
-        expected_features: selectedExpectedFeatures,
-        feature_request_note: payload.featureRequestNote || null,
-        helped_decision: helpedDecision || null,
-        review_text: reviewText.trim() || null
-      });
-    } catch { }
+    // Only log analytics fallback event if /api/feedback endpoint is unavailable (e.g., localhost next dev)
+    if (!apiSucceeded) {
+      try {
+        analyticsTracker.trackEvent('customer_review_submitted', 'feedback', selectedSofa?.name || mode, {
+          satisfied: resolvedSatisfied,
+          image_rating: imageRating || null,
+          experience_rating: experienceRating || null,
+          issue_tags: selectedIssues,
+          problem_description: payload.problemDescription || null,
+          expected_features: selectedExpectedFeatures,
+          feature_request_note: payload.featureRequestNote || null,
+          helped_decision: helpedDecision || null,
+          review_text: reviewText.trim() || null
+        });
+      } catch { }
+    }
 
     setIsSubmittingFeedback(false);
     setSatisfactionStatus('submitted');

@@ -454,7 +454,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       // Strictly retain only customers who generated at least 1 visualization
       combinedSessions = combinedSessions.filter((s) => (s?.visualizations_count || 0) >= 1);
 
-      // Load customer ratings, reported problems, and reviews
+      // Load customer ratings, reported problems, expected features, and decision feedback
       let collectedFeedback: FeedbackRow[] = [];
       try {
         const fbRes = await fetch('/api/feedback?limit=200');
@@ -468,28 +468,114 @@ export const CustomerAnalyticsView: React.FC = () => {
 
       if (collectedFeedback.length === 0 && isSupabaseConfigured && supabase) {
         try {
-          const { data: fbData, error: fbErr } = await supabase
-            .from('customer_feedback')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(200);
-          if (!fbErr && Array.isArray(fbData)) {
-            collectedFeedback = fbData as FeedbackRow[];
+          const [fbRes, evRes] = await Promise.all([
+            supabase
+              .from('customer_feedback')
+              .select('*')
+              .order('created_at', { ascending: false })
+              .limit(200),
+            supabase
+              .from('customer_events')
+              .select('*')
+              .eq('event_name', 'customer_review_submitted')
+              .order('created_at', { ascending: false })
+              .limit(200)
+          ]);
+
+          const fbData = !fbRes.error && Array.isArray(fbRes.data) ? (fbRes.data as FeedbackRow[]) : [];
+          const evRows = !evRes.error && Array.isArray(evRes.data) ? evRes.data : [];
+
+          if (fbData.length > 0 && evRows.length > 0) {
+            const evBySession = new Map<string, any[]>();
+            for (const ev of evRows) {
+              if (!ev.session_id) continue;
+              if (!evBySession.has(ev.session_id)) evBySession.set(ev.session_id, []);
+              evBySession.get(ev.session_id)!.push(ev);
+            }
+            const usedEventIds = new Set<string>();
+            collectedFeedback = fbData.map((fb) => {
+              const candidates = evBySession.get(fb.session_id) || [];
+              if (candidates.length === 0) return fb;
+              const fbTime = fb.created_at ? new Date(fb.created_at).getTime() : 0;
+              let bestEv: any = null;
+              let bestScore = -1;
+              for (const ev of candidates) {
+                if (ev.id && usedEventIds.has(ev.id)) continue;
+                const m = ev.metadata || {};
+                let score = 0;
+                if ((m.review_text || null) === (fb.review_text || null)) score += 4;
+                if ((m.problem_description || null) === (fb.problem_description || null)) score += 4;
+                if ((m.image_rating ?? null) === (fb.image_rating ?? null)) score += 2;
+                if ((m.experience_rating ?? null) === (fb.experience_rating ?? null)) score += 2;
+                const evTime = ev.created_at ? new Date(ev.created_at).getTime() : 0;
+                if (Math.abs(fbTime - evTime) <= 120_000) score += 3;
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestEv = ev;
+                }
+              }
+              if (!bestEv || bestScore < 4) return fb;
+              if (bestEv.id) usedEventIds.add(bestEv.id);
+              const m = bestEv.metadata || {};
+              return {
+                ...fb,
+                expected_features:
+                  Array.isArray(fb.expected_features) && fb.expected_features.length > 0
+                    ? fb.expected_features
+                    : m.expected_features || [],
+                feature_request_note: fb.feature_request_note || m.feature_request_note || null,
+                helped_decision: fb.helped_decision || m.helped_decision || null
+              };
+            });
+          } else if (fbData.length > 0) {
+            collectedFeedback = fbData;
+          } else if (evRows.length > 0) {
+            collectedFeedback = evRows.map((ev: any) => ({
+              id: ev.id,
+              created_at: ev.created_at,
+              ...(ev.metadata || {}),
+              session_id: ev.session_id,
+              visitor_id: ev.visitor_id
+            }));
           }
         } catch { }
       }
+
+      const isSameFeedbackSubmission = (a: FeedbackRow, b: FeedbackRow) => {
+        if (a.id && b.id && a.id === b.id) return true;
+        if (a.session_id !== b.session_id) return false;
+        const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        if (tA && tB && Math.abs(tA - tB) > 120_000) return false;
+        return (
+          (a.image_rating ?? null) === (b.image_rating ?? null) &&
+          (a.experience_rating ?? null) === (b.experience_rating ?? null) &&
+          (a.problem_description || null) === (b.problem_description || null) &&
+          (a.review_text || null) === (b.review_text || null) &&
+          (a.product_name || null) === (b.product_name || null)
+        );
+      };
 
       try {
         const rawLocalFb = typeof window !== 'undefined' ? localStorage.getItem('wakefit_customer_feedback') : null;
         if (rawLocalFb) {
           const localFb: FeedbackRow[] = JSON.parse(rawLocalFb);
-          const seenKeys = new Set(
-            collectedFeedback.map((f) => `${f.session_id}:${f.created_at || ''}:${f.review_text || ''}`)
-          );
           for (const lf of localFb) {
-            const k = `${lf.session_id}:${lf.created_at || ''}:${lf.review_text || ''}`;
-            if (!seenKeys.has(k)) {
+            const matchIdx = collectedFeedback.findIndex((rf) => isSameFeedbackSubmission(rf, lf));
+            if (matchIdx === -1) {
               collectedFeedback.push(lf);
+            } else {
+              // Backfill any newer fields from local cache if remote row lacked v2 SQL columns
+              const rf = collectedFeedback[matchIdx];
+              collectedFeedback[matchIdx] = {
+                ...rf,
+                expected_features:
+                  Array.isArray(rf.expected_features) && rf.expected_features.length > 0
+                    ? rf.expected_features
+                    : lf.expected_features || [],
+                feature_request_note: rf.feature_request_note || lf.feature_request_note || null,
+                helped_decision: rf.helped_decision || lf.helped_decision || null
+              };
             }
           }
         }
@@ -1170,7 +1256,7 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
 
         {feedbackRows.length === 0 ? (
           <div className="py-6 text-center text-xs text-[#6B6287]">
-            No customer ratings or reviews submitted yet. When customers rate their visualized image or experience, their ratings and feedback will appear here.
+            No customer ratings or feedback submitted yet. When customers rate their visualized image or application helpfulness, their ratings and answers will appear here.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

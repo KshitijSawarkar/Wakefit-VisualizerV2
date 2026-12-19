@@ -164,6 +164,7 @@ export async function onRequestPost(context) {
     return json({
       success: true,
       storedInTable,
+      v2ColumnsMissing: strippedColumns,
       feedback: feedbackRow
     });
   } catch (err) {
@@ -219,17 +220,40 @@ export async function onRequestGet(context) {
             visitor_id: ev.visitor_id
           }));
         } else {
-          // Enrich matching session feedback rows that don't yet have helped_decision / expected_features
+          // Enrich matching session feedback rows using best-matched customer_events metadata
           const evBySession = new Map();
           for (const ev of evRows) {
-            const m = ev.metadata || {};
-            if (ev.session_id && !evBySession.has(ev.session_id)) {
-              evBySession.set(ev.session_id, m);
-            }
+            if (!ev.session_id) continue;
+            if (!evBySession.has(ev.session_id)) evBySession.set(ev.session_id, []);
+            evBySession.get(ev.session_id).push(ev);
           }
+          const usedEventIds = new Set();
           feedbackList = feedbackList.map((fb) => {
-            const m = evBySession.get(fb.session_id);
-            if (!m) return fb;
+            const candidates = evBySession.get(fb.session_id) || [];
+            if (candidates.length === 0) return fb;
+            const fbTime = fb.created_at ? new Date(fb.created_at).getTime() : 0;
+            let bestEv = null;
+            let bestScore = -1;
+            for (const ev of candidates) {
+              if (ev.id && usedEventIds.has(ev.id)) continue;
+              const m = ev.metadata || {};
+              let score = 0;
+              if ((m.review_text || null) === (fb.review_text || null)) score += 4;
+              if ((m.problem_description || null) === (fb.problem_description || null)) score += 4;
+              if ((m.image_rating ?? null) === (fb.image_rating ?? null)) score += 2;
+              if ((m.experience_rating ?? null) === (fb.experience_rating ?? null)) score += 2;
+              if ((m.product_name || null) === (fb.product_name || null)) score += 2;
+              const evTime = ev.created_at ? new Date(ev.created_at).getTime() : 0;
+              const diffSec = Math.abs(fbTime - evTime) / 1000;
+              if (diffSec <= 120) score += 3;
+              if (score > bestScore) {
+                bestScore = score;
+                bestEv = ev;
+              }
+            }
+            if (!bestEv || bestScore < 4) return fb;
+            if (bestEv.id) usedEventIds.add(bestEv.id);
+            const m = bestEv.metadata || {};
             return {
               ...fb,
               expected_features: (Array.isArray(fb.expected_features) && fb.expected_features.length > 0)
