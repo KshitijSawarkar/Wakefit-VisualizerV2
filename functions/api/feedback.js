@@ -31,7 +31,7 @@ function normalizeRating(val) {
 
 function normalizeHelpedDecision(val) {
   const v = String(val || '').toLowerCase().trim();
-  if (v === 'yes' || v === 'somewhat' || v === 'no') return v;
+  if (v === 'yes' || v === 'somewhere' || v === 'somewhat' || v === 'no') return v;
   return null;
 }
 
@@ -311,7 +311,7 @@ export async function onRequestGet(context) {
       else if (f.staff_assisted === false) staffAssistedNo++;
 
       if (f.helped_decision === 'yes') decisionYes++;
-      else if (f.helped_decision === 'somewhat') decisionSomewhat++;
+      else if (f.helped_decision === 'somewhat' || f.helped_decision === 'somewhere') decisionSomewhat++;
       else if (f.helped_decision === 'no') decisionNo++;
 
       if (typeof f.image_rating === 'number' && f.image_rating >= 1) {

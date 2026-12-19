@@ -52,7 +52,7 @@ interface FeedbackRow {
   problem_description?: string | null;
   expected_features?: string[];
   feature_request_note?: string | null;
-  helped_decision?: 'yes' | 'somewhat' | 'no' | null;
+  helped_decision?: 'yes' | 'somewhat' | 'somewhere' | 'no' | null;
   staff_assisted?: boolean | null;
   review_text?: string | null;
   created_at?: string;
@@ -786,7 +786,7 @@ export const CustomerAnalyticsView: React.FC = () => {
       else if (f.staff_assisted === false) staffAssistedNo++;
 
       if (f.helped_decision === 'yes') decisionYes++;
-      else if (f.helped_decision === 'somewhat') decisionSomewhat++;
+      else if (f.helped_decision === 'somewhat' || f.helped_decision === 'somewhere') decisionSomewhat++;
       else if (f.helped_decision === 'no') decisionNo++;
 
       if (typeof f.image_rating === 'number' && f.image_rating >= 1) {
@@ -881,6 +881,8 @@ export const CustomerAnalyticsView: React.FC = () => {
       'What They Liked (4-5★)',
       'What They Didn\'t Like (1-3★)',
       'Staff Assisted Well?',
+      'Helped Decide Furniture?',
+      'Features Expected',
       'Suggestions / Review'
     ];
 
@@ -906,6 +908,14 @@ export const CustomerAnalyticsView: React.FC = () => {
           sessFb.flatMap((f) => [
             ...(Array.isArray(f.issue_tags) ? f.issue_tags : []),
             ...(f.problem_description ? [f.problem_description] : [])
+          ])
+        )
+      ).join(' | ').replace(/"/g, '""');
+      const featuresCombined = Array.from(
+        new Set(
+          sessFb.flatMap((f) => [
+            ...(Array.isArray(f.expected_features) ? f.expected_features : []),
+            ...(f.feature_request_note ? [f.feature_request_note] : [])
           ])
         )
       ).join(' | ').replace(/"/g, '""');
@@ -940,6 +950,8 @@ export const CustomerAnalyticsView: React.FC = () => {
         `"${likedCombined}"`,
         `"${issuesCombined}"`,
         `"${staffAssistedLabel}"`,
+        `"${latestFb?.helped_decision || ''}"`,
+        `"${featuresCombined}"`,
         `"${reviewsCombined}"`
       ];
     });
@@ -1252,6 +1264,10 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
               <UserCheck className="w-3.5 h-3.5 text-[#433487]" />
               <span>Staff Assisted Well: {feedbackStats.staffAssistedPct}</span>
               <span className="text-[10px] font-mono opacity-75">({feedbackStats.staffAssistedYes}Y/{feedbackStats.staffAssistedNo}N)</span>
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-900 inline-flex items-center gap-1.5">
+              <span>Helped Decide: {feedbackStats.decisionYesPct}</span>
+              <span className="text-[10px] font-mono opacity-75">({feedbackStats.decisionYes}Y/{feedbackStats.decisionSomewhat}S/{feedbackStats.decisionNo}N)</span>
             </span>
           </div>
         </div>

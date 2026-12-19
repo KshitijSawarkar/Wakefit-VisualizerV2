@@ -76,6 +76,9 @@ export const ResultViewer: React.FC = () => {
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
   const [problemDescription, setProblemDescription] = useState('');
   const [staffAssisted, setStaffAssisted] = useState<boolean | null>(null);
+  const [helpedDecision, setHelpedDecision] = useState<'yes' | 'somewhere' | 'no' | null>(null);
+  const [selectedExpectedFeatures, setSelectedExpectedFeatures] = useState<string[]>([]);
+  const [featureRequestNote, setFeatureRequestNote] = useState('');
   const [reviewText, setReviewText] = useState('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -88,6 +91,9 @@ export const ResultViewer: React.FC = () => {
     setSelectedIssues([]);
     setProblemDescription('');
     setStaffAssisted(null);
+    setHelpedDecision(null);
+    setSelectedExpectedFeatures([]);
+    setFeatureRequestNote('');
     setReviewText('');
     setFeedbackError(null);
   }, [result?.resultImageUrl]);
@@ -116,6 +122,15 @@ export const ResultViewer: React.FC = () => {
     'Slow image processing'
   ];
 
+  const EXPECTED_FEATURE_OPTIONS = [
+    'Place multiple items together',
+    'Compare 2 options side-by-side',
+    'Flip / rotate L-shape',
+    'QR upload from customer phone',
+    'Live price, EMI & delivery',
+    'Change wall / floor color'
+  ];
+
   const toggleLikedTag = (tag: string) => {
     setSelectedLikedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
@@ -125,6 +140,12 @@ export const ResultViewer: React.FC = () => {
   const toggleIssueTag = (tag: string) => {
     setSelectedIssues((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const toggleExpectedFeature = (feat: string) => {
+    setSelectedExpectedFeatures((prev) =>
+      prev.includes(feat) ? prev.filter((f) => f !== feat) : [...prev, feat]
     );
   };
 
@@ -154,6 +175,9 @@ export const ResultViewer: React.FC = () => {
       activeIssueTags.length > 0 ||
       problemDescription.trim().length > 0 ||
       staffAssisted !== null ||
+      helpedDecision !== null ||
+      selectedExpectedFeatures.length > 0 ||
+      featureRequestNote.trim().length > 0 ||
       reviewText.trim().length > 0;
 
     if (!hasAnyInput) {
@@ -179,6 +203,9 @@ export const ResultViewer: React.FC = () => {
       issueTags: activeIssueTags,
       problemDescription: (problemDescription.trim() || customerRequirement.trim()) || undefined,
       staffAssisted: staffAssisted !== null ? staffAssisted : undefined,
+      helpedDecision: helpedDecision || undefined,
+      expectedFeatures: selectedExpectedFeatures,
+      featureRequestNote: featureRequestNote.trim() || undefined,
       reviewText: reviewText.trim() || undefined,
       isMock: Boolean(result?.isMock)
     };
@@ -202,6 +229,9 @@ export const ResultViewer: React.FC = () => {
           issue_tags: payload.issueTags,
           problem_description: payload.problemDescription ?? null,
           staff_assisted: typeof payload.staffAssisted === 'boolean' ? payload.staffAssisted : null,
+          helped_decision: payload.helpedDecision ?? null,
+          expected_features: payload.expectedFeatures,
+          feature_request_note: payload.featureRequestNote ?? null,
           review_text: payload.reviewText ?? null,
           created_at: new Date().toISOString()
         });
@@ -229,6 +259,9 @@ export const ResultViewer: React.FC = () => {
           issue_tags: activeIssueTags,
           problem_description: payload.problemDescription || null,
           staff_assisted: typeof staffAssisted === 'boolean' ? staffAssisted : null,
+          helped_decision: helpedDecision || null,
+          expected_features: selectedExpectedFeatures,
+          feature_request_note: payload.featureRequestNote || null,
           review_text: reviewText.trim() || null
         });
       } catch { }
@@ -866,6 +899,71 @@ export const ResultViewer: React.FC = () => {
                       </div>
                     </div>
 
+                    {/* Furniture Decision Question */}
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-[#241B4C] block">
+                        Did the application helped you decide the furniture?
+                      </span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: 'yes' as const, label: 'Yes' },
+                          { id: 'somewhere' as const, label: 'Somewhere' },
+                          { id: 'no' as const, label: 'No' }
+                        ].map((opt) => {
+                          const active = helpedDecision === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => { setHelpedDecision(opt.id); setFeedbackError(null); }}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer text-center ${active
+                                  ? opt.id === 'yes'
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                    : opt.id === 'somewhere'
+                                      ? 'bg-[#433487] text-white border-[#433487] shadow-2xs'
+                                      : 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
+                                  : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
+                                }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Expected Features Question */}
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-[#241B4C] block">
+                        What features are you expecting? <span className="text-[#8E84AD] font-normal">(Optional)</span>
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {EXPECTED_FEATURE_OPTIONS.map((feat) => {
+                          const active = selectedExpectedFeatures.includes(feat);
+                          return (
+                            <button
+                              key={feat}
+                              type="button"
+                              onClick={() => toggleExpectedFeature(feat)}
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all cursor-pointer ${active
+                                  ? 'bg-[#433487] text-white border-[#433487]'
+                                  : 'bg-white text-[#4A4266] border-[#E6DFF2] hover:border-[#433487]'
+                                }`}
+                            >
+                              {feat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="text"
+                        value={featureRequestNote}
+                        onChange={(e) => setFeatureRequestNote(e.target.value)}
+                        placeholder="Optional: Mention any feature you are expecting..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#E6DFF2] bg-white text-xs text-[#241B4C] placeholder:text-[#8E84AD] focus:outline-none focus:border-[#433487]"
+                      />
+                    </div>
+
                     {/* Suggestions (Optional) */}
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-[#4A4266] flex items-center gap-1">
@@ -896,6 +994,9 @@ export const ResultViewer: React.FC = () => {
                               imageRating > 0 ||
                               selectedIssues.length > 0 ||
                               staffAssisted !== null ||
+                              helpedDecision !== null ||
+                              selectedExpectedFeatures.length > 0 ||
+                              featureRequestNote.trim() ||
                               reviewText.trim()
                             ) {
                               handleSubmitRatingsAndReview(false).catch(() => { });
@@ -939,6 +1040,11 @@ export const ResultViewer: React.FC = () => {
                         {typeof staffAssisted === 'boolean' && (
                           <span className={`text-[10px] font-mono bg-white/80 px-1.5 py-0.5 rounded border ${staffAssisted ? 'text-emerald-800 border-emerald-200' : 'text-rose-800 border-rose-200'}`}>
                             Staff Assisted: {staffAssisted ? 'Yes' : 'No'}
+                          </span>
+                        )}
+                        {helpedDecision && (
+                          <span className="text-[10px] font-mono bg-white/80 text-blue-800 border border-blue-200 px-1.5 py-0.5 rounded capitalize">
+                            Decision: {helpedDecision}
                           </span>
                         )}
                       </h4>
