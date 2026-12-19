@@ -16,4 +16,8 @@ ALTER TABLE customer_feedback
   ADD COLUMN IF NOT EXISTS color_liked_tags JSONB DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS color_disliked_tags JSONB DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS fit_liked_tags JSONB DEFAULT '[]'::jsonb,
-  ADD COLUMN IF NOT EXISTS fit_disliked_tags JSONB DEFAULT '[]'::jsonb;
+  ADD COLUMN IF NOT EXISTS fit_disliked_tags JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS overall_liked_tags JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS overall_disliked_tags JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS staff_liked_tags JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS staff_disliked_tags JSONB DEFAULT '[]'::jsonb;

@@ -65,9 +65,17 @@ export async function onRequestPost(context) {
     const colorDislikedTags = cleanTagArray(body.colorDislikedTags);
     const fitLikedTags = cleanTagArray(body.fitLikedTags);
     const fitDislikedTags = cleanTagArray(body.fitDislikedTags);
+    const overallLikedTags = cleanTagArray(body.overallLikedTags);
+    const overallDislikedTags = cleanTagArray(body.overallDislikedTags);
+    const staffLikedTags = cleanTagArray(body.staffLikedTags);
+    const staffDislikedTags = cleanTagArray(body.staffDislikedTags);
 
-    const likedTags = Array.from(new Set([...cleanTagArray(body.likedTags), ...colorLikedTags, ...fitLikedTags])).slice(0, 15);
-    const issueTags = Array.from(new Set([...cleanTagArray(body.issueTags, 15), ...colorDislikedTags, ...fitDislikedTags])).slice(0, 15);
+    const likedTags = Array.from(
+      new Set([...cleanTagArray(body.likedTags), ...colorLikedTags, ...fitLikedTags, ...overallLikedTags, ...staffLikedTags])
+    ).slice(0, 20);
+    const issueTags = Array.from(
+      new Set([...cleanTagArray(body.issueTags, 15), ...colorDislikedTags, ...fitDislikedTags, ...overallDislikedTags, ...staffDislikedTags])
+    ).slice(0, 20);
     const problemDescription = body.problemDescription ? String(body.problemDescription).trim().slice(0, 1500) : null;
     const expectedFeatures = cleanTagArray(body.expectedFeatures, 10);
     const rawExpectation = body.featureRequestNote ?? body.expectationIssues;
@@ -126,6 +134,10 @@ export async function onRequestPost(context) {
       color_disliked_tags: colorDislikedTags,
       fit_liked_tags: fitLikedTags,
       fit_disliked_tags: fitDislikedTags,
+      overall_liked_tags: overallLikedTags,
+      overall_disliked_tags: overallDislikedTags,
+      staff_liked_tags: staffLikedTags,
+      staff_disliked_tags: staffDislikedTags,
       liked_tags: likedTags,
       issue_tags: issueTags,
       problem_description: problemDescription,
@@ -141,7 +153,7 @@ export async function onRequestPost(context) {
     let strippedColumns = false;
     try {
       let currentRow = { ...feedbackRow };
-      for (let attempt = 0; attempt < 18; attempt++) {
+      for (let attempt = 0; attempt < 22; attempt++) {
         const insertRes = await fetch(`${supabaseUrl}/rest/v1/customer_feedback`, {
           method: 'POST',
           headers: {
@@ -299,6 +311,10 @@ export async function onRequestGet(context) {
               color_disliked_tags: (Array.isArray(fb.color_disliked_tags) && fb.color_disliked_tags.length > 0) ? fb.color_disliked_tags : (m.color_disliked_tags || []),
               fit_liked_tags: (Array.isArray(fb.fit_liked_tags) && fb.fit_liked_tags.length > 0) ? fb.fit_liked_tags : (m.fit_liked_tags || []),
               fit_disliked_tags: (Array.isArray(fb.fit_disliked_tags) && fb.fit_disliked_tags.length > 0) ? fb.fit_disliked_tags : (m.fit_disliked_tags || []),
+              overall_liked_tags: (Array.isArray(fb.overall_liked_tags) && fb.overall_liked_tags.length > 0) ? fb.overall_liked_tags : (m.overall_liked_tags || []),
+              overall_disliked_tags: (Array.isArray(fb.overall_disliked_tags) && fb.overall_disliked_tags.length > 0) ? fb.overall_disliked_tags : (m.overall_disliked_tags || []),
+              staff_liked_tags: (Array.isArray(fb.staff_liked_tags) && fb.staff_liked_tags.length > 0) ? fb.staff_liked_tags : (m.staff_liked_tags || []),
+              staff_disliked_tags: (Array.isArray(fb.staff_disliked_tags) && fb.staff_disliked_tags.length > 0) ? fb.staff_disliked_tags : (m.staff_disliked_tags || []),
               liked_tags: (Array.isArray(fb.liked_tags) && fb.liked_tags.length > 0)
                 ? fb.liked_tags
                 : (m.liked_tags || []),

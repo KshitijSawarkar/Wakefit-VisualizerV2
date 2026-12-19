@@ -72,7 +72,11 @@ export const ResultViewer: React.FC = () => {
   const [fitLikedTags, setFitLikedTags] = useState<string[]>([]);
   const [fitDislikedTags, setFitDislikedTags] = useState<string[]>([]);
   const [overallRating, setOverallRating] = useState<number>(0);
+  const [overallLikedTags, setOverallLikedTags] = useState<string[]>([]);
+  const [overallDislikedTags, setOverallDislikedTags] = useState<string[]>([]);
   const [staffRating, setStaffRating] = useState<number>(0);
+  const [staffLikedTags, setStaffLikedTags] = useState<string[]>([]);
+  const [staffDislikedTags, setStaffDislikedTags] = useState<string[]>([]);
   const [expectationNote, setExpectationNote] = useState('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -87,13 +91,21 @@ export const ResultViewer: React.FC = () => {
     setFitLikedTags([]);
     setFitDislikedTags([]);
     setOverallRating(0);
+    setOverallLikedTags([]);
+    setOverallDislikedTags([]);
     setStaffRating(0);
+    setStaffLikedTags([]);
+    setStaffDislikedTags([]);
     setExpectationNote('');
     setFeedbackError(null);
   }, [result?.resultImageUrl]);
 
   const COLOR_FEEDBACK_OPTIONS = ['Color Accuracy', 'Fabric Texture'];
   const FIT_FEEDBACK_OPTIONS = ['Position alignment', 'Variant Choices', 'Dimension matching'];
+  const OVERALL_LIKED_OPTIONS = ['Realistic Look', 'Room Preservation', 'Added Decor & Styling', 'Helped Decide', 'Fast Generation'];
+  const OVERALL_DISLIKED_OPTIONS = ['Unrealistic Output', 'Room Changed', 'Unwanted Decor', 'Slow Processing', "Didn't Help Decide"];
+  const STAFF_LIKED_OPTIONS = ['Product Knowledge', 'Right Recommendations', 'Smooth App Demo'];
+  const STAFF_DISLIKED_OPTIONS = ['Unclear Explanation', 'Slow / Confused Handling', "Didn't Show Alternatives"];
 
   const toggleTagInList = (
     tag: string,
@@ -134,11 +146,89 @@ export const ResultViewer: React.FC = () => {
     </div>
   );
 
+  const renderRatingQuestionRow = (
+    question: string,
+    ariaPrefix: string,
+    ratingValue: number,
+    onRate: (star: number) => void,
+    likedOptions: string[],
+    selectedLiked: string[],
+    setSelectedLiked: React.Dispatch<React.SetStateAction<string[]>>,
+    dislikedOptions: string[],
+    selectedDisliked: string[],
+    setSelectedDisliked: React.Dispatch<React.SetStateAction<string[]>>
+  ) => (
+    <div className="space-y-2 bg-white rounded-lg border border-[#E6DFF2] p-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[#241B4C]">{question}</span>
+        {renderFiveStarPicker(ratingValue, onRate, ariaPrefix)}
+      </div>
+
+      {ratingValue >= 4 && (
+        <div className="pt-2 border-t border-[#F3EFF9] space-y-1.5">
+          <span className="text-[11px] font-bold text-emerald-800 block">
+            What did you like?
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {likedOptions.map((opt) => {
+              const active = selectedLiked.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => toggleTagInList(opt, setSelectedLiked)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                      : 'bg-[#FAF8F5] text-[#4A4266] border-[#E6DFF2] hover:border-emerald-500'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {ratingValue >= 1 && ratingValue <= 3 && (
+        <div className="pt-2 border-t border-[#F3EFF9] space-y-1.5">
+          <span className="text-[11px] font-bold text-[#B93D2D] block">
+            What you didn&apos;t like?
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {dislikedOptions.map((opt) => {
+              const active = selectedDisliked.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => toggleTagInList(opt, setSelectedDisliked)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
+                      : 'bg-[#FAF8F5] text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   const handleSubmitRatingsAndReview = async () => {
     const activeColorLiked = colorRating >= 4 ? colorLikedTags : [];
     const activeColorDisliked = colorRating >= 1 && colorRating <= 3 ? colorDislikedTags : [];
     const activeFitLiked = fitRating >= 4 ? fitLikedTags : [];
     const activeFitDisliked = fitRating >= 1 && fitRating <= 3 ? fitDislikedTags : [];
+    const activeOverallLiked = overallRating >= 4 ? overallLikedTags : [];
+    const activeOverallDisliked = overallRating >= 1 && overallRating <= 3 ? overallDislikedTags : [];
+    const activeStaffLiked = staffRating >= 4 ? staffLikedTags : [];
+    const activeStaffDisliked = staffRating >= 1 && staffRating <= 3 ? staffDislikedTags : [];
 
     const hasAnyInput =
       colorRating > 0 ||
@@ -155,8 +245,12 @@ export const ResultViewer: React.FC = () => {
     setIsSubmittingFeedback(true);
     setFeedbackError(null);
 
-    const combinedLiked = Array.from(new Set([...activeColorLiked, ...activeFitLiked]));
-    const combinedDisliked = Array.from(new Set([...activeColorDisliked, ...activeFitDisliked]));
+    const combinedLiked = Array.from(
+      new Set([...activeColorLiked, ...activeFitLiked, ...activeOverallLiked, ...activeStaffLiked])
+    );
+    const combinedDisliked = Array.from(
+      new Set([...activeColorDisliked, ...activeFitDisliked, ...activeOverallDisliked, ...activeStaffDisliked])
+    );
     const noteText = expectationNote.trim() || undefined;
 
     const payload = {
@@ -178,6 +272,10 @@ export const ResultViewer: React.FC = () => {
       colorDislikedTags: activeColorDisliked,
       fitLikedTags: activeFitLiked,
       fitDislikedTags: activeFitDisliked,
+      overallLikedTags: activeOverallLiked,
+      overallDislikedTags: activeOverallDisliked,
+      staffLikedTags: activeStaffLiked,
+      staffDislikedTags: activeStaffDisliked,
       likedTags: combinedLiked,
       issueTags: combinedDisliked,
       featureRequestNote: noteText,
@@ -207,6 +305,10 @@ export const ResultViewer: React.FC = () => {
           color_disliked_tags: payload.colorDislikedTags,
           fit_liked_tags: payload.fitLikedTags,
           fit_disliked_tags: payload.fitDislikedTags,
+          overall_liked_tags: payload.overallLikedTags,
+          overall_disliked_tags: payload.overallDislikedTags,
+          staff_liked_tags: payload.staffLikedTags,
+          staff_disliked_tags: payload.staffDislikedTags,
           liked_tags: payload.likedTags,
           issue_tags: payload.issueTags,
           feature_request_note: payload.featureRequestNote ?? null,
@@ -240,6 +342,10 @@ export const ResultViewer: React.FC = () => {
           color_disliked_tags: payload.colorDislikedTags,
           fit_liked_tags: payload.fitLikedTags,
           fit_disliked_tags: payload.fitDislikedTags,
+          overall_liked_tags: payload.overallLikedTags,
+          overall_disliked_tags: payload.overallDislikedTags,
+          staff_liked_tags: payload.staffLikedTags,
+          staff_disliked_tags: payload.staffDislikedTags,
           liked_tags: payload.likedTags,
           issue_tags: payload.issueTags,
           feature_request_note: payload.featureRequestNote ?? null,
@@ -724,149 +830,57 @@ export const ResultViewer: React.FC = () => {
                   </h4>
                 </div>
 
-                {/* 1. Was the color accurate? */}
-                <div className="space-y-2 bg-white rounded-lg border border-[#E6DFF2] p-2.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#241B4C]">
-                      1. Was the color accurate?
-                    </span>
-                    {renderFiveStarPicker(colorRating, setColorRating, 'Rate color accuracy')}
-                  </div>
+                {renderRatingQuestionRow(
+                  '1. Was the color accurate?',
+                  'Rate color accuracy',
+                  colorRating,
+                  setColorRating,
+                  COLOR_FEEDBACK_OPTIONS,
+                  colorLikedTags,
+                  setColorLikedTags,
+                  COLOR_FEEDBACK_OPTIONS,
+                  colorDislikedTags,
+                  setColorDislikedTags
+                )}
 
-                  {colorRating >= 4 && (
-                    <div className="pt-2 border-t border-[#F3EFF9] space-y-1.5">
-                      <span className="text-[11px] font-bold text-emerald-800 block">
-                        What did you like?
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {COLOR_FEEDBACK_OPTIONS.map((opt) => {
-                          const active = colorLikedTags.includes(opt);
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => toggleTagInList(opt, setColorLikedTags)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                                  : 'bg-[#FAF8F5] text-[#4A4266] border-[#E6DFF2] hover:border-emerald-500'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+                {renderRatingQuestionRow(
+                  '2. Was it able to adjust properly as per your requirement?',
+                  'Rate requirement adjustment',
+                  fitRating,
+                  setFitRating,
+                  FIT_FEEDBACK_OPTIONS,
+                  fitLikedTags,
+                  setFitLikedTags,
+                  FIT_FEEDBACK_OPTIONS,
+                  fitDislikedTags,
+                  setFitDislikedTags
+                )}
 
-                  {colorRating >= 1 && colorRating <= 3 && (
-                    <div className="pt-2 border-t border-[#F3EFF9] space-y-1.5">
-                      <span className="text-[11px] font-bold text-[#B93D2D] block">
-                        What you didn&apos;t like?
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {COLOR_FEEDBACK_OPTIONS.map((opt) => {
-                          const active = colorDislikedTags.includes(opt);
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => toggleTagInList(opt, setColorDislikedTags)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
-                                  : 'bg-[#FAF8F5] text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {renderRatingQuestionRow(
+                  '3. Was the overall Visualization matched your expectation?',
+                  'Rate overall visualization',
+                  overallRating,
+                  setOverallRating,
+                  OVERALL_LIKED_OPTIONS,
+                  overallLikedTags,
+                  setOverallLikedTags,
+                  OVERALL_DISLIKED_OPTIONS,
+                  overallDislikedTags,
+                  setOverallDislikedTags
+                )}
 
-                {/* 2. Was it able to adjust properly as per your requirement? */}
-                <div className="space-y-2 bg-white rounded-lg border border-[#E6DFF2] p-2.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#241B4C]">
-                      2. Was it able to adjust properly as per your requirement?
-                    </span>
-                    {renderFiveStarPicker(fitRating, setFitRating, 'Rate requirement adjustment')}
-                  </div>
-
-                  {fitRating >= 4 && (
-                    <div className="pt-2 border-t border-[#F3EFF9] space-y-1.5">
-                      <span className="text-[11px] font-bold text-emerald-800 block">
-                        What did you like?
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {FIT_FEEDBACK_OPTIONS.map((opt) => {
-                          const active = fitLikedTags.includes(opt);
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => toggleTagInList(opt, setFitLikedTags)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                                  : 'bg-[#FAF8F5] text-[#4A4266] border-[#E6DFF2] hover:border-emerald-500'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {fitRating >= 1 && fitRating <= 3 && (
-                    <div className="pt-2 border-t border-[#F3EFF9] space-y-1.5">
-                      <span className="text-[11px] font-bold text-[#B93D2D] block">
-                        What you didn&apos;t like?
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {FIT_FEEDBACK_OPTIONS.map((opt) => {
-                          const active = fitDislikedTags.includes(opt);
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => toggleTagInList(opt, setFitDislikedTags)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-[#D24B39] text-white border-[#D24B39] shadow-2xs'
-                                  : 'bg-[#FAF8F5] text-[#4A4266] border-[#E6DFF2] hover:border-[#D24B39]'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. Was the overall Visualization matched your expectation? */}
-                <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#241B4C]">
-                    3. Was the overall Visualization matched your expectation?
-                  </span>
-                  {renderFiveStarPicker(overallRating, setOverallRating, 'Rate overall visualization')}
-                </div>
-
-                {/* 4. Was staff able to assist you? */}
-                <div className="bg-white rounded-lg border border-[#E6DFF2] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#241B4C]">
-                    4. Was staff able to assist you?
-                  </span>
-                  {renderFiveStarPicker(staffRating, setStaffRating, 'Rate staff assistance')}
-                </div>
+                {renderRatingQuestionRow(
+                  '4. Was staff able to assist you?',
+                  'Rate staff assistance',
+                  staffRating,
+                  setStaffRating,
+                  STAFF_LIKED_OPTIONS,
+                  staffLikedTags,
+                  setStaffLikedTags,
+                  STAFF_DISLIKED_OPTIONS,
+                  staffDislikedTags,
+                  setStaffDislikedTags
+                )}
 
                 {/* 5. What else are you expecting? */}
                 <div className="space-y-1.5">
