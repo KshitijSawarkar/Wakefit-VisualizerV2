@@ -78,6 +78,7 @@ interface SessionRow {
   models_viewed?: string[];
   visualizations_count?: number;
   downloads_count?: number;
+  r2_images_count?: number;
   created_at?: string;
   last_active_at?: string;
   segments?: { type: string; name: string; seconds: number; interactions: number }[];
@@ -270,6 +271,7 @@ export const CustomerAnalyticsView: React.FC = () => {
                 sessionMap.set(s.session_id, {
                   ...existing,
                   ...s,
+                  r2_images_count: s.r2_images_count ?? existing?.r2_images_count,
                   employee_code: s.employee_code || existing?.employee_code,
                   employee_name: s.employee_name || existing?.employee_name,
                   employee_location: s.employee_location || existing?.employee_location,
@@ -1478,11 +1480,16 @@ CREATE INDEX IF NOT EXISTS idx_customer_sessions_employee_code ON customer_sessi
                         <button
                           type="button"
                           onClick={() => setSelectedSessionForDetail(s)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#171717] bg-white border border-[#ebebeb] hover:border-[#502880] hover:text-[#502880] hover:bg-purple-50/50 rounded-lg transition-all shadow-2xs cursor-pointer active:scale-95"
-                          title="View complete customer & attending employee details"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#171717] bg-white border border-[#ebebeb] hover:border-[#502880] hover:text-[#502880] hover:bg-purple-50/50 rounded-lg transition-all shadow-2xs cursor-pointer active:scale-95 whitespace-nowrap"
+                          title="View complete customer details, R2 photos & reviews"
                         >
                           <Eye className="w-3.5 h-3.5 text-[#502880]" />
                           <span>View</span>
+                          {(s.r2_images_count || 0) > 0 && (
+                            <span className="text-[10px] font-mono bg-[#F5F1FA] text-[#433487] border border-[#DCD2EE] px-1.5 py-0.2 rounded-full">
+                              {s.r2_images_count} img
+                            </span>
+                          )}
                         </button>
                       </td>
                     </tr>

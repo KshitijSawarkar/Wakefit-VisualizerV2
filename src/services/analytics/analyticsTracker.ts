@@ -487,16 +487,37 @@ export class AnalyticsTracker {
           last_active_at: sessionPayload.last_active_at
         };
 
-        const { error: upsertErr } = await supabase
-          .from('customer_sessions')
-          .upsert(directRow, { onConflict: 'session_id' });
+        let currentRow: Record<string, any> = { ...directRow };
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const { error: upsertErr } = await supabase
+            .from('customer_sessions')
+            .upsert(currentRow, { onConflict: 'session_id' });
 
-        // Bridge for un-migrated Supabase tables still using total_duration_seconds
-        if (upsertErr && upsertErr.code === 'PGRST204') {
-          const legacyRow = { ...directRow };
-          delete legacyRow.total_time_formatted;
-          legacyRow.total_duration_seconds = this._totalSeconds;
-          await supabase.from('customer_sessions').upsert(legacyRow, { onConflict: 'session_id' });
+          if (!upsertErr) break;
+
+          if (upsertErr.code === 'PGRST204') {
+            const msg = String(upsertErr.message || '');
+            const match = msg.match(/Could not find the '([^']+)' column/i);
+            if (match && match[1]) {
+              const col = match[1];
+              if (col === 'total_time_formatted') {
+                delete currentRow.total_time_formatted;
+                currentRow.total_duration_seconds = this._totalSeconds;
+              } else if (col in currentRow) {
+                delete currentRow[col];
+              } else {
+                break;
+              }
+            } else {
+              delete currentRow.total_time_formatted;
+              currentRow.total_duration_seconds = this._totalSeconds;
+              delete currentRow.employee_code;
+              delete currentRow.employee_name;
+              delete currentRow.employee_location;
+            }
+          } else {
+            break;
+          }
         }
 
         if (segmentsArray.length > 0) {

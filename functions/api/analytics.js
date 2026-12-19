@@ -112,7 +112,7 @@ export async function onRequestPost(context) {
 
     if (incomingEvents.length > 0) {
       try {
-        fetch(`${supabaseUrl}/rest/v1/customer_events`, {
+        await fetch(`${supabaseUrl}/rest/v1/customer_events`, {
           method: 'POST',
           headers: {
             'apikey': supabaseKey,
@@ -120,38 +120,17 @@ export async function onRequestPost(context) {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify(incomingEvents)
-        }).catch(() => {});
+        });
       } catch {}
     }
 
-    // 1. Upsert Customer Session record to Supabase REST if available
+    // 1. Upsert Customer Session record to Supabase REST with iterative PGRST204 column compatibility
     let sessionResStatus = null;
     try {
-      let sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
-        method: 'POST',
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify(sessionBody)
-      });
-      sessionResStatus = sessionRes.status;
+      let currentBody = { ...sessionBody };
+      let sessionRes = null;
 
-      // Resilient schema bridge: retry if remote table has not added total_time_formatted or employee columns yet
-      if (!sessionRes.ok && sessionRes.status === 400) {
-        const errText = await sessionRes.text().catch(() => '');
-        const fallbackBody = { ...sessionBody };
-        if (errText.includes('total_time_formatted') || !errText) {
-          delete fallbackBody.total_time_formatted;
-          fallbackBody.total_duration_seconds = parseDurationToSeconds(totalTimeFormatted);
-        }
-        if (errText.includes('employee_')) {
-          delete fallbackBody.employee_code;
-          delete fallbackBody.employee_name;
-          delete fallbackBody.employee_location;
-        }
+      for (let attempt = 0; attempt < 8; attempt++) {
         sessionRes = await fetch(`${supabaseUrl}/rest/v1/customer_sessions?on_conflict=session_id`, {
           method: 'POST',
           headers: {
@@ -160,9 +139,34 @@ export async function onRequestPost(context) {
             'Content-Type': 'application/json',
             'Prefer': 'resolution=merge-duplicates'
           },
-          body: JSON.stringify(fallbackBody)
+          body: JSON.stringify(currentBody)
         });
         sessionResStatus = sessionRes.status;
+
+        if (sessionRes.ok || sessionRes.status !== 400) {
+          break;
+        }
+
+        const errText = await sessionRes.text().catch(() => '');
+        const match = errText.match(/Could not find the '([^']+)' column/i);
+        if (match && match[1]) {
+          const missingCol = match[1];
+          if (missingCol === 'total_time_formatted') {
+            delete currentBody.total_time_formatted;
+            currentBody.total_duration_seconds = parseDurationToSeconds(totalTimeFormatted);
+          } else if (missingCol in currentBody) {
+            delete currentBody[missingCol];
+          } else {
+            break;
+          }
+        } else {
+          // Generic fallback if PostgREST error message format differs
+          delete currentBody.total_time_formatted;
+          currentBody.total_duration_seconds = parseDurationToSeconds(totalTimeFormatted);
+          delete currentBody.employee_code;
+          delete currentBody.employee_name;
+          delete currentBody.employee_location;
+        }
       }
     } catch (supaErr) {
       console.warn('[Analytics Function] Supabase session sync note:', supaErr);
@@ -242,7 +246,7 @@ export async function onRequestGet(context) {
     let supabaseTableReady = false;
 
     try {
-      const [segmentsRes, sessionsRes, staffEventsRes, visEventsRes] = await Promise.all([
+      const [segmentsRes, sessionsRes, staffEventsRes, visEventsRes, r2VizRes] = await Promise.all([
         fetch(`${supabaseUrl}/rest/v1/customer_segment_durations?select=*&order=duration_seconds.desc&limit=50`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
@@ -253,6 +257,9 @@ export async function onRequestGet(context) {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         }),
         fetch(`${supabaseUrl}/rest/v1/customer_events?event_name=eq.generate_visualization&order=created_at.desc&limit=500`, {
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+        }),
+        fetch(`${supabaseUrl}/rest/v1/customer_visualizations?select=session_id,visitor_id,customer_phone,employee_code,mode,product_name,created_at&order=created_at.desc&limit=500`, {
           headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
         })
       ]);
@@ -311,23 +318,96 @@ export async function onRequestGet(context) {
         visEvents = await visEventsRes.json();
       }
       const sessionVisualizedMap = new Map();
+      const sessionEventMetaMap = new Map();
       for (const ev of visEvents) {
         const model = String(ev.segment_name || ev.metadata?.active_model || '').trim();
-        if (ev.session_id && model) {
+        if (ev.session_id) {
           if (!sessionVisualizedMap.has(ev.session_id)) {
             sessionVisualizedMap.set(ev.session_id, new Set());
           }
-          sessionVisualizedMap.get(ev.session_id).add(model);
+          if (model) sessionVisualizedMap.get(ev.session_id).add(model);
+
+          const curMeta = sessionEventMetaMap.get(ev.session_id) || {
+            visitor_id: ev.visitor_id || 'unknown',
+            count: 0,
+            maxSec: 0,
+            primary_segment: ev.metadata?.primary_segment || ev.metadata?.category || 'sofa',
+            last_active_at: ev.created_at
+          };
+          curMeta.count += 1;
+          const sec = Number(ev.metadata?.time_in_session_sec || 0);
+          if (sec > curMeta.maxSec) curMeta.maxSec = sec;
+          if (ev.created_at && (!curMeta.last_active_at || ev.created_at > curMeta.last_active_at)) {
+            curMeta.last_active_at = ev.created_at;
+          }
+          sessionEventMetaMap.set(ev.session_id, curMeta);
         }
       }
 
-      // Attach employee code and strictly visualized models to each session
+      // Map R2 visualization rows by session_id
+      let r2Rows = [];
+      if (r2VizRes && r2VizRes.ok) {
+        r2Rows = await r2VizRes.json();
+      }
+      const r2CountBySession = new Map();
+      const r2MetaBySession = new Map();
+      for (const r of (Array.isArray(r2Rows) ? r2Rows : [])) {
+        if (!r.session_id) continue;
+        r2CountBySession.set(r.session_id, (r2CountBySession.get(r.session_id) || 0) + 1);
+        if (!r2MetaBySession.has(r.session_id)) {
+          r2MetaBySession.set(r.session_id, r);
+        }
+        if (r.product_name) {
+          if (!sessionVisualizedMap.has(r.session_id)) {
+            sessionVisualizedMap.set(r.session_id, new Set());
+          }
+          sessionVisualizedMap.get(r.session_id).add(String(r.product_name).trim());
+        }
+      }
+
+      // Recover any visualized sessions whose customer_sessions row previously missed due to schema mismatch
+      const existingSessionIds = new Set(sessions.map((s) => s.session_id));
+      const allRecoveredIds = new Set([...sessionEventMetaMap.keys(), ...r2CountBySession.keys()]);
+      for (const sid of allRecoveredIds) {
+        if (existingSessionIds.has(sid)) continue;
+        const evMeta = sessionEventMetaMap.get(sid);
+        const r2Meta = r2MetaBySession.get(sid);
+        const staff = sessionStaffMap.get(sid);
+        const models = sessionVisualizedMap.has(sid) ? Array.from(sessionVisualizedMap.get(sid)) : [];
+        const visCount = Math.max(evMeta?.count || 0, r2CountBySession.get(sid) || 0);
+        if (visCount < 1) continue;
+
+        sessions.push({
+          session_id: sid,
+          visitor_id: evMeta?.visitor_id || r2Meta?.visitor_id || 'unknown',
+          customer_phone: staff?.customer_phone || r2Meta?.customer_phone || null,
+          customer_name: staff?.customer_name || null,
+          employee_code: staff?.employee_code || r2Meta?.employee_code || null,
+          employee_name: staff?.employee_name || null,
+          employee_location: staff?.employee_location || null,
+          total_duration_seconds: evMeta?.maxSec || 0,
+          total_time_formatted: formatDuration(evMeta?.maxSec || 0),
+          primary_segment: evMeta?.primary_segment || r2Meta?.mode || 'sofa',
+          models_viewed: models,
+          visualizations_count: visCount,
+          downloads_count: 0,
+          r2_images_count: r2CountBySession.get(sid) || 0,
+          last_active_at: evMeta?.last_active_at || r2Meta?.created_at || new Date().toISOString()
+        });
+      }
+
+      // Attach employee code, R2 photo count, and strictly visualized models to each session
       for (const s of sessions) {
+        s.r2_images_count = r2CountBySession.get(s.session_id) || s.r2_images_count || 0;
         if (!s.visualizations_count || s.visualizations_count < 1) {
           s.models_viewed = [];
         } else if (sessionVisualizedMap.has(s.session_id)) {
           s.models_viewed = Array.from(sessionVisualizedMap.get(s.session_id));
         }
+        const evLast = sessionEventMetaMap.get(s.session_id)?.last_active_at;
+        const r2Last = r2MetaBySession.get(s.session_id)?.created_at;
+        const newestTs = [s.last_active_at, evLast, r2Last].filter(Boolean).sort().pop();
+        if (newestTs) s.last_active_at = newestTs;
 
         const staff = sessionStaffMap.get(s.session_id) || (s.customer_phone ? phoneStaffMap.get(s.customer_phone) : null);
         if (staff) {
@@ -373,8 +453,10 @@ export async function onRequestGet(context) {
       }
     }
 
-    // Strictly return only sessions where at least one visualization occurred
-    sessions = sessions.filter((s) => (s?.visualizations_count || 0) >= 1);
+    // Strictly return only sessions where at least one visualization occurred, sorted newest first
+    sessions = sessions
+      .filter((s) => (s?.visualizations_count || 0) >= 1)
+      .sort((a, b) => new Date(b.last_active_at || b.created_at || 0).getTime() - new Date(a.last_active_at || a.created_at || 0).getTime());
 
     return json({
       success: true,
