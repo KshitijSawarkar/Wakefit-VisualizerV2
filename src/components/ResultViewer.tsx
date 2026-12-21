@@ -831,7 +831,7 @@ export const ResultViewer: React.FC = () => {
                 </div>
 
                 {renderRatingQuestionRow(
-                  '1. Was the color accurate?',
+                  '1. Was the generated furniture colour accurate?',
                   'Rate color accuracy',
                   colorRating,
                   setColorRating,
@@ -844,7 +844,7 @@ export const ResultViewer: React.FC = () => {
                 )}
 
                 {renderRatingQuestionRow(
-                  '2. Was it able to adjust properly as per your requirement?',
+                  '2. Did the generated furniture match your requirements in terms of placement, variant selection, and dimensions?',
                   'Rate requirement adjustment',
                   fitRating,
                   setFitRating,
@@ -857,7 +857,7 @@ export const ResultViewer: React.FC = () => {
                 )}
 
                 {renderRatingQuestionRow(
-                  '3. Was the overall Visualization matched your expectation?',
+                  '3. Did the overall visualization meet your expectations?',
                   'Rate overall visualization',
                   overallRating,
                   setOverallRating,
@@ -870,7 +870,7 @@ export const ResultViewer: React.FC = () => {
                 )}
 
                 {renderRatingQuestionRow(
-                  '4. Was staff able to assist you?',
+                  '4. Was the staff member able to assist you effectively?',
                   'Rate staff assistance',
                   staffRating,
                   setStaffRating,
