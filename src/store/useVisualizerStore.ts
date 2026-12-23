@@ -408,6 +408,23 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
       currentAlignment,
       currentSofa
     );
+
+    // If this room has explicit configured architectural dimensions (e.g. 3D Room or Empty Room),
+    // lock directly to its exact wall width even if 3D furniture pieces are already placed.
+    if (room.emptyRoomDimensions?.widthFt) {
+      const exactWallInches = Math.round(room.emptyRoomDimensions.widthFt * 12);
+      set({
+        dimensionEstimate: {
+          ...instantHeuristic,
+          estimatedWallWidthInches: exactWallInches,
+          estimatedWallWidthFormatted: formatInchesToFeet(exactWallInches),
+          confidence: 'user_calibrated'
+        },
+        isEstimatingDimensions: false
+      });
+      return;
+    }
+
     set({ dimensionEstimate: instantHeuristic, isEstimatingDimensions: true });
 
     // 2. Query backend vision API (/api/estimate-wall)
@@ -629,6 +646,10 @@ export const useVisualizerStore = create<VisualizerState>((set, get) => ({
         userApiKey: effectiveApiKey || undefined,
         forceMock: get().isMockMode,
         mode,
+        isEmptyRoom: roomImage.isEmptyRoom,
+        emptyRoomStyle: roomImage.emptyRoomStyle,
+        emptyRoomDimensions: roomImage.emptyRoomDimensions,
+        lightingDirection: roomImage.lightingDirection,
         roomColor: roomImage.roomColor,
         floorColor: roomImage.floorColor,
         dimensionEstimate: currentEstimate || undefined,

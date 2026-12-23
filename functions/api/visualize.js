@@ -286,7 +286,59 @@ The final image must satisfy these conditions:
 5. The image looks realistic rather than like an obvious cut-and-paste collage.
 Return only the final edited image.`;
 
-    let promptUsed = isBed ? bedPrompt : sofaPrompt;
+    const isEmptyRoom = body.isEmptyRoom === true;
+    const itemNoun = isBed ? 'Bed' : 'Sofa';
+    const roomNoun = isBed ? 'bedroom' : 'living room';
+    const lightNote = body.lightingDirection === 'left'
+      ? 'natural daylight entering from the left side window (cast soft shadows gently toward the right)'
+      : body.lightingDirection === 'right'
+        ? 'natural daylight entering from the right side window (cast soft shadows gently toward the left)'
+        : 'soft diffused ambient lighting from above (cast even subtle contact shadows beneath the base)';
+
+    const emptyRoomPrompt = `You are a professional architectural interior staging and photorealistic image-editing AI (similar to IKEA Kreativ virtual showroom staging).
+
+Your task is to stage the exact ${itemNoun} (or complete ${itemNoun} set if multiple pieces are shown) from Image 2 directly inside the COMPLETELY EMPTY ${roomNoun} shown in Image 1, specifically ${alignmentPlacementClause}.
+
+### INPUT IMAGES
+- Image 1: An empty architectural ${roomNoun} showroom photograph (no existing ${itemNoun.toLowerCase()} needs to be removed). This is the immutable base layer.
+- Image 2: The authoritative product reference photograph of the Wakefit ${itemNoun} (or ${itemNoun} set) to place in the room.
+
+### RULE 1: PRESERVE THE EMPTY ROOM ARCHITECTURE 100%
+Do not redesign, repaint, replace, zoom, or crop Image 1. Strictly preserve:
+- Exact wall colors, wall textures, panelling, moulding, baseboards, and ceiling.
+- Exact flooring material, plank/tile seams, wood grain, and reflections.
+- Exact windows, balcony doors, switches/outlets, lighting fixtures, and recessed coves.
+- Exact camera height, vanishing point, lens focal length, exposure, and white balance.
+
+### RULE 2: PRESERVE THE EXACT ${itemNoun.toUpperCase()} (AND ALL PIECES IF MULTIPLE)
+Place the exact ${itemNoun} shown in Image 2 without substituting, recoloring, simplifying, or altering:
+- Color, fabric weave, leather grain, wood finish, stitching, tufting, piping, cushions, headboard/armrests, legs, and silhouette.
+- If Image 2 shows multiple pieces (e.g., 3+1+1 set, modular sectional, ottoman, twin beds), place EVERY piece in the exact same count and relative arrangement.
+
+### RULE 3: POSITION & TRUE-TO-SCALE PLACEMENT (CRITICAL)
+${alignmentRule3}
+- Place the ${itemNoun} directly on the open empty floor plane flush against (or cleanly positioned near) the primary back wall.
+- Match the room's floor perspective and vanishing point accurately.
+- Never stretch, warp, squash, or float the furniture; legs/base must solidly touch the floor.
+
+### RULE 4: PHOTOREALISTIC LIGHTING & CONTACT SHADOWS
+- Match ${lightNote}.
+- Render crisp, soft-edged ambient occlusion and physically grounded floor contact shadows immediately beneath and behind the ${itemNoun}.
+- Keep any minimal complementary decor subtle and strictly secondary — do not clutter the clean empty showroom feel unless the customer explicitly requested decor.
+
+### FINAL OUTPUT
+Return ONE crisp, photorealistic staged photograph showing the exact ${itemNoun} from Image 2 placed ${alignmentPlacementClause} inside the unchanged empty ${roomNoun} from Image 1. Keep exact original framing (zero zoom or crop).`;
+
+    let promptUsed = isEmptyRoom ? emptyRoomPrompt : (isBed ? bedPrompt : sofaPrompt);
+    const fixedFurnInches = body.furnitureWidthInches || (isBed ? 72 : 84);
+    const fixedFurnFmt = body.furnitureWidthFormatted || `${Math.round(fixedFurnInches / 12)} ft`;
+    const fixedFullSpecs = body.sofaItem?.selectedVariant?.dimensions || body.sofaItem?.dimensions || fixedFurnFmt;
+    if (body.emptyRoomDimensions && body.emptyRoomDimensions.widthFt) {
+      const { widthFt, depthFt, ceilingFt } = body.emptyRoomDimensions;
+      const roomWallInches = Math.round(widthFt * 12);
+      const exactCovPct = Math.min(95, Math.max(12, Math.round((fixedFurnInches / roomWallInches) * 100)));
+      promptUsed += `\n\n### EMPTY ROOM DIMENSIONS & FIXED PRODUCT SIZE LOCK:\n- Back wall width: ${widthFt} ft (${roomWallInches} inches)\n- Room depth: ${depthFt || 14} ft\n- Ceiling height: ${ceilingFt || 10} ft\n- FIXED ${itemNoun.toUpperCase()} DIMENSIONS (DO NOT CHANGE): ${fixedFullSpecs} (wall span: ${fixedFurnFmt} / ${fixedFurnInches} inches).\n- STRICT RULE: Never resize, stretch, narrow, add/remove seats, or distort the ${itemNoun}'s physical product dimensions when room wall dimensions change. The ${itemNoun} occupies approximately ${exactCovPct}% of this ${widthFt} ft wall purely by real-world ratio.`;
+    }
     if (body.roomColor && body.roomColor.hex) {
       const colorName = body.roomColor.name || body.roomColor.hex;
       promptUsed += `\n\n### CUSTOM ROOM WALL COLOR:\nThe room has custom painted walls in color: ${colorName} (${body.roomColor.hex}). Ensure the walls are smoothly painted in this exact ${colorName} wall paint tone with natural ambient lighting, subtle wall corner depth, and realistic reflections.`;
@@ -305,7 +357,7 @@ Return only the final edited image.`;
       const furnFmt = body.furnitureWidthFormatted || `${Math.round(furnInches / 12)} ft`;
       const covPct = Math.min(95, Math.round((furnInches / wallInches) * 100));
 
-      promptUsed += `\n\n### ARCHITECTURAL DIMENSIONAL SCALE CONSTRAINTS:\n- Estimated primary back wall width: ${wallFmt} (${wallInches} inches), estimated from customer's uploaded room reference of existing ${isBed ? 'bed (23 in reference height)' : 'sofa (17.5 in reference height)'}.\n- New ${isBed ? 'Bed' : 'Sofa'} width: ${furnFmt} (${furnInches} inches).\n- Proportionally, the new ${isBed ? 'Bed' : 'Sofa'} must occupy approximately ${covPct}% of the back wall width. Render with physically accurate real-world scale and ground contact adhering to these dimensions.`;
+      promptUsed += `\n\n### ARCHITECTURAL DIMENSIONAL SCALE CONSTRAINTS (FIXED PRODUCT DIMENSIONS):\n- Room primary back wall width: ${wallFmt} (${wallInches} inches).\n- FIXED ${isBed ? 'Bed' : 'Sofa'} product width (IMMUTABLE): ${furnFmt} (${furnInches} inches).\n- Changing wall width MUST NOT alter the ${isBed ? 'Bed' : 'Sofa'}'s real-world product size, proportions, cushions, or seat count. Render the exact ${furnFmt} product occupying approximately ${covPct}% of the ${wallFmt} back wall with physically accurate floor contact shadows.`;
     }
     promptUsed += `\n\n### MANDATORY MULTIPLE FURNITURE ORDER CONSTRAINT:\nIf the image uploaded from sofa selector or bed selector has multiple sofa or bed, then generate multiple sofas or beds into the image with exact multiple order, count, and arrangement as shown in the reference photo. Do not omit any sofa or bed.`;
     promptUsed += `\n\n${alignmentPrompt}`;

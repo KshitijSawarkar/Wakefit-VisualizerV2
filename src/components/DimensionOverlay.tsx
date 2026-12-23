@@ -42,16 +42,31 @@ export const DimensionOverlay: React.FC<DimensionOverlayProps> = ({
   // Ideal bounds matching sofa geometry and alignment (8% to 92% for center, 48% Y)
   const ideal = getIdealFurnitureBounds(sofaItem, isBed, alignment);
 
-  // If user has explicitly adjusted coordinates with on-screen handles, respect calibration;
-  // otherwise, default to the ideal armrest-to-armrest bounds of the staged sofa.
+  // If user has explicitly dragged the on-screen handles, respect their coordinates;
+  // otherwise compute the exact proportional span from FIXED product inches ÷ wall width
+  // so changing wall dimensions never stretches or shrinks the sofa label/span improperly.
   const isUserCalibrated = dimensionEstimate.confidence === 'user_calibrated';
+  const hasExplicitBounds =
+    isUserCalibrated &&
+    typeof dimensionEstimate.furnitureXPctStart === 'number' &&
+    typeof dimensionEstimate.furnitureXPctEnd === 'number' &&
+    (dimensionEstimate.furnitureXPctStart !== ideal.xStart ||
+      dimensionEstimate.furnitureXPctEnd !== ideal.xEnd);
 
-  const xStart = isUserCalibrated && typeof dimensionEstimate.furnitureXPctStart === 'number'
+  const proportionalSpanPct = Math.max(18, Math.min(92, fit.coveragePct));
+  const autoStart =
+    alignment === 'left'
+      ? 6
+      : alignment === 'right'
+        ? Math.max(6, 94 - proportionalSpanPct)
+        : (100 - proportionalSpanPct) / 2;
+
+  const xStart = hasExplicitBounds
     ? dimensionEstimate.furnitureXPctStart
-    : ideal.xStart;
-  const xEnd = isUserCalibrated && typeof dimensionEstimate.furnitureXPctEnd === 'number'
+    : autoStart;
+  const xEnd = hasExplicitBounds
     ? dimensionEstimate.furnitureXPctEnd
-    : ideal.xEnd;
+    : autoStart + proportionalSpanPct;
   const sofaVerticalPct = isUserCalibrated && typeof dimensionEstimate.furnitureYPct === 'number'
     ? dimensionEstimate.furnitureYPct
     : ideal.yPct;

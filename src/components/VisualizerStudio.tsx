@@ -1013,11 +1013,15 @@ export const VisualizerStudio: React.FC = () => {
                             {roomImage.name}
                           </p>
                           <p className="text-[10px] text-[#4d4d4d] truncate">
-                            {roomImage.isDummyRoom
-                              ? `Studio (${roomImage.roomColor?.name || 'Wall'})`
-                              : roomImage.isSample
-                                ? isBed ? 'Curated Bedroom' : 'Curated Living Room'
-                                : 'Customer Photo'}
+                            {roomImage.isEmptyRoom
+                              ? roomImage.isDummyRoom
+                                ? `Custom Empty (${roomImage.emptyRoomDimensions ? `${roomImage.emptyRoomDimensions.widthFt}×${roomImage.emptyRoomDimensions.depthFt} ft` : roomImage.roomColor?.name || 'Shell'})`
+                                : `Empty Showroom${roomImage.emptyRoomDimensions ? ` · ${roomImage.emptyRoomDimensions.widthFt}×${roomImage.emptyRoomDimensions.depthFt} ft` : ''}`
+                              : roomImage.isDummyRoom
+                                ? `Empty Room (${roomImage.roomColor?.name || 'Wall'})`
+                                : roomImage.isSample
+                                  ? isBed ? 'Curated Bedroom' : 'Curated Living Room'
+                                  : 'Customer Photo'}
                           </p>
                           <span className="text-[10px] text-emerald-600 font-bold inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

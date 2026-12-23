@@ -8,7 +8,7 @@ import {
   FLOOR_COLOR_PRESETS,
   FloorColorPreset,
   DEFAULT_DUMMY_FLOOR_COLOR
-} from '@/utils/dummyRoomRenderer';
+} from '@/utils/emptyRoomRenderer';
 import { Palette, Check, RotateCcw, Layers } from 'lucide-react';
 import { ColorWheel } from '@/components/ColorWheel';
 
@@ -126,7 +126,7 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
           </div>
           <div>
             <h4 className="text-xs font-semibold text-[#171717]">
-              Studio Room Customization
+              Empty Room Wall &amp; Floor Finishes
             </h4>
             <p className="text-[11px] text-[#8f8f8f]">
               {activeTarget === 'wall'
@@ -144,9 +144,8 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
             <button
               type="button"
               onClick={() => setActiveTarget('wall')}
-              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
-                activeTarget === 'wall' ? 'bg-white shadow-2xs text-[#171717] font-semibold' : 'text-[#8f8f8f] hover:text-[#171717]'
-              }`}
+              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md transition-colors cursor-pointer ${activeTarget === 'wall' ? 'bg-white shadow-2xs text-[#171717] font-semibold' : 'text-[#8f8f8f] hover:text-[#171717]'
+                }`}
               title="Switch to Wall Color"
             >
               <span
@@ -162,9 +161,8 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
             <button
               type="button"
               onClick={() => setActiveTarget('floor')}
-              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
-                activeTarget === 'floor' ? 'bg-white shadow-2xs text-[#171717] font-semibold' : 'text-[#8f8f8f] hover:text-[#171717]'
-              }`}
+              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md transition-colors cursor-pointer ${activeTarget === 'floor' ? 'bg-white shadow-2xs text-[#171717] font-semibold' : 'text-[#8f8f8f] hover:text-[#171717]'
+                }`}
               title="Switch to Floor Color"
             >
               <span
@@ -194,11 +192,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
           <button
             type="button"
             onClick={() => setActiveTarget('wall')}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              activeTarget === 'wall'
-                ? 'bg-white text-[#171717] shadow-xs'
-                : 'text-[#666666] hover:text-[#171717]'
-            }`}
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${activeTarget === 'wall'
+              ? 'bg-white text-[#171717] shadow-xs'
+              : 'text-[#666666] hover:text-[#171717]'
+              }`}
           >
             <Palette className={`w-3.5 h-3.5 ${activeTarget === 'wall' ? 'text-amber-500' : 'text-[#8f8f8f]'}`} />
             <span>Wall Paint Color</span>
@@ -211,11 +208,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
           <button
             type="button"
             onClick={() => setActiveTarget('floor')}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              activeTarget === 'floor'
-                ? 'bg-white text-[#171717] shadow-xs'
-                : 'text-[#666666] hover:text-[#171717]'
-            }`}
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${activeTarget === 'floor'
+              ? 'bg-white text-[#171717] shadow-xs'
+              : 'text-[#666666] hover:text-[#171717]'
+              }`}
           >
             <Layers className={`w-3.5 h-3.5 ${activeTarget === 'floor' ? 'text-amber-500' : 'text-[#8f8f8f]'}`} />
             <span>Floor Finish Color</span>
@@ -231,22 +227,20 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
           <button
             type="button"
             onClick={() => setViewMode('presets')}
-            className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer ${
-              viewMode === 'presets'
-                ? 'bg-white text-[#171717] shadow-2xs'
-                : 'text-[#8f8f8f] hover:text-[#171717]'
-            }`}
+            className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer ${viewMode === 'presets'
+              ? 'bg-white text-[#171717] shadow-2xs'
+              : 'text-[#8f8f8f] hover:text-[#171717]'
+              }`}
           >
             Palette Presets
           </button>
           <button
             type="button"
             onClick={() => setViewMode('wheel')}
-            className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer ${
-              viewMode === 'wheel'
-                ? 'bg-[#171717] text-white shadow-2xs'
-                : 'text-[#8f8f8f] hover:text-[#171717]'
-            }`}
+            className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer ${viewMode === 'wheel'
+              ? 'bg-[#171717] text-white shadow-2xs'
+              : 'text-[#8f8f8f] hover:text-[#171717]'
+              }`}
           >
             <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="9" stroke="url(#miniWheelTarget)" strokeWidth="3" />
@@ -284,11 +278,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
                 key={tab}
                 type="button"
                 onClick={() => setActiveWallTab(tab)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all capitalize whitespace-nowrap cursor-pointer ${
-                  activeWallTab === tab
-                    ? 'bg-[#171717] text-white shadow-xs'
-                    : 'text-[#8f8f8f] hover:text-[#171717] hover:bg-[#f2f2f2]'
-                }`}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all capitalize whitespace-nowrap cursor-pointer ${activeWallTab === tab
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'text-[#8f8f8f] hover:text-[#171717] hover:bg-[#f2f2f2]'
+                  }`}
               >
                 {tab === 'all' ? 'All Tones' : `${tab} Tones`}
               </button>
@@ -304,11 +297,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
                   key={preset.hex}
                   type="button"
                   onClick={() => handleWallPresetSelect(preset)}
-                  className={`group relative flex flex-col items-center p-2 rounded-lg border text-left transition-all cursor-pointer ${
-                    isSelected
-                      ? 'border-[#171717] bg-[#fafafa] ring-1 ring-[#171717] shadow-xs'
-                      : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-white hover:bg-[#fafafa]'
-                  }`}
+                  className={`group relative flex flex-col items-center p-2 rounded-lg border text-left transition-all cursor-pointer ${isSelected
+                    ? 'border-[#171717] bg-[#fafafa] ring-1 ring-[#171717] shadow-xs'
+                    : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-white hover:bg-[#fafafa]'
+                    }`}
                 >
                   <div
                     className="relative w-8 h-8 rounded-full mb-1.5 border border-black/10 shadow-xs flex items-center justify-center overflow-hidden"
@@ -345,11 +337,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveFloorTab(tab.key)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all whitespace-nowrap cursor-pointer ${
-                  activeFloorTab === tab.key
-                    ? 'bg-[#171717] text-white shadow-xs'
-                    : 'text-[#8f8f8f] hover:text-[#171717] hover:bg-[#f2f2f2]'
-                }`}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all whitespace-nowrap cursor-pointer ${activeFloorTab === tab.key
+                  ? 'bg-[#171717] text-white shadow-xs'
+                  : 'text-[#8f8f8f] hover:text-[#171717] hover:bg-[#f2f2f2]'
+                  }`}
               >
                 {tab.label}
               </button>
@@ -365,11 +356,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
                   key={preset.hex}
                   type="button"
                   onClick={() => handleFloorPresetSelect(preset)}
-                  className={`group relative flex flex-col items-center p-2 rounded-lg border text-left transition-all cursor-pointer ${
-                    isSelected
-                      ? 'border-[#171717] bg-[#fafafa] ring-1 ring-[#171717] shadow-xs'
-                      : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-white hover:bg-[#fafafa]'
-                  }`}
+                  className={`group relative flex flex-col items-center p-2 rounded-lg border text-left transition-all cursor-pointer ${isSelected
+                    ? 'border-[#171717] bg-[#fafafa] ring-1 ring-[#171717] shadow-xs'
+                    : 'border-[#ebebeb] hover:border-[#b5b5b5] bg-white hover:bg-[#fafafa]'
+                    }`}
                 >
                   <div
                     className="relative w-8 h-8 rounded-full mb-1.5 border border-black/10 shadow-xs flex items-center justify-center overflow-hidden"
@@ -398,11 +388,10 @@ export const WallColorPicker: React.FC<WallColorPickerProps> = ({
           <button
             type="button"
             onClick={() => setViewMode(viewMode === 'wheel' ? 'presets' : 'wheel')}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all text-xs font-semibold cursor-pointer shadow-2xs touch-manipulation ${
-              viewMode === 'wheel'
-                ? 'bg-[#171717] text-white border-[#171717]'
-                : 'bg-white hover:bg-neutral-50 text-[#171717] border-[#ebebeb]'
-            }`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all text-xs font-semibold cursor-pointer shadow-2xs touch-manipulation ${viewMode === 'wheel'
+              ? 'bg-[#171717] text-white border-[#171717]'
+              : 'bg-white hover:bg-neutral-50 text-[#171717] border-[#ebebeb]'
+              }`}
             title={`Open 360° Color Wheel to pick custom hue for ${activeTarget === 'wall' ? 'wall' : 'floor'}`}
           >
             <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none">

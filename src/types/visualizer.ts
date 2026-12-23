@@ -2,12 +2,12 @@ import type { DimensionEstimate } from '@/utils/dimensionEstimator';
 
 export type VisualizerMode = 'sofa' | 'bed';
 
-export type SofaCategory = 
-  | 'all' 
-  | 'sectional' 
-  | 'minimalist' 
-  | 'leather' 
-  | 'boucle' 
+export type SofaCategory =
+  | 'all'
+  | 'sectional'
+  | 'minimalist'
+  | 'leather'
+  | 'boucle'
   | 'custom'
   | 'platform'
   | 'upholstered'
@@ -78,6 +78,14 @@ export interface RoomImage {
   height?: number;
   isSample?: boolean;
   isDummyRoom?: boolean;
+  isEmptyRoom?: boolean;
+  emptyRoomStyle?: string;
+  emptyRoomDimensions?: {
+    widthFt: number;
+    depthFt: number;
+    ceilingFt: number;
+  };
+  lightingDirection?: 'left' | 'right' | 'center';
   roomColor?: {
     hex: string;
     name: string;
@@ -108,6 +116,14 @@ export interface VisualizerRequest {
   preserveSofaDesign?: boolean; // Keep exact sofa color, fabric, and silhouette
   sofaScale?: number; // Relative scale multiplier (e.g. 1.0)
   mode?: VisualizerMode;
+  isEmptyRoom?: boolean;
+  emptyRoomStyle?: string;
+  emptyRoomDimensions?: {
+    widthFt: number;
+    depthFt: number;
+    ceilingFt: number;
+  };
+  lightingDirection?: 'left' | 'right' | 'center';
   roomColor?: {
     hex: string;
     name: string;
@@ -137,12 +153,12 @@ export interface VisualizerResponse {
   dimensionEstimate?: DimensionEstimate;
 }
 
-export type VisualizerStage = 
-  | 'idle' 
-  | 'uploading' 
-  | 'analyzing_room' 
-  | 'positioning_sofa' 
-  | 'rendering_shadows' 
-  | 'finalizing' 
-  | 'success' 
+export type VisualizerStage =
+  | 'idle'
+  | 'uploading'
+  | 'analyzing_room'
+  | 'positioning_sofa'
+  | 'rendering_shadows'
+  | 'finalizing'
+  | 'success'
   | 'error';
